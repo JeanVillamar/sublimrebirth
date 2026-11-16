@@ -1,0 +1,88 @@
+/* Render de contornos registrados: no aplica ni inventa el arte del uniforme. */
+var SFOrderHost=(function(){
+    var PT=72/25.4;
+    function fit(doc){
+        doc.activate();doc.artboards.setActiveArtboardIndex(0);
+        var b=doc.artboards[0].artboardRect,v=doc.views[0],view=v.bounds;
+        var factor=Math.min((view[2]-view[0])/(b[2]-b[0]),(view[1]-view[3])/(b[1]-b[3]));
+        v.zoom=Math.max(0.01,Math.min(64,v.zoom*factor*0.9));
+        v.centerPoint=[(b[0]+b[2])/2,(b[1]+b[3])/2];app.redraw();
+    }
+    function ink(){var c=new RGBColor();c.red=18;c.green=32;c.blue=62;return c;}
+    function addText(group,name,content,font,size,x,y,maxWidth){
+        var t=group.textFrames.add();t.name=name;t.contents=content;
+        t.textRange.characterAttributes.textFont=font;t.textRange.characterAttributes.size=size;
+        t.textRange.characterAttributes.fillColor=ink();
+        t.textRange.paragraphAttributes.justification=Justification.CENTER;t.position=[x,y];
+        if(t.width>maxWidth){
+            var reduced=size*maxWidth/t.width;
+            if(reduced<12)throw new Error('El texto no cabe con fuente mínima de 12 pt: '+content);
+            t.textRange.characterAttributes.size=reduced;
+        }
+        // Centrar mediante bounds evita diferencias de anclaje entre versiones.
+        var b=t.geometricBounds;t.translate(x-(b[0]+b[2])/2,0);
+        return t;
+    }
+    function render(plan,options){
+        options=options||{};
+        var docs=[],layers=[],report={schemaVersion:2,illustrator:app.version,status:plan.status,uniforms:plan.order.uniforms,expectedPieces:plan.pieces.length,pieces:[],pages:plan.layout.pageCount,documentCount:1,artboardsPt:[],artworkApplied:false},i,j;
+        // Comprobar fuentes antes de crear documentos.
+        var font=app.textFonts.getByName('Arial-BoldMT'),numberFont=app.textFonts.getByName('Impact');
+        try{
+            var doc=app.documents.add(DocumentColorSpace.RGB,plan.layout.config.widthMm*PT,plan.layout.config.heightMm*PT);
+            docs.push(doc);
+            for(i=0;i<plan.layout.pageCount;i++){
+                var r=plan.artboards.rects[i],rect=[r[0]*PT,r[1]*PT,r[2]*PT,r[3]*PT];
+                if(i===0)doc.artboards[0].artboardRect=rect;else doc.artboards.add(rect);
+                doc.artboards[i].name='TRAMO '+(i+1)+' - PRUEBA SIN ARTE';
+                report.artboardsPt.push(rect);
+                var layer=i===0?doc.layers[0]:doc.layers.add();
+                layer.name='TRAMO '+(i+1)+' - PRUEBA INCOMPLETA';layers.push(layer);
+            }
+            var placementById={};
+            for(i=0;i<plan.layout.placements.length;i++)placementById[plan.layout.placements[i].id]=plan.layout.placements[i];
+            for(i=0;i<plan.pieces.length;i++){
+                if(options.cancelled&&options.cancelled())throw new Error('Generación cancelada.');
+                var piece=plan.pieces[i],placement=placementById[piece.id];
+                if(!placement)throw new Error('No existe posición para '+piece.id);
+                var group=layers[placement.page].groupItems.add();group.name=piece.id+' | '+piece.nombre+' | '+piece.numero+' | '+piece.talla;
+                var contour=group.pathItems.add(),nodes=piece.template.nodes,anchors=[];
+                var sourceBounds=piece.template.boundsPt;
+                function local(v){return [v[0]-sourceBounds[0],v[1]-sourceBounds[1]];}
+                for(j=0;j<nodes.length;j++)anchors.push(local(nodes[j].anchor));
+                contour.setEntirePath(anchors);contour.closed=true;contour.filled=false;contour.stroked=true;contour.strokeWidth=0.6;contour.strokeColor=ink();contour.name='CONTORNO_ORIGINAL';
+                for(j=0;j<nodes.length;j++){
+                    contour.pathPoints[j].leftDirection=local(nodes[j].left);
+                    contour.pathPoints[j].rightDirection=local(nodes[j].right);
+                    contour.pathPoints[j].pointType=nodes[j].smooth?PointType.SMOOTH:PointType.CORNER;
+                }
+                if(piece.template.rotation)contour.rotate(piece.template.rotation,true,true,true,true,Transformation.CENTER);
+                var b=contour.geometricBounds,w=b[2]-b[0],h=b[1]-b[3];
+                if(Math.abs(w-(piece.widthMm*PT-4))>0.03||Math.abs(h-(piece.heightMm*PT-4))>0.03)throw new Error('Dimensiones diferentes al registro: '+piece.id);
+                contour.translate(-b[0],-b[1]);
+                var label=piece.talla+' | '+piece.key+(piece.key==='MANGA'?' '+piece.copy:'');
+                addText(group,'ETIQUETA_PIEZA',label,font,Math.min(25,h*0.18),w/2,-h*0.55,w*0.72);
+                if(piece.key==='ESPALDA'){
+                    addText(group,'CAMPO_NOMBRE',piece.nombre,font,80,w/2,-h*0.28,w*0.70);
+                    addText(group,'CAMPO_NUMERO',piece.numero,numberFont,240,w/2,-h*0.40,w*0.65);
+                }
+                // Los textos deben quedar dentro del rectángulo del contorno.
+                var vb=group.visibleBounds;
+                if(vb[0]<-2||vb[1]>2||vb[2]>w+2||vb[3]<-h-2)throw new Error('Texto fuera del área protegida: '+piece.id+' bounds '+vb+' tamaño '+w+','+h);
+                var ab=doc.artboards[placement.page].artboardRect;
+                group.translate(ab[0]+placement.xMm*PT-vb[0],ab[1]-placement.yMm*PT-vb[1]);
+                var actual=group.visibleBounds;
+                report.pieces.push({id:piece.id,talla:piece.talla,key:piece.key,nombre:piece.nombre,numero:piece.numero,page:placement.page,boundsPt:[actual[0],actual[1],actual[2],actual[3]],contourWidthPt:w,contourHeightPt:h,nameText:piece.key==='ESPALDA'?group.textFrames.getByName('CAMPO_NOMBRE').contents:null,numberText:piece.key==='ESPALDA'?group.textFrames.getByName('CAMPO_NUMERO').contents:null});
+                if(options.progress)options.progress(i+1,plan.pieces.length);
+            }
+            if(report.pieces.length!==report.expectedPieces)throw new Error('Cantidad de piezas incompleta.');
+            for(i=0;i<layers.length;i++)layers[i].name='TRAMO '+(i+1)+' DE '+layers.length+' - SIN ARTE - NO PRODUCCION';
+            if(docs.length)fit(docs[0]);
+            return {documents:docs,report:report};
+        }catch(e){
+            for(i=docs.length-1;i>=0;i--){try{docs[i].activate();docs[i].close(SaveOptions.DONOTSAVECHANGES);}catch(closeError){}}
+            throw e;
+        }
+    }
+    return {render:render,fit:fit};
+})();

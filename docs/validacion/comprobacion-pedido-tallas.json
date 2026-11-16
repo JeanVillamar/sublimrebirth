@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "verified": true,
+  "uniforms": 4,
+  "pieces": 20,
+  "pages": 8,
+  "checks": [
+    "cantidad",
+    "correspondencia de tallas",
+    "dimensiones originales",
+    "textos y ceros iniciales en espaldas",
+    "márgenes reales",
+    "separación entre bounds reales"
+  ],
+  "scope": "DOM de Illustrator y contornos sin arte; no certifica confección ni impresión"
+}

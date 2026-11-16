@@ -1,0 +1,123 @@
+/* Código original. ExtendScript ES3, sin servicios externos. */
+var SFHost = (function () {
+    function encode(value) {
+        var out = [], key, i;
+        if (value === null) return "null";
+        if (typeof value === "string") return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\x00-\x1f]/g, function (c) { return "\\u" + ("0000" + c.charCodeAt(0).toString(16)).slice(-4); }) + '"';
+        if (typeof value === "number" || typeof value === "boolean") return String(value);
+        if (value instanceof Array) {
+            for (i = 0; i < value.length; i++) out.push(encode(value[i]));
+            return "[" + out.join(",") + "]";
+        }
+        for (key in value) if (value.hasOwnProperty(key)) out.push(encode(key) + ":" + encode(value[key]));
+        return "{" + out.join(",") + "}";
+    }
+    function bounds(item) {
+        var b = item.geometricBounds;
+        return [b[0], b[1], b[2], b[3]];
+    }
+    function directItems(container) {
+        var items = [], i;
+        for (i = 0; i < container.pageItems.length; i++) {
+            if (container.pageItems[i].parent === container) items.push(container.pageItems[i]);
+        }
+        return items;
+    }
+    function inspectItem(item, path, depth) {
+        var record = { path: path, type: item.typename, name: item.name, boundsPt: bounds(item), locked: item.locked, hidden: item.hidden };
+        var children, i;
+        if (item.typename === "TextFrame") {
+            record.contents = item.contents;
+            record.kind = String(item.kind);
+            try { record.font = item.textRange.characterAttributes.textFont.name; } catch (e) { record.font = "no disponible"; }
+        }
+        if (item.typename === "GroupItem") {
+            record.clipped = item.clipped;
+            if (depth < 12) {
+                record.children = [];
+                children = directItems(item);
+                for (i = 0; i < children.length; i++) record.children.push(inspectItem(children[i], path + "/" + i, depth + 1));
+            } else record.truncated = true;
+        }
+        return record;
+    }
+    function inspectDocument(doc) {
+        var result = { schemaVersion: 1, illustrator: app.version, name: doc.name, saved: doc.saved, units: "pt", artboards: [], layers: [], textCount: doc.textFrames.length };
+        var i, j, layer, items, r;
+        for (i = 0; i < doc.artboards.length; i++) {
+            var b = doc.artboards[i].artboardRect;
+            result.artboards.push([b[0], b[1], b[2], b[3]]);
+        }
+        function inspectLayer(layer, path) {
+            var r = { path: path, name: layer.name, locked: layer.locked, visible: layer.visible, items: [], layers: [] };
+            var items = directItems(layer), j;
+            for (j = 0; j < items.length; j++) r.items.push(inspectItem(items[j], path + "/" + j, 0));
+            for (j = 0; j < layer.layers.length; j++) r.layers.push(inspectLayer(layer.layers[j], path + "/L" + j));
+            return r;
+        }
+        for (i = 0; i < doc.layers.length; i++) result.layers.push(inspectLayer(doc.layers[i], "L" + i));
+        return result;
+    }
+    function textsIn(item) {
+        var result = [], items, i, children, j;
+        if (item.typename === "TextFrame") return [item];
+        if (item.typename !== "GroupItem") return result;
+        items = directItems(item);
+        for (i = 0; i < items.length; i++) {
+            children = textsIn(items[i]);
+            for (j = 0; j < children.length; j++) result.push(children[j]);
+        }
+        return result;
+    }
+    function duplicatePiece(source, item, textIndex, replacement) {
+        if (item.typename !== "GroupItem") throw new Error("Selecciona un grupo completo de una pieza.");
+        if (!replacement || !replacement.replace(/\s/g, "")) throw new Error("Escribe un texto de prueba.");
+        var texts = textsIn(item);
+        if (textIndex < 0 || textIndex >= texts.length) throw new Error("Vincula explícitamente un texto del grupo.");
+        if (texts[textIndex].kind !== TextType.POINTTEXT) throw new Error("Esta prueba solo admite texto de punto.");
+        var chars = texts[textIndex].characters, i, first = chars.length ? chars[0].characterAttributes : null;
+        if (!first) throw new Error("El texto vinculado está vacío.");
+        for (i = 1; i < chars.length; i++) {
+            var a = chars[i].characterAttributes;
+            if (a.textFont.name !== first.textFont.name || a.size !== first.size || a.horizontalScale !== first.horizontalScale) throw new Error("Texto con estilos mixtos: requiere revisión manual.");
+        }
+        var originalContents = texts[textIndex].contents, sourceCount = source.pageItems.length, sourceSaved = source.saved;
+        var before = bounds(item), output = null, dup, after, report;
+        try {
+            output = app.documents.add(source.documentColorSpace, 1000, 1000);
+            output.activate();
+            output.layers[0].name = "PRUEBA INCOMPLETA";
+            dup = item.duplicate(output.layers[0], ElementPlacement.PLACEATEND);
+            after = bounds(dup);
+            if (Math.abs((before[2] - before[0]) - (after[2] - after[0])) > 0.01 || Math.abs((before[1] - before[3]) - (after[1] - after[3])) > 0.01) throw new Error("La duplicación cambió las dimensiones.");
+            var target = textsIn(dup)[textIndex];
+            var anchor = [target.anchor[0], target.anchor[1]];
+            target.contents = replacement;
+            // CC 2017 expone anchor para lectura pero su setter devuelve Not implemented.
+            target.translate(anchor[0] - target.anchor[0], anchor[1] - target.anchor[1]);
+            if (Math.abs(target.anchor[0] - anchor[0]) > 0.01 || Math.abs(target.anchor[1] - anchor[1]) > 0.01) throw new Error("No se conservó el anclaje del texto.");
+            dup.name = "PRUEBA | pieza | texto vinculado " + textIndex;
+            var vb = dup.visibleBounds, pad = 20;
+            output.artboards[0].artboardRect = [vb[0] - pad, vb[1] + pad, vb[2] + pad, vb[3] - pad];
+            if (source.pageItems.length !== sourceCount || texts[textIndex].contents !== originalContents || source.saved !== sourceSaved) throw new Error("La comprobación del documento fuente falló.");
+            report = { schemaVersion: 1, illustrator: app.version, success: true, textIndex: textIndex, sourceTextUnchanged: true, sourceItemCountUnchanged: true, sourceSavedFlagUnchanged: true, originalBoundsPt: before, duplicateBeforeTextBoundsPt: after, originalAnchorPt: anchor, replacementAnchorPt: [target.anchor[0], target.anchor[1]], outputText: target.contents, sourceFont: first.textFont.name, outputFont: target.textRange.characterAttributes.textFont.name, sourceFontSize: first.size, outputFontSize: target.textRange.characterAttributes.size };
+            output.layers[0].name = "PRUEBA TÉCNICA COMPLETA — NO PRODUCCIÓN";
+            var view = output.views[0], visible = view.bounds, art = output.artboards[0].artboardRect;
+            var fit = Math.min((visible[2]-visible[0])/(art[2]-art[0]), (visible[1]-visible[3])/(art[1]-art[3]));
+            view.zoom = Math.max(0.01, Math.min(64, view.zoom * fit * 0.9));
+            view.centerPoint = [(art[0]+art[2])/2, (art[1]+art[3])/2];
+            app.redraw();
+            return { document: output, report: report };
+        } catch (error) {
+            if (output) { output.activate(); output.close(SaveOptions.DONOTSAVECHANGES); }
+            source.activate();
+            throw error;
+        }
+    }
+    function writeJson(file, data) {
+        file.encoding = "UTF-8";
+        if (!file.open("w")) throw new Error("No se pudo escribir el informe: " + file.error);
+        try { file.write(encode(data)); } finally { file.close(); }
+    }
+    return { encode: encode, bounds: bounds, directItems: directItems, inspectDocument: inspectDocument, textsIn: textsIn, duplicatePiece: duplicatePiece, writeJson: writeJson };
+})();
