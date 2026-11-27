@@ -14,7 +14,7 @@ Local service + simulated client + docs. NOT: remote deploy, DNS, tunnels, plugi
 - [x] T4 Activate (idempotent, atomic device limit, rate limit, key hashing)
 - [x] T5 Renew / validate / deactivate (offline 7d cap, clock rollback detection, device proof-of-possession)
 - [x] T6 Admin CLI: issue license, register verified payment, suspend/revoke/transfer, audit
-- [ ] T7 Simulated client + scenario tests (concurrency, tampered lease, wrong device, outage)
+- [x] T7 Simulated client + scenario tests (concurrency, tampered lease, wrong device, outage)
 - [ ] T8 Backup/restore scripts + restore test
 - [ ] T9 Docs: API contract, deployment/rollback, first-licenses guide, CEP integration examples
 
@@ -28,3 +28,4 @@ All tasks: delegated direct (one writer; trigger: 2+ non-trivial files).
 - T4: RED (ImportError app.licenses) -> GREEN 45 passed (activation, limits, threads, proof, rate limit, logs).
 - T5: RED (14 failed) -> GREEN 60 passed (renew, deactivate, status, clock rollback, revocation on renew).
 - T6: RED (collection error, no app.admin) -> GREEN 71 passed (one test constant was mis-typed by me, fixed to the host-computed epoch). `backup` admin command wired in T8.
+- T7: sim_client and its tests were written together against an already-built server, so no classic RED phase; instead a mutation check (disabling lease signature verification in the client) made 2 tests fail, then reverted -> GREEN 86 passed.
