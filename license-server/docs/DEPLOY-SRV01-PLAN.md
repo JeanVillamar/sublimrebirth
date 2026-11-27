@@ -81,8 +81,15 @@ Keep `TRUST_PROXY=false` until a real reverse proxy/tunnel is the only route to 
    Privacy note: the `*.ts.net` hostname of the server appears in public Certificate Transparency logs.
 9. Backup timer (S): a systemd service+timer running `docker compose ... run --rm admin backup` daily, logging to
    the journal. Separate step to copy `pepper` and the `license_keys` volume (encrypted) - see open decisions.
-10. External test: from the MacBook run the simulated client against `https://kuskatech-srv01.<tailnet>.ts.net`
-    in a container (a remote-URL smoke script is still to be written). Then a restore drill on the server.
+10. External test: from the MacBook run the remote smoke script inside the runtime image (nothing installed on the
+    host). Put the key in an env var to keep it out of shell history:
+    `read -s SMOKE_LICENSE_KEY; export SMOKE_LICENSE_KEY`, then
+    `docker compose run --rm -e SMOKE_LICENSE_KEY --entrypoint python admin scripts/smoke_remote.py --base-url https://kuskatech-srv01.<tailnet>.ts.net`.
+    It checks health, published keys, activate (lease signature, device binding, expiry), idempotent re-activate, renew,
+    status and deactivate (always attempted, so a failed run does not hold a seat), prints a PASS/FAIL table and exits
+    non-zero on failure. Network errors and 5xx are reported as `service_unavailable`, distinct from API error codes.
+    Status: implemented and tested locally only; NOT yet run against the server. Use a dedicated test license.
+    Then a restore drill on the server.
 
 ## Rollback
 

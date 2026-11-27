@@ -17,6 +17,8 @@ Local service + simulated client + docs. NOT: remote deploy, DNS, tunnels, plugi
 - [x] T7 Simulated client + scenario tests (concurrency, tampered lease, wrong device, outage)
 - [x] T8 Backup/restore scripts + restore test
 - [x] T9 Docs: API contract, deployment/rollback, first-licenses guide, CEP integration examples
+- [x] T10 Production pepper guard (APP_ENV=prod refuses missing/short/dev/test pepper; app and admin CLI)
+- [x] T11 Remote smoke script scripts/smoke_remote.py (tested locally only)
 
 ## Route declaration
 All tasks: delegated direct (one writer; trigger: 2+ non-trivial files).
@@ -37,3 +39,8 @@ All tasks: delegated direct (one writer; trigger: 2+ non-trivial files).
 T1 cae05d6, T2 6863458, T3 778e8dc, T4 2eac832, T5 3341e18, T6 750945e, T7 2129f99, T8 ecbf124, T9 (docs commit, see git log).
 Final: `docker compose run --rm test` -> 100 passed.
 Not verified / not done: remote deploy, HTTPS/tunnel, external-machine test, CEP Ed25519 availability, off-site backups, admin web UI.
+
+## T10 / T11 evidence
+- T10: RED (8 failed: guard absent, compose/plan lacked APP_ENV) -> GREEN 109 passed. Commit 2af6833.
+- T11: script written before its tests (no classic RED); mutation check instead (skip finally-deactivate and print the unmasked key) -> 3 tests failed, reverted -> GREEN 119 passed. Also ran the script inside the runtime image against an unreachable URL: reports service_unavailable. Commit: see git log (feat(license-server): add remote smoke script).
+- Not verified: the smoke script has NOT been run against the server or from an external machine.

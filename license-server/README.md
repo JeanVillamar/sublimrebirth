@@ -24,6 +24,7 @@ Docs: [API](docs/API.md) - [Deploy/ops](docs/DEPLOY.md) - [Guía primeras licenc
 | Admin CLI (customers, licenses, payments, keys, audit, backup) | yes | yes | admin web UI (must bind to 127.0.0.1/Tailscale only) |
 | Backup / restore with integrity check, 14-day retention | yes | yes | off-site backups, scheduled job |
 | Docker compose (dev) and prod override example | yes | config only | real production deployment |
+| Remote smoke script (`scripts/smoke_remote.py`) | yes | yes (local uvicorn only) | NOT yet run against the server |
 | Remote deploy, domain, HTTPS via named Cloudflare tunnel | no | no | pending |
 | CEP panel integration (JS client) | notes only | simulated in Python | pending; Ed25519 availability in CC 2017 unverified |
 

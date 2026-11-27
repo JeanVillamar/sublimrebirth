@@ -54,3 +54,8 @@ def test_app_env_wired_in_compose_override_and_plan():
     assert "APP_ENV: ${APP_ENV:-dev}" in read("docker-compose.yml")
     assert re.search(r"APP_ENV:\s*prod", read("docker-compose.prod.example.yml"))
     assert "APP_ENV=prod" in read("docs", "DEPLOY-SRV01-PLAN.md")
+
+
+def test_smoke_script_documented():
+    assert "scripts/smoke_remote.py" in read("docs", "DEPLOY-SRV01-PLAN.md")
+    assert "NOT yet run against the server" in read("README.md")
