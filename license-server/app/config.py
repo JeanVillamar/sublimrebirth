@@ -36,6 +36,7 @@ class Settings:
     log_level: str = "INFO"
     skew_seconds: int = 300
     nonce_ttl_seconds: int = 900
+    clock_rollback_tolerance_seconds: int = 60
 
     @classmethod
     def from_env(cls, env=None) -> "Settings":

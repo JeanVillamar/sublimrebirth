@@ -25,6 +25,10 @@ class ActivateBody(BaseModel):
         return v
 
 
+class ActivationRef(BaseModel):
+    activation_id: str = Field(min_length=4, max_length=64)
+
+
 def parse(model, body: bytes):
     try:
         return model.model_validate_json(body)
@@ -69,4 +73,44 @@ def register(app: FastAPI) -> None:
                                            request.headers, pub_b64u=req.device_pub)
                 return service.activate(conn, st.settings, st.limiter, now, ip, req, dev)
             return with_conn(go)
+        return await run_in_threadpool(run)
+
+    def proofed(request, raw, action):
+        """Shared pipeline for device-authorized endpoints: proof first, then the action."""
+        now = st.clock()
+
+        def go(conn):
+            dev = service.verify_proof(conn, st.settings, now, request.method, request.url.path, raw,
+                                       request.headers)
+            return action(conn, now, int(request.headers["x-timestamp"]), dev)
+        return with_conn(go)
+
+    @app.post("/v1/renew")
+    async def renew(request: Request):
+        raw = await request.body()
+
+        def run():
+            ref = parse(ActivationRef, raw)
+            return proofed(request, raw, lambda conn, now, ts, dev: service.renew(
+                conn, st.settings, now, ts, dev, ref.activation_id))
+        return await run_in_threadpool(run)
+
+    @app.post("/v1/deactivate")
+    async def deactivate(request: Request):
+        raw = await request.body()
+
+        def run():
+            ref = parse(ActivationRef, raw)
+            return proofed(request, raw, lambda conn, now, ts, dev: service.deactivate(
+                conn, now, dev, ref.activation_id))
+        return await run_in_threadpool(run)
+
+    @app.get("/v1/status")
+    async def status(request: Request, activation_id: str = ""):
+        raw = await request.body()
+
+        def run():
+            ref = parse(ActivationRef, json.dumps({"activation_id": activation_id}).encode())
+            return proofed(request, raw, lambda conn, now, ts, dev: service.status(
+                conn, now, dev, ref.activation_id))
         return await run_in_threadpool(run)

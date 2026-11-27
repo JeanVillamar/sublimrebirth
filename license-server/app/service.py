@@ -153,3 +153,64 @@ def activate(conn, settings, limiter, now, ip, req, device_id) -> dict:
     log.info("activation %s ref=%s act=%s", outcome, key_ref(lic), act_id)
     return {"activation_id": act_id, "lease": build_lease(signer, settings, lic, act_id, device_id, now),
             "license": license_summary(lic), "server_time": now}
+
+
+def _own_activation(conn, device_id, activation_id):
+    """Activation row owned by this device, or activation_not_found (never reveals others' activations)."""
+    act = conn.execute("SELECT * FROM activations WHERE public_id=? AND device_id=?",
+                       (activation_id, device_id)).fetchone()
+    if act is None:
+        raise ApiError("activation_not_found", "activation not found for this device")
+    lic = conn.execute(LICENSE_SQL + "WHERE l.id=?", (act["license_id"],)).fetchone()
+    return act, lic
+
+
+def renew(conn, settings, now, client_ts, device_id, activation_id) -> dict:
+    signer = signer_for(conn, settings)
+    denied = None
+    with db.tx(conn):
+        act, lic = _own_activation(conn, device_id, activation_id)
+        if act["status"] != "active":
+            raise ApiError("activation_not_found", "activation was deactivated")
+        try:
+            ensure_license_usable(lic, now)
+        except ApiError as e:
+            denied = e
+        else:
+            hint = act["last_client_time_hint"]
+            if hint is not None and client_ts < hint - settings.clock_rollback_tolerance_seconds:
+                raise ApiError("clock_rollback_detected", "device clock moved backwards; fix the system clock",
+                               extra={"server_time": now})
+            conn.execute("UPDATE activations SET last_renewed_at=?, last_client_time_hint=? WHERE id=?",
+                         (now, max(client_ts, hint or 0), act["id"]))
+            audit.log(conn, "device:" + device_id[:8], "renew.ok", "activation", activation_id, now,
+                      {"license": lic["public_id"]})
+        if denied:
+            audit.log(conn, "device:" + device_id[:8], "renew.denied", "activation", activation_id, now,
+                      {"license": lic["public_id"], "code": denied.code})
+    if denied:
+        log.warning("renew denied: %s ref=%s act=%s", denied.code, key_ref(lic), activation_id)
+        raise denied
+    log.info("renew ok ref=%s act=%s", key_ref(lic), activation_id)
+    return {"activation_id": activation_id, "lease": build_lease(signer, settings, lic, activation_id, device_id, now),
+            "license": license_summary(lic), "server_time": now}
+
+
+def deactivate(conn, now, device_id, activation_id) -> dict:
+    with db.tx(conn):
+        act, lic = _own_activation(conn, device_id, activation_id)
+        if act["status"] == "active":
+            conn.execute("UPDATE activations SET status='deactivated', deactivated_at=? WHERE id=?", (now, act["id"]))
+            audit.log(conn, "device:" + device_id[:8], "activation.deactivated", "activation", activation_id, now,
+                      {"license": lic["public_id"], "by": "device"})
+            log.info("deactivated ref=%s act=%s", key_ref(lic), activation_id)
+    return {"activation_id": activation_id, "status": "deactivated", "server_time": now}
+
+
+def status(conn, now, device_id, activation_id) -> dict:
+    act, lic = _own_activation(conn, device_id, activation_id)
+    active = conn.execute("SELECT COUNT(*) FROM activations WHERE license_id=? AND status='active'",
+                          (lic["id"],)).fetchone()[0]
+    return {"activation": {"id": activation_id, "status": act["status"], "created_at": act["created_at"],
+                           "last_renewed_at": act["last_renewed_at"]},
+            "license": license_summary(lic), "active_devices": active, "server_time": now}
