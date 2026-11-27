@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+import json
+
+from fastapi import FastAPI, Request
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from starlette.concurrency import run_in_threadpool
+
+from . import service, security, signing
+from .errors import ApiError
+
+
+class ActivateBody(BaseModel):
+    license_key: str = Field(min_length=1, max_length=64)
+    device_pub: str = Field(min_length=40, max_length=64)
+    device_label: str | None = Field(default=None, max_length=64)
+    app_version: str | None = Field(default=None, max_length=32)
+    request_id: str = Field(min_length=8, max_length=64)
+
+    @field_validator("device_pub")
+    @classmethod
+    def _pub(cls, v):
+        if not security.valid_public_key(v):
+            raise ValueError("invalid public key")
+        return v
+
+
+def parse(model, body: bytes):
+    try:
+        return model.model_validate_json(body)
+    except ValidationError:
+        raise ApiError("bad_request", "invalid request body") from None
+
+
+def client_ip(request: Request, settings) -> str:
+    if settings.trust_proxy:
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            return xff.split(",")[-1].strip()  # rightmost entry = added by our trusted proxy
+    return request.client.host if request.client else "unknown"
+
+
+def register(app: FastAPI) -> None:
+    st = app.state
+
+    def with_conn(fn):
+        conn = st.connect()
+        try:
+            return fn(conn)
+        finally:
+            conn.close()
+
+    @app.get("/v1/keys")
+    def keys():
+        return {"keys": with_conn(signing.list_public_keys)}
+
+    @app.post("/v1/activate")
+    async def activate(request: Request):
+        raw = await request.body()
+
+        def run():
+            now = st.clock()
+            ip = client_ip(request, st.settings)
+            st.limiter.check_ip(ip, now)
+            req = parse(ActivateBody, raw)
+
+            def go(conn):
+                dev = service.verify_proof(conn, st.settings, now, "POST", request.url.path, raw,
+                                           request.headers, pub_b64u=req.device_pub)
+                return service.activate(conn, st.settings, st.limiter, now, ip, req, dev)
+            return with_conn(go)
+        return await run_in_threadpool(run)

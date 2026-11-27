@@ -11,7 +11,7 @@ Local service + simulated client + docs. NOT: remote deploy, DNS, tunnels, plugi
 - [x] T1 Scaffold: Dockerfile, compose (name: subliflow-license, test profile), config via env, .env.example, healthcheck, log rotation
 - [x] T2 DB + migrations (customers, plans, licenses, activations, devices, audit_log, signing_keys)
 - [x] T3 Signing: Ed25519 keys with kid, lease token format, multi-key verify
-- [ ] T4 Activate (idempotent, atomic device limit, rate limit, key hashing)
+- [x] T4 Activate (idempotent, atomic device limit, rate limit, key hashing)
 - [ ] T5 Renew / validate / deactivate (offline 7d cap, clock rollback detection, device proof-of-possession)
 - [ ] T6 Admin CLI: issue license, register verified payment, suspend/revoke/transfer, audit
 - [ ] T7 Simulated client + scenario tests (concurrency, tampered lease, wrong device, outage)
@@ -25,3 +25,4 @@ All tasks: delegated direct (one writer; trigger: 2+ non-trivial files).
 - T1: RED (ImportError app) -> GREEN 5 passed. Commit: see git log (feat(license-server): scaffold).
 - T2: RED (collection error, no app.db) -> GREEN 13 passed.
 - T3: RED (collection error, no app.signing) -> GREEN 20 passed.
+- T4: RED (ImportError app.licenses) -> GREEN 45 passed (activation, limits, threads, proof, rate limit, logs).

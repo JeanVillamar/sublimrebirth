@@ -9,7 +9,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+import time
+
+from . import db, routes
 from .config import Settings
+from .ratelimit import RateLimiter
 from .errors import ApiError
 
 log = logging.getLogger("license")
@@ -20,6 +24,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logging.basicConfig(level=settings.log_level)
     app = FastAPI(title="SubliFlow license server", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
+    app.state.clock = lambda: int(time.time())
+    app.state.limiter = RateLimiter(settings)
+    app.state.connect = lambda: db.connect(settings.database_path)
+    boot = app.state.connect()
+    try:
+        db.migrate(boot)
+    finally:
+        boot.close()
+    routes.register(app)
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError):
