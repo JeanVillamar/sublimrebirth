@@ -1,0 +1,35 @@
+/* Inspección de recursos de las piezas vinculadas. No modifica la plantilla. */
+var SFPreflight=(function(){
+ function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
+ function policy(item){try{return item.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value;}catch(e){return '';}}
+ function inspect(d,matches){
+  var errors=[],warnings=[],stamp=[],sections=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','name','number'],roots=[],i,j;
+  for(i=0;i<sections.length;i++){var a=matches(d,sections[i]);if(a.length===1)roots.push(a[0]);else if(i<4)errors.push('Falta una pieza única: '+sections[i]+'.');}
+  for(i=0;i<d.pageItems.length;i++){
+   var item=d.pageItems[i],included=false;for(j=0;j<roots.length;j++)if(inside(item,roots[j]))included=true;if(!included)continue;
+   var label=item.name||item.typename,b=item.geometricBounds;
+   stamp.push([label,item.typename,b[0],b[1],b[2],b[3],policy(item),item.hidden,item.locked].join('|'));
+   if(item.hidden)errors.push('Hay un objeto oculto en una pieza: '+label+'. Muéstralo o retíralo de la pieza.');
+   if(item.typename==='PlacedItem'){
+    try{var f=item.file;stamp.push(f.fsName);if(!f.exists)errors.push('No se encuentra la imagen vinculada: '+f.fsName);}catch(linkError){errors.push('No se puede resolver la imagen vinculada: '+label+'.');}
+   }
+   if(item.typename==='TextFrame'){
+    stamp.push(item.contents);
+    try{
+     for(j=0;j<item.textRanges.length;j++){var attr=item.textRanges[j].characterAttributes,font=attr.textFont;app.textFonts.getByName(font.name);stamp.push(font.name+'|'+attr.size);}
+    }catch(fontError){errors.push('No se puede acceder a la fuente de '+label+'. Revisa las fuentes en Illustrator.');}
+    if(item.kind===TextType.AREATEXT){
+     var visible='';for(j=0;j<item.lines.length;j++)visible+=item.lines[j].contents;
+     if(visible.replace(/\s/g,'').length<item.contents.replace(/\s/g,'').length)errors.push('Texto de área posiblemente desbordado: '+label+'. Amplía el cuadro o reduce el texto.');
+    }
+   }
+   if(policy(item)==='fixed'){
+    var parent=item.parent;while(parent&&parent.typename!=='Document'){if(policy(parent)==='fixed'){errors.push('No protejas un objeto y su grupo contenedor a la vez: '+label+'.');break;}parent=parent.parent;}
+   }
+  }
+  warnings.push('Comprueba visualmente costuras, cobertura y ubicación de logos en las tallas extremas.');
+  warnings.push('Illustrator puede sustituir fuentes al abrir el AI; confirma las fuentes originales en su aviso de fuentes ausentes.');
+  return {errors:errors,warnings:warnings,signature:stamp.join('\n')};
+ }
+ return {inspect:inspect,policy:policy};
+})();

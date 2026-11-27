@@ -1,0 +1,241 @@
+/* Puente ES3 para Illustrator CC 2017. Los vínculos se guardan en tags de objetos. */
+var SFPanel=(function(){
+ var panelHome=new File($.fileName).parent,templateSource=null;
+ var csvMemory=null,reviewMemory=null,modelDraft=null,modelDraftId=null,modelDraftFingerprint=null;
+ var bindingDocument=null,bindingIndex=null,bindingItems=null;
+ var key='SUBLIFLOW_BINDING_V1',roles=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','name','number'];
+ function encode(v){
+  if(v===null)return 'null';if(typeof v==='string')return '"'+v.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/[\x00-\x1f]/g,function(c){return '\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4);})+'"';
+  if(typeof v==='number'||typeof v==='boolean')return String(v);
+  var a=[],i,k;if(v instanceof Array){for(i=0;i<v.length;i++)a.push(encode(v[i]));return '['+a.join(',')+']';}
+  for(k in v)if(v.hasOwnProperty(k))a.push(encode(k)+':'+encode(v[k]));return '{'+a.join(',')+'}';
+ }
+ function tagValue(item,name){try{var tags=item.tags,length=tags.length;for(var ti=0;ti<length;ti++)if(tags[ti].name===name)return tags[ti].value;}catch(e){}return '';}
+ function roleOf(item){return tagValue(item,key);}
+ function remove(item){try{item.tags.getByName(key).remove();}catch(e){}}
+ function doc(){if(!app.documents.length)throw new Error('Abre el diseño maestro en Illustrator.');return app.activeDocument;}
+ function validRole(role){for(var i=0;i<roles.length;i++)if(roles[i]===role)return;throw new Error('Tipo de vínculo no permitido.');}
+ function resetBindings(){bindingDocument=null;bindingIndex=null;bindingItems=null;}
+ function prepareBindings(d){if(bindingDocument===d&&bindingIndex)return;var index={},items=[],collection=d.pageItems,length=collection.length;for(var ri=0;ri<roles.length;ri++)index[roles[ri]]=[];for(var pi=0;pi<length;pi++){var item=collection[pi],role=roleOf(item);items.push(item);if(index.hasOwnProperty(role))index[role].push(item);}bindingDocument=d;bindingIndex=index;bindingItems=items;}
+ function matches(d,role){prepareBindings(d);return bindingIndex.hasOwnProperty(role)?bindingIndex[role]:[];}
+ function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
+ function selectedText(selection){
+  var item=selection;if(!item)throw new Error('Selecciona el nombre o dorsal en Illustrator.');
+  if(!item.typename){if(item.length!==1)throw new Error('Selecciona un solo texto para vincular este campo.');item=item[0];}
+  for(var depth=0;item&&depth<16;depth++){
+   if(item.typename==='TextFrame')return item;
+   if(item.typename==='GroupItem'){var found=[];function collect(group){for(var ti=0;ti<group.pageItems.length;ti++){var child=group.pageItems[ti];if(child.parent!==group)continue;if(child.typename==='TextFrame')found.push(child);else if(child.typename==='GroupItem')collect(child);}}collect(item);if(found.length===1)return found[0];throw new Error(found.length?'El grupo contiene varios textos. Selecciona únicamente el nombre o el dorsal.':'No hay texto editable en esa selección. Si son trazados o una imagen, crea un texto editable con la herramienta T.');}
+   if(item.typename==='Story'){if(item.textFrames.length===1)return item.textFrames[0];throw new Error('Selecciona el objeto de texto completo; hay varios cuadros de texto enlazados.');}
+   if(item.typename!=='TextRange'&&item.typename!=='InsertionPoint')break;item=item.parent;
+  }
+  throw new Error('Selecciona texto editable, sus letras en edición o un grupo que contenga un solo texto. Los trazados y las imágenes no son textos editables.');
+ }
+ function snapshot(){
+  if(!app.documents.length)return {document:null,bindings:{}};
+  var d=doc(),bindings={};for(var i=0;i<roles.length;i++){
+   var items=matches(d,roles[i]),b={count:items.length};
+   if(items.length===1){var p=items[0],r=p.geometricBounds;b.label=p.name||((p.typename==='TextFrame'?p.contents:'Grupo sin nombre').slice(0,50));b.widthMm=Math.round((r[2]-r[0])*25.4/72*10)/10;b.heightMm=Math.round((r[1]-r[3])*25.4/72*10)/10;}
+   bindings[roles[i]]=b;
+  }var fixed=0;for(i=0;i<bindingItems.length;i++)if(tagValue(bindingItems[i],'SUBLIFLOW_ADAPTATION_V1')==='fixed')fixed++;return {document:d.name,bindings:bindings,fixedCount:fixed};
+ }
+ function validate(d){
+  var errors=[],warnings=[],bindings={};
+  for(var i=0;i<roles.length;i++){
+   var r=roles[i],a=matches(d,r);bindings[r]=a;
+   if(a.length>1)errors.push('Hay más de un objeto asignado a '+r+'.');
+   if(!a.length){if(r==='front'||r==='back'||r==='name'||r==='number')errors.push('Falta asignar '+r+'.');else if(r!=='pantsLeft'&&r!=='pantsRight')warnings.push('Sin asignar: '+r+'.');}
+   if(a.length===1){if((r==='name'||r==='number')&&a[0].typename!=='TextFrame')errors.push(r+' debe ser un texto editable.');if(r!=='name'&&r!=='number'&&a[0].typename!=='GroupItem'&&!(r==='strip'&&(a[0].typename==='PathItem'||a[0].typename==='CompoundPathItem')))errors.push(r+' debe ser un grupo.');}
+  }
+  for(i=0;i<2;i++){var field=bindings[i===0?'name':'number'];if(field.length===1)for(var si=0;si<7;si++)if(roles[si]!=='back'&&bindings[roles[si]].length===1&&inside(field[0],bindings[roles[si]][0]))errors.push('El campo '+(i===0?'nombre':'dorsal')+' está dentro de otra pieza: '+roles[si]+'.');}
+  var sections=roles.slice(0,7);
+  for(i=0;i<sections.length;i++)for(var j=i+1;j<sections.length;j++)if(bindings[sections[i]].length===1&&bindings[sections[j]].length===1){var x=bindings[sections[i]][0],y=bindings[sections[j]][0];if(inside(x,y)||inside(y,x))errors.push('Las secciones '+sections[i]+' y '+sections[j]+' no pueden contenerse entre sí.');}
+  if((bindings.pantsLeft.length===1)!==(bindings.pantsRight.length===1))errors.push('Asigna ambos diseños de pantalón, izquierdo y derecho, o quita los dos vínculos.');
+  return {errors:errors,warnings:warnings};
+ }
+ function assign(d,role){
+  validRole(role);var s=d.selection,field=role==='name'||role==='number';if(!field&&(!s||s.length!==1))throw new Error('Selecciona un solo objeto completo en Illustrator. Usa la flecha negra o el panel Capas.');
+  var item=field?selectedText(s):s[0];
+  if(item.typename!==(field?'TextFrame':'GroupItem')&&!(role==='strip'&&(item.typename==='PathItem'||item.typename==='CompoundPathItem')))throw new Error(field?'Selecciona el objeto de texto completo, no las letras en edición.':'Selecciona un grupo completo de una sola pieza.');
+  var used=roleOf(item);if(used&&used!==role)throw new Error('Este objeto ya está asignado a '+used+'. Selecciona otro objeto o quita su vínculo.');
+  if(field){var back=matches(d,'back');if(back.length!==1)throw new Error('Asigna primero el diseño de la espalda. El texto puede estar dentro o fuera de su grupo.');for(var section=0;section<7;section++)if(roles[section]!=='back'){var bound=matches(d,roles[section]);if(bound.length===1&&inside(item,bound[0]))throw new Error('El texto está dentro de otra pieza ('+roles[section]+'). Selecciona el texto de la espalda o un texto independiente.');}}
+  var old=matches(d,role);for(var i=0;i<old.length;i++)remove(old[i]);
+  var tag=item.tags.add();tag.name=key;tag.value=role;
+  resetBindings();
+  app.redraw();
+ }
+ function save(d){
+  var check=validate(d);if(check.errors.length)throw new Error(check.errors.join('\n'));
+  var file=File.saveDialog('Guardar una copia de la plantilla','*.ai');if(!file)return 'Guardado cancelado.';
+  if(!/\.ai$/i.test(file.name))file=new File(file.fsName+'.ai');
+  if(file.exists)throw new Error('Ese archivo ya existe. Elige otro nombre para conservarlo.');
+  var output=null;
+  try{
+   var ab=d.artboards[0].artboardRect;output=app.documents.add(d.documentColorSpace,ab[2]-ab[0],ab[1]-ab[3]);
+   for(var i=0;i<7;i++){var a=matches(d,roles[i]);if(a.length===1){var layer=output.layers.add();layer.name=roles[i];var piece=a[0].duplicate(layer,ElementPlacement.PLACEATEND);if(roles[i]==='back')for(var fi=0;fi<2;fi++){var field=matches(d,fi===0?'name':'number');if(field.length===1&&!inside(field[0],a[0])){var copy=field[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.move(piece,ElementPlacement.PLACEATBEGINNING);}}}}
+   // Encuadrar por límites visibles del arte, manteniendo tamaño y posiciones.
+   var b=null;for(i=0;i<output.pageItems.length;i++){var p=output.pageItems[i];if(p.parent.typename==='Layer'){var r=p.visibleBounds;if(!b)b=[r[0],r[1],r[2],r[3]];else{b[0]=Math.min(b[0],r[0]);b[1]=Math.max(b[1],r[1]);b[2]=Math.max(b[2],r[2]);b[3]=Math.min(b[3],r[3]);}}}
+   if(b)output.artboards[0].artboardRect=[b[0]-30,b[1]+30,b[2]+30,b[3]-30];
+   var result=validate(output);if(result.errors.length)throw new Error('No se conservaron todos los vínculos al copiar. '+result.errors.join(' '));
+   var modelLib=libraries(),custom=modelLib.models.fromDocument(d);if(custom)modelLib.models.writeDocument(output,custom,encode);
+   var opts=new IllustratorSaveOptions();opts.pdfCompatible=true;output.saveAs(file,opts);
+   output.activate();return 'Copia de plantilla guardada: '+file.fsName;
+  }catch(e){if(output){output.activate();output.close(SaveOptions.DONOTSAVECHANGES);}d.activate();throw e;}
+ }
+ function libraries(){
+  var core=['compat','csv','layout','artboards','order','preview-layout','model','job'];
+  for(var i=0;i<core.length;i++){var f=new File(panelHome+'/data/'+core[i]+'.js');if(!f.exists)f=new File(panelHome.parent+'/src/core/'+core[i]+'.js');if(!f.exists)throw new Error('Falta componente: '+f.fsName);$.evalFile(f);}
+  var registry=new File(panelHome+'/data/moldes-hombre.jsxinc');if(!registry.exists)registry=new File(panelHome.parent+'/src/data/moldes-hombre.jsxinc');if(!registry.exists)throw new Error('Falta el registro de moldes.');$.evalFile(registry);
+  var pf=new File(panelHome+'/preview.jsxinc'),bf=new File(panelHome+'/batch.jsxinc'),vf=new File(panelHome+'/preflight.jsxinc');if(!pf.exists||!bf.exists||!vf.exists)throw new Error('Faltan componentes de generación. Actualiza la extensión.');$.evalFile(pf);$.evalFile(bf);$.evalFile(vf);
+  var jf=new File(panelHome+'/jobs.jsxinc');if(!jf.exists)throw new Error('Falta el componente de recuperación de pedidos.');$.evalFile(jf);
+  var mf=new File(panelHome+'/models.jsxinc');if(!mf.exists)throw new Error('Falta el componente de modelos.');$.evalFile(mf);
+  var custom=app.documents.length?SFModels.fromDocument(doc()):null;
+  return {registry:custom||SFSizeRegistry,preview:SFPreview,batch:SFBatch,preflight:SFPreflight,jobs:SFJobs,models:SFModels};
+ }
+ function checkPants(d,registry){
+  var has=false;if(registry.sizes.length)for(var i=0;i<registry.sizes[0].pieces.length;i++)if(registry.sizes[0].pieces[i].key==='PANTALON_IZQ')has=true;
+  var left=matches(d,'pantsLeft').length,right=matches(d,'pantsRight').length;
+  if(has&&(left!==1||right!==1))throw new Error('El modelo incluye pantalones. Asigna los diseños de pantalón izquierdo y derecho en Plantilla.');
+  if(!has&&(left||right))throw new Error('Hay diseños de pantalón asignados, pero el modelo no incluye sus moldes. Registra ambos contornos por talla o quita sus vínculos.');
+ }
+ function orderPlan(d,settings,lib){
+  checkPants(d,lib.registry);
+  if(settings&&settings.orderText!==undefined){
+   if(typeof settings.orderText!=='string'||settings.orderText.length>50000)throw new Error('La lista supera el tamaño admitido.');
+   var entrySizes=[];for(var es=0;es<lib.registry.sizes.length;es++)entrySizes.push(lib.registry.sizes[es].size);
+   csvMemory={text:settings.orderText,order:$.global.SFCsv.readOrder(settings.orderText,entrySizes),file:typeof settings.orderName==='string'?settings.orderName.slice(0,200):'Pedido manual'};
+  }
+  if(!csvMemory)throw new Error('Añade jugadores o carga una lista CSV.');
+  if(!csvMemory.order.valid)throw new Error('Corrige la lista:\n'+$.global.SFCompat.map(csvMemory.order.errors,function(e){return 'Fila '+e.row+': '+e.message;}).join('\n'));
+  if(csvMemory.text.length>50000)throw new Error('Esta versión admite listas de hasta 50 000 caracteres para conservar el pedido en el AI.');
+  var check=validate(d);if(check.errors.length)throw new Error(check.errors.join('\n'));
+  if(matches(d,'sleeveLeft').length!==1||matches(d,'sleeveRight').length!==1)throw new Error('Asigna las dos mangas antes de generar el uniforme.');
+  var fields=[matches(d,'name')[0],matches(d,'number')[0]];for(var fi=0;fi<fields.length;fi++)if(fields[fi].kind!==TextType.POINTTEXT)throw new Error('Nombre y dorsal deben ser textos de punto.');
+  if(!settings)throw new Error('Configura el área de salida.');
+  var config={widthMm:settings.widthMm,heightMm:settings.heightMm,marginMm:settings.marginMm,gapMm:settings.gapMm,mode:settings.mode,labelsEnabled:settings.labelsEnabled,labelFontPt:settings.labelFontPt,replacement:settings.replacement||null,allowRotation:false,maxPages:20};
+  var registry={schemaVersion:1,sizes:[]},includeStrip=matches(d,'strip').length===1;
+  if(lib.registry.name&&includeStrip){for(var ci=0;ci<lib.registry.sizes.length;ci++){var hasStrip=false;for(var cj=0;cj<lib.registry.sizes[ci].pieces.length;cj++)if(lib.registry.sizes[ci].pieces[cj].key==='TIRA')hasStrip=true;if(!hasStrip)throw new Error('El modelo no incluye tira. Quita el vínculo del diseño de tira o registra su molde en todas las tallas.');}}
+  for(var i=0;i<lib.registry.sizes.length;i++){var s=lib.registry.sizes[i],pieces=[];for(var j=0;j<s.pieces.length;j++)if(includeStrip||s.pieces[j].key!=='TIRA')pieces.push(s.pieces[j]);registry.sizes.push({size:s.size,pieces:pieces});}
+  return $.global.SFOrder.plan(csvMemory.text,registry,config);
+ }
+ function dispatch(action,role,extensionRoot,settings){
+  try{
+   resetBindings();
+   if(extensionRoot){var resolved=new Folder(extensionRoot);if(!resolved.exists||!new File(resolved.fsName+'/host.jsx').exists||!new File(resolved.fsName+'/CSXS/manifest.xml').exists)throw new Error('La carpeta de la extensión no es válida: '+extensionRoot);panelHome=resolved;}
+   var message='',d;
+   if(action==='status')return encode({ok:true,state:snapshot()});
+   if(action==='orderStatus'){var ol=libraries(),os=[];for(var oi=0;oi<ol.registry.sizes.length;oi++)os.push(ol.registry.sizes[oi].size);return encode({ok:true,orderSizes:os});}
+   if(action==='modelStatus'||action==='newModel'||action==='editModel'||action==='cancelModelEdit'||action==='removeModelPiece'||action==='removeModelSize'||action==='captureModel'||action==='saveModel'||action==='useModel'||action==='defaultModel'||action==='importModel'||action==='exportModel'){
+    var ml=libraries(),md=doc();
+    if(action==='newModel'){if(!settings||!settings.modelName||!settings.modelName.replace(/\s/g,''))throw new Error('Escribe un nombre para el modelo.');modelDraft={schemaVersion:1,name:settings.modelName.slice(0,80),sizes:[]};modelDraftId=null;modelDraftFingerprint=null;message='Modelo nuevo. Asigna los contornos de cada talla.';}
+    if(action==='editModel'){
+     var editing=role?ml.models.load(role):ml.models.fromDocument(md);if(!editing)throw new Error('Selecciona un modelo de la biblioteca para editarlo, o aplica primero un modelo propio al documento.');
+     modelDraft=editing;modelDraftId=role||null;modelDraftFingerprint=role?$.global.SFJob.fingerprint(encode(editing)):null;
+     message=role?'Modelo cargado para editar. Puedes registrar, sustituir o quitar contornos y tallas. El original no cambia hasta guardar.':'Modelo activo cargado para editar. Al guardar se creará una entrada nueva en la biblioteca; las plantillas anteriores conservan su copia.';
+    }
+    if(action==='cancelModelEdit'){modelDraft=null;modelDraftId=null;modelDraftFingerprint=null;message='Edición descartada. No se guardaron los cambios pendientes.';}
+    if(action==='removeModelPiece'||action==='removeModelSize'){
+     if(!modelDraft)throw new Error('Carga un modelo para editarlo o inicia uno nuevo.');
+     var removalSize=String(settings&&settings.modelSize||'').replace(/^\s+|\s+$/g,'').toUpperCase(),removed=false;
+     for(var rsi=0;rsi<modelDraft.sizes.length;rsi++)if(modelDraft.sizes[rsi].size===removalSize){
+      if(action==='removeModelSize'){modelDraft.sizes.splice(rsi,1);removed=true;}
+      else for(var rpi=0;rpi<modelDraft.sizes[rsi].pieces.length;rpi++)if(modelDraft.sizes[rsi].pieces[rpi].key===settings.modelKey){modelDraft.sizes[rsi].pieces.splice(rpi,1);removed=true;break;}
+      break;
+     }
+     if(!removed)throw new Error(action==='removeModelSize'?'Esa talla no está en el modelo en edición.':'Esa pieza no está registrada en la talla indicada.');
+     message=action==='removeModelSize'?'Talla retirada del borrador. Guarda para aplicar el cambio.':'Pieza retirada del borrador. Completa las piezas obligatorias y guarda para aplicar el cambio.';
+    }
+    if(action==='captureModel'){
+     if(!modelDraft)throw new Error('Crea primero un modelo nuevo.');var mk=settings.modelKey,allowed=$.global.SFModel.keys,valid=false;for(var mi=0;mi<allowed.length;mi++)if(allowed[mi]===mk)valid=true;if(!valid)throw new Error('Pieza desconocida.');
+     var ms=String(settings.modelSize||'').replace(/^\s+|\s+$/g,'').toUpperCase(),rot=Number(settings.modelRotation);if(rot!==0&&rot!==90&&rot!==180&&rot!==270)throw new Error('Orientación inválida.');
+     var captured=ml.models.capture(md,mk,ms,rot),target=null;for(mi=0;mi<modelDraft.sizes.length;mi++)if(modelDraft.sizes[mi].size===ms)target=modelDraft.sizes[mi];if(!target){if(modelDraft.sizes.length>=30)throw new Error('Máximo 30 tallas por modelo.');target={size:ms,pieces:[]};modelDraft.sizes.push(target);}var replaced=false;for(mi=0;mi<target.pieces.length;mi++)if(target.pieces[mi].key===mk){target.pieces[mi]=captured;replaced=true;}if(!replaced)target.pieces.push(captured);message='Contorno registrado: '+ms+' / '+mk+'. No se modificó el original.';
+    }
+    var savedModelId=null;
+    if(action==='saveModel'){
+     if(!modelDraft)throw new Error('No hay un modelo en preparación.');
+     if(settings&&settings.modelName!==undefined){if(!settings.modelName.replace(/\s/g,''))throw new Error('Escribe un nombre para el modelo.');modelDraft.name=settings.modelName.slice(0,80);}
+     var clean=$.global.SFModel.validate(modelDraft),wasUpdate=!!modelDraftId;
+     if(modelDraftId)ml.models.update(modelDraftId,clean,encode,modelDraftFingerprint);else modelDraftId=ml.models.store(clean,encode);
+     modelDraftFingerprint=$.global.SFJob.fingerprint(encode(clean));savedModelId=modelDraftId;
+     try{ml.models.writeDocument(md,clean,encode);}catch(applyError){throw new Error('El modelo se guardó en la biblioteca, pero no se pudo aplicar al AI: '+applyError.message+'. El borrador se conserva para reintentar.');}
+     modelDraft=null;modelDraftId=null;modelDraftFingerprint=null;csvMemory=null;reviewMemory=null;
+     message=(wasUpdate?'Modelo actualizado':'Modelo guardado')+' en la biblioteca y aplicado al documento. Guarda tu AI y revisa las tallas del pedido. Otras plantillas y pedidos conservan su copia anterior.';
+    }
+    if(action==='useModel'||action==='importModel'){var model;if(action==='importModel'){var input=File.openDialog('Importar modelo SubliFlow','*.json');if(!input)return encode({ok:false,message:'Importación cancelada.'});model=ml.models.read(input);ml.models.store(model,encode);}else model=ml.models.load(role);ml.models.writeDocument(md,model,encode);csvMemory=null;reviewMemory=null;message='Modelo aplicado. Guarda tu plantilla y revisa las tallas de la lista.';}
+    if(action==='defaultModel'){var frames=md.textFrames;for(var fi=frames.length-1;fi>=0;fi--)if(frames[fi].name==='SUBLIFLOW_MODEL_V1'){frames[fi].layer.locked=false;frames[fi].layer.visible=true;frames[fi].remove();}csvMemory=null;reviewMemory=null;message='Modelo de ejemplo activado. Revisa las tallas de la lista.';}
+    var current=ml.models.fromDocument(md);
+    if(action==='exportModel'){if(!current)throw new Error('Aplica primero un modelo propio.');var dest=File.saveDialog('Exportar modelo SubliFlow','*.json');if(!dest)return encode({ok:false,message:'Exportación cancelada.'});if(!/\.json$/i.test(dest.name))dest=new File(dest.fsName+'.json');if(dest.exists)throw new Error('Elige un nombre nuevo para conservar el archivo existente.');ml.models.write(dest,current,encode);message='Modelo exportado.';}
+    var active=current||ml.registry,modelSizes=[];for(var ai=0;ai<active.sizes.length;ai++)modelSizes.push(active.sizes[ai].size);
+    return encode({ok:true,modelChanged:action==='saveModel'||action==='useModel'||action==='defaultModel'||action==='importModel',savedModelId:savedModelId,models:ml.models.list(),activeModel:{name:current?current.name:'Ejemplo · Hombre cuello redondo',sizes:modelSizes},modelDraft:modelDraft,modelDraftUpdating:!!modelDraftId,draftLoaded:action==='newModel'||action==='editModel',message:message||'Biblioteca actualizada.'});
+   }
+   if(action==='open'){var f=File.openDialog('Abrir plantilla Illustrator','*.ai');if(f){app.open(f);reviewMemory=null;}return encode({ok:true,state:snapshot()});}
+   if(action==='restoreJob'){
+    var lib=libraries(),file=role?new File(role):File.openDialog('Retomar un pedido SubliFlow guardado en AI','*.ai');if(!file)return encode({ok:false,message:'Recuperación cancelada.'});
+    if(!file.exists)throw new Error('El archivo del pedido no existe.');
+    var saved=app.open(file);lib=libraries();prepareBindings(saved);var restored=lib.jobs.restore(saved,matches,lib.registry,encode);lib=libraries();var check=validate(restored.document);
+    try{
+     if(check.errors.length)throw new Error(check.errors.join('\n'));
+     var available=[];for(var si=0;si<lib.registry.sizes.length;si++)available.push(lib.registry.sizes[si].size);
+     var parsed=$.global.SFCsv.readOrder(restored.job.csvText,available);if(!parsed.valid)throw new Error('La lista guardada contiene datos inválidos.');
+     var previousCsv=csvMemory;try{csvMemory={text:restored.job.csvText,order:parsed,file:restored.job.csvName};orderPlan(restored.document,restored.job.settings,lib);}finally{csvMemory=previousCsv;}
+    }catch(e){restored.document.close(SaveOptions.DONOTSAVECHANGES);saved.activate();throw e;}
+    csvMemory={text:restored.job.csvText,order:parsed,file:restored.job.csvName};reviewMemory=null;templateSource=restored.document;
+    parsed.editableRows=$.global.SFCsv.tableRows(restored.job.csvText);return encode({ok:true,state:snapshot(),order:parsed,orderSizes:available,csvName:restored.job.csvName,settings:restored.job.settings,message:'Pedido recuperado. Se abrió una copia del maestro y se restauraron la lista y los ajustes. Revisa antes de generar. El AI original se conserva.'});
+   }
+   if(action==='loadCsv'){
+    var lib=libraries();csvMemory=null;reviewMemory=null;var file=role?new File(role):File.openDialog('Selecciona la lista de jugadores','*.csv');if(!file)return encode({ok:false,message:'Carga de CSV cancelada.'});
+    file.encoding='UTF-8';if(!file.open('r'))throw new Error('No se pudo abrir el CSV.');var text;try{text=file.read();}finally{file.close();}
+    var available=[];for(var si=0;si<lib.registry.sizes.length;si++)available.push(lib.registry.sizes[si].size);
+    var parsed=$.global.SFCsv.readOrder(text,available);parsed.editableRows=$.global.SFCsv.tableRows(text);if(parsed.editableRows===null)throw new Error('No se pudo importar la tabla. Revisa la cabecera nombre,numero,talla,cantidad, el separador coma, las comillas y el límite de 100 filas. La lista del panel se conserva.');csvMemory={text:text,order:parsed,file:file.name};
+    return encode({ok:parsed.valid,order:parsed,orderSizes:available,csvName:file.name,message:parsed.valid?'Lista cargada. Puedes editar los datos en la tabla.':'Corrige los datos señalados directamente en la tabla.'});
+   }
+   d=doc();
+   if(action==='protect'||action==='unprotect'){
+    var selection=d.selection;if(!selection||selection.length!==1)throw new Error('Selecciona un logo, escudo o texto completo dentro de una pieza vinculada.');
+    var item=selection[0],container=null;if(!roleOf(item))try{var fieldItem=selectedText(selection);if(roleOf(fieldItem)==='name'||roleOf(fieldItem)==='number')item=fieldItem;}catch(ignored){}for(var ri=0;ri<7;ri++){var bound=matches(d,roles[ri]);if(bound.length===1&&item!==bound[0]&&inside(item,bound[0]))container=bound[0];}
+    if(!container&&(roleOf(item)==='name'||roleOf(item)==='number')){var back=matches(d,'back');if(back.length===1)container=back[0];}
+    if(!container)throw new Error('Elige un objeto dentro de una pieza vinculada, o un nombre o dorsal ya vinculado. No selecciones la pieza completa.');
+    if(item.clipping)throw new Error('No se puede proteger el contorno de recorte. Selecciona el logo o texto.');
+    if(action==='protect'){
+     for(var vi=0;vi<2;vi++){var text=matches(d,vi===0?'name':'number');if(text.length===1&&text[0]!==item&&inside(text[0],item))throw new Error('Protege el nombre o dorsal directamente; su grupo contenedor también incluye campos variables.');}
+     var parent=item.parent;while(parent&&parent!==container&&parent.typename!=='Document'){try{if(parent.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed')throw new Error('El grupo contenedor ya conserva su tamaño.') ;}catch(e){if(e.message==='El grupo contenedor ya conserva su tamaño.')throw e;}parent=parent.parent;}
+     for(var pi=0;pi<d.pageItems.length;pi++)if(d.pageItems[pi]!==item&&inside(d.pageItems[pi],item))try{if(d.pageItems[pi].tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed')throw new Error('Hay un objeto protegido dentro del grupo. Quita esa protección primero.');}catch(e){if(e.message==='Hay un objeto protegido dentro del grupo. Quita esa protección primero.')throw e;}
+    }
+    try{item.tags.getByName('SUBLIFLOW_ADAPTATION_V1').remove();}catch(e){}
+    if(action==='protect'){var tag=item.tags.add();tag.name='SUBLIFLOW_ADAPTATION_V1';tag.value='fixed';}
+    reviewMemory=null;return encode({ok:true,state:snapshot(),message:action==='protect'?'El objeto conservará su tamaño original y su posición relativa al adaptar tallas. Guarda la plantilla para conservar esta regla.':'El objeto vuelve a escalar proporcionalmente. Guarda la plantilla para conservar el cambio.'});
+   }
+   if(action==='reviewOrder'||action==='generateOrder'){
+    if(action==='reviewOrder'){reviewMemory=null;}
+    var lib=libraries(),plan=orderPlan(d,settings,lib),inspection=lib.preflight.inspect(d,matches);
+    if(inspection.errors.length){reviewMemory=null;return encode({ok:false,preflight:{errors:inspection.errors,warnings:inspection.warnings},message:'Corrige los problemas de la revisión antes de producir.'});}
+    var signature=encode({config:plan.layout.config,mode:plan.layout.distributionMode,source:inspection.signature,registry:$.global.SFJob.fingerprint(encode(lib.registry)),order:csvMemory.text});
+    if(action==='reviewOrder'){
+     reviewMemory=null;templateSource=d;
+     reviewMemory={source:d,signature:signature};return encode({ok:true,reviewed:true,preflight:{errors:[],warnings:inspection.warnings},order:plan.order,summary:{uniforms:plan.uniforms||plan.order.uniforms,pieces:plan.pieces.length,pages:plan.layout.pageCount,method:plan.layout.distributionMode,replacement:plan.layout.config.replacement},message:'Datos, recursos y distribución revisados. Al generar se adaptarán las piezas y se comprobará que los textos y etiquetas caben. Revisa la lista y confirma para continuar.'});
+    }
+    if(!reviewMemory||reviewMemory.source!==d||reviewMemory.signature!==signature)throw new Error('Pulsa Revisar pedido con esta plantilla y configuración antes de generar.');
+    reviewMemory=null;templateSource=d;
+    var result=lib.batch.render(d,lib.registry,plan,matches,$.global.SFPreviewLayout,{previewRenderer:lib.preview});
+    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:1,registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
+    return encode({ok:true,generated:true,report:result.report,message:(plan.layout.config.replacement?'Reposición generada: ':'Pedido generado: ')+result.report.uniforms+' uniformes, '+result.report.pieces.length+' piezas y '+result.report.pageCount+' mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.'});
+   }
+   if(action==='return'){if(!templateSource)throw new Error('Todavía no se ha creado una vista previa.');templateSource.activate();return encode({ok:true,state:snapshot(),message:'Plantilla de origen activa.'});}
+   if(action==='preview'){
+    
+    var check=validate(d);if(check.errors.length)throw new Error(check.errors.join('\n'));
+    var previewLib=libraries();checkPants(d,previewLib.registry);var inspection=previewLib.preflight.inspect(d,matches);if(inspection.errors.length)throw new Error(inspection.errors.join('\n'));
+    var previewSizes=new Array();if(role==='all'){for(var si=0;si<previewLib.registry.sizes.length;si++)previewSizes.push(previewLib.registry.sizes[si].size);}else previewSizes=String(role).split(',');templateSource=d;
+    var preview=previewLib.preview.render(d,previewLib.registry,$.global.SFArtboards,previewSizes,matches,{layoutPlanner:$.global.SFPreviewLayout});
+    return encode({ok:true,previewReport:preview.report,message:'Vista previa creada: '+preview.report.pieces.length+' piezas en '+previewSizes.length+' mesas.\nGuarda el documento nuevo si deseas conservarlo.\nRevisa el recorte, la cobertura, logos y textos.\nUsa Volver a plantilla para continuar.'});
+   }
+   if(action==='assign'){reviewMemory=null;assign(d,role);message='Selección asignada. Guarda tu AI o una copia de plantilla para conservar el vínculo.';}
+   else if(action==='clear'){reviewMemory=null;validRole(role);var a=matches(d,role);for(var i=0;i<a.length;i++)remove(a[i]);resetBindings();message='Vínculo retirado. El diseño se conserva.';}
+   else if(action==='select'){validRole(role);a=matches(d,role);if(a.length!==1)throw new Error('Asigna de nuevo esta sección; falta el objeto o el vínculo está duplicado.');d.selection=null;a[0].selected=true;app.redraw();message='Objeto seleccionado en Illustrator.';}
+   else if(action==='validate'){var check=validate(d);return encode({ok:!check.errors.length,state:snapshot(),validation:check,message:check.errors.length?check.errors.join('\n'):'Plantilla vinculada correctamente.\n'+check.warnings.join('\n')+'\nYa puedes crear una vista previa por talla.'});}
+   else if(action==='save')message=save(d);
+   else throw new Error('Acción no permitida.');
+   return encode({ok:true,state:snapshot(),message:message});
+  }catch(e){var errorState=null;try{errorState=snapshot();}catch(ignored){}return encode({ok:false,state:errorState,message:e.message,errorLine:e.line||null,errorFile:e.fileName||null});}finally{resetBindings();}
+ }
+ return {dispatch:dispatch,validate:validate};
+})();

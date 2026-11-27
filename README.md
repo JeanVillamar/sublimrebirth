@@ -1,64 +1,66 @@
-# SUBLIFLOW · Prototipo para Illustrator
+# SubliFlow
 
-Primera entrega de desarrollo, 16 de noviembre de 2026. Nombre de trabajo, pendiente de nombre comercial.
+Extensión CEP para preparar uniformes deportivos en Adobe Illustrator. Versión **0.9.1**, desarrollada y comprobada en **Windows con Illustrator CC 2017 / CEP 7**. No se anuncia compatibilidad con otras versiones sin probarlas.
 
-Se implementaron diagnóstico local, prueba de reemplazo de texto y un **generador experimental desde CSV con moldes reales de seis tallas, personalización de espaldas y acomodo rectangular dentro de Illustrator**. La salida nueva utiliza contornos sin arte: no aplica el diseño azul. **No es todavía un plugin de producción ni un producto listo para vender.** El panel CEP, vinculación de diseños por plantilla, instalador y activación comercial están pendientes.
+Permite gestionar moldes editables por talla, vincular diseños y textos, introducir jugadores manualmente o desde CSV, previsualizar y generar pedidos en un documento con varias mesas. Incluye pantalones opcionales, cuatro distribuciones, etiquetas, reposiciones y recuperación de pedidos guardados.
 
-**Nueva prueba:** [Tutorial de pedido con todas las tallas](docs/PROBAR-PEDIDO-TALLAS.md). Ejecuta `scripts/generar-pedido.jsx` desde Other Script y selecciona `jugadores.csv`. Con los parámetros ilustrativos: cuatro uniformes, veinte piezas y un archivo con ocho mesas.
+- [Guía del panel](PANEL-DISENOS.md).
+- [Alcance y reglas de desarrollo](proyecto.md).
+- [Propuesta de licenciamiento](LICENCIAMIENTO.md): todavía no está implementada.
 
-Para comenzar sin experiencia en diseño: **[Guía de revisión paso a paso](docs/GUIA-REVISION.md)**. Incluye textos, medidas, papel, separación, sangrado y cantidades. El ancho útil y la separación real del usuario siguen **por confirmar**.
+## Estructura
 
-Se preparó una copia con nombre y dorsal editables: `output/uniforme-campos-editables.ai`. Consulta [cómo editar sus campos y los límites de la reconstrucción](docs/PLANTILLA-EDITABLE.md). El diagnóstico de `uniforme.ai` que figura a continuación corresponde al original intacto.
+| Carpeta | Contenido |
+|---|---|
+| `panel/` | Interfaz CEP y automatización de Illustrator. |
+| `src/core/` | Lógica compartida compatible con ExtendScript ES3. |
+| `src/data/` | Registro de ejemplo: JSON fuente y JSX generado para Illustrator. |
+| `tests/` | Pruebas automáticas con Node. |
+| `tools/` | Instalación y verificaciones nativas vigentes. |
+| `output/`, `work/` | Archivos locales, excluidos de Git. |
 
-## Entorno comprobado
+## Desarrollo
 
-- Windows 11 Pro 25H2, x64, compilación 26200.9711.
-- Illustrator CC 2017, `app.version = 21.0.0`.
-- Bibliotecas PlugPlug 7.0.0 / 7.0.0.67: candidato a panel CEP 7.
-- Node 24.14.0 para las pruebas y la vista previa CSV; no hace falta para ejecutar los JSX desde Illustrator.
-
-Las pruebas locales no equivalen a certificación de Adobe de esta combinación de Windows e Illustrator.
-
-## Ejecutar la prueba interactiva
-
-1. Trabaja con una **copia** del diseño.
-2. Selecciona un único grupo que contenga una pieza y al menos un texto de punto editable dentro del grupo.
-3. En Illustrator abre **File > Scripts > Other Script** y elige `scripts/prueba-tecnica.jsx`. Mantén `host.jsxinc` en la misma carpeta.
-4. Selecciona explícitamente el texto, escribe el reemplazo y pulsa **Probar duplicación**.
-5. Revisa el nuevo documento. Se mantiene la escala, el anclaje del texto y su tamaño de fuente; no hay ajuste automático de ancho. No se guarda sobre el original.
-
-El diálogo es una prueba ScriptUI modal, no el panel acoplable CEP definitivo. Cancelar el diálogo termina antes de crear la salida. Si la duplicación falla, se intenta cerrar la salida sin guardarla. Una salida interactiva correcta queda abierta y sin guardar para inspección.
-
-## Particularidades del ejemplo
-
-`uniforme.ai` contiene una capa sin piezas nombradas, frente, espalda, dos grupos de mangas, una tira y un texto independiente `Size -M`. **Solo existe un TextFrame editable**. Los gráficos del frente incluyen raster y contornos; la espalda tiene un RasterItem y un PathItem. `RAMEES` y `10` no existen como textos editables.
-
-Para repetir la prueba directamente puedes abrir el archivo `.ai` de `output/`: contiene el frente real con un texto de prueba añadido en una copia. No representa un dorsal personalizado. Para producción se necesita una espalda base sin el nombre/dorsal incrustados y textos editables vinculados. También hacen falta moldes reales de las tallas S y L solicitadas por el CSV; la etiqueta M no acredita por sí sola las medidas del molde.
-
-## Comandos de desarrollo
-
-Desde esta carpeta, con Node 18 o superior y PowerShell 7:
+Con Node 18 o superior, desde esta carpeta:
 
 ```powershell
 npm test
-node tools/preview-order.cjs
-node tools/demo-layout.cjs
-./tools/inspect-sample.ps1
-./tools/smoke-illustrator.ps1
+npm run build:registry
 ```
 
-Los dos últimos comandos necesitan Illustrator instalado y su automatización COM disponible. No ejecutan archivos del usuario mediante `eval`: los scripts de diagnóstico son código propio. Cada ejecución abre una copia única en `work/`; la prueba guarda resultados con nombres únicos en `output/`. Estos directorios están excluidos de Git. Los diagnósticos pueden contener textos del diseño y se mantienen locales.
+No se requieren paquetes npm externos. `build:registry` genera el JSX del registro de ejemplo a partir del JSON. Conserva ambos: Illustrator carga el JSX y las pruebas leen el JSON.
 
-El lector devuelve `valid` para la lectura del CSV únicamente. Sin una lista de tallas registradas no certifica disponibilidad de moldes; la vista previa lo indica. Repetidos idénticos generan advertencias y deberán requerir revisión en la futura interfaz. Límite inicial explícito: 10000 unidades por fila y por pedido, sujeto a límites inferiores al calcular piezas.
+Para instalar la extensión de desarrollo, con Illustrator disponible:
 
-El motor independiente de cálculo rectangular admite hasta 5000 piezas y 100 áreas lógicas por llamada (no son límites certificados de Illustrator). Usa milímetros, filas, márgenes iguales por borde, separación configurable y giro de 90° solo con permiso global y de la pieza. Rechaza piezas que no caben y no devuelve un resultado parcial al superar el límite. No escala. La demostración nueva aplica el acomodo a contornos registrados con límites visibles comprobados; todavía no incorpora máscaras ni apariencias del diseño azul.
+```powershell
+./tools/install-panel.ps1
+```
 
-La demostración crea `output/demo-acomodo.svg` y `output/demo-acomodo.json`: 45 uniformes ficticios, 180 rectángulos y 15 áreas con su configuración ilustrativa. No es un cálculo del consumo real de `uniforme.ai`. No optimiza contornos irregulares ni garantiza el mejor aprovechamiento.
+El instalador copia el panel en la carpeta CEP del usuario, respalda la instalación anterior en `work/` y habilita `PlayerDebugMode` para CEP 7. Guarda tus documentos y reinicia Illustrator. Todavía no es un instalador comercial firmado.
 
-## Instalación, actualización y retirada del prototipo
+## Verificación
 
-No se modifica el registro, la instalación de Adobe ni sus preferencias. Basta conservar `scripts/prueba-tecnica.jsx`, `scripts/diagnostico.jsx` y `scripts/host.jsxinc` juntos y ejecutarlos desde Other Script. Para actualizar, cerrar los diálogos y reemplazar estos tres archivos juntos; guardar antes cualquier salida que interese. Para retirar el prototipo, quitar sus archivos cuando ya no estén en uso, conservando diseños y salidas deseadas. No hay una extensión CEP instalada que desinstalar. Para la nueva prueba de pedido conserva también `scripts/generar-pedido.jsx`, `scripts/pedido-host.jsxinc` y la carpeta `src` completa en su ubicación relativa.
+Antes de la limpieza se comprobaron **88 pruebas automáticas** y los flujos nativos de modelos, pantalones y pedidos recuperables. Las pruebas de código no certifican resultados físicos de impresión.
 
-La instalación de un panel CEP firmado, su actualización, desinstalación y recuperación son trabajo posterior y aún no están comprobadas.
+```powershell
+./tools/test-model-edit.ps1
+./tools/test-custom-model.ps1 -WithPants
+./tools/test-panel-job.ps1 -ExternalText -ManualInput
+```
 
-Documentación técnica: `docs/ARQUITECTURA.md`. Evidencias y pendientes: `docs/AVANCES.md` y `docs/validacion/`.
+`test-model-edit.ps1` construye su propio documento. Otras pruebas nativas necesitan muestras locales que no se distribuyen con el repositorio: `output/plantilla1.ai` (plantilla vinculada de camiseta) o `output/uniforme-campos-editables.ai` (asignaciones). `jugadores.csv` contiene los datos ficticios usados por las pruebas y sí se conserva en Git. Las herramientas trabajan con copias o documentos nuevos.
+
+## Límites actuales
+
+- 10 uniformes por generación, tabla de 100 filas y lista de 50 000 caracteres.
+- Acomodo rectangular; sin nesting por contornos.
+- Adaptación proporcional del arte, con revisión visual de cobertura y logos.
+- Una talla por fila para todo el conjunto; sin tallas independientes entre camiseta y pantalón.
+- Nombre y dorsal variables en espalda; no se sustituyen automáticamente en pantalones.
+- Licenciamiento, OCR, instalador comercial y nuevas plataformas pendientes.
+
+## Archivos locales e historial
+
+Los AI, fuentes, pedidos, secretos, salidas y respaldos se excluyen mediante `.gitignore`. Los originales locales se conservan.
+
+El repositorio ya tenía un commit con archivos AI. Excluirlos de los próximos commits **no los borra del historial anterior**. Antes de publicar ese historial, decide si son referencias autorizadas o si se preparará un historial limpio. No se ha reescrito el historial ni publicado este proyecto.

@@ -1,0 +1,33 @@
+/* Biblioteca local y copia portátil dentro de cada AI; nunca evalúa JSON. */
+var SFModels=(function(){
+ var frameName='SUBLIFLOW_MODEL_V1',layerName='SUBLIFLOW - MOLDES - NO IMPRIMIR';
+ function directory(){var f=new Folder(Folder.userData+'/SubliFlow/models');if(!f.exists&&!f.create())throw new Error('No se pudo crear la biblioteca de modelos.');return f;}
+ function read(file){file.encoding='UTF-8';if(!file.open('r'))throw new Error('No se pudo leer el modelo.');var text;try{text=file.read();}finally{file.close();}return $.global.SFModel.validate($.global.SFJob.parse(text));}
+ function frames(d){var found=[];for(var i=0;i<d.textFrames.length;i++)if(d.textFrames[i].name===frameName)found.push(d.textFrames[i]);return found;}
+ function fromDocument(d){var f=frames(d);if(!f.length)return null;if(f.length!==1)throw new Error('Hay modelos duplicados en este AI.');return $.global.SFModel.validate($.global.SFJob.parse(f[0].contents.replace(/[\r\n]/g,'')));}
+ function restoreLayer(d,previous){try{if(previous.visible&&!previous.locked){d.activeLayer=previous;return;}}catch(e){}for(var i=0;i<d.layers.length;i++)if(d.layers[i].visible&&!d.layers[i].locked){d.activeLayer=d.layers[i];return;}}
+ function writeDocument(d,model,encode){var text=encode($.global.SFModel.validate(model));if(text.length>190000)throw new Error('Modelo demasiado grande. Reduce los nodos o divide las tallas.');var old=frames(d),previous=d.activeLayer,layer=d.layers.add();layer.name=layerName;layer.printable=false;
+  try{var f=layer.textFrames.add();f.name=frameName;var chunks=[];for(var i=0;i<text.length;){var end=Math.min(i+120,text.length),last=text.charCodeAt(end-1);if(end<text.length&&last>=0xD800&&last<=0xDBFF)end--;chunks.push(text.slice(i,end));i=end;}f.contents=chunks.join('\r');f.textRange.characterAttributes.size=1;f.position=[d.artboards[0].artboardRect[0]+2,d.artboards[0].artboardRect[1]-2];if(f.contents.replace(/[\r\n]/g,'')!==text)throw new Error('No se conservaron los datos del modelo.');layer.visible=false;for(i=0;i<old.length;i++){var parent=old[i].layer;parent.locked=false;parent.visible=true;old[i].remove();parent.visible=false;}}catch(e){layer.remove();throw e;}finally{restoreLayer(d,previous);}
+ }
+ function list(){var files=directory().getFiles('*.json'),out=[];for(var i=0;i<files.length;i++)try{var model=read(files[i]);out.push({id:files[i].name,name:model.name,sizes:model.sizes.length});}catch(e){}return out;}
+ function load(id){if(!/^[a-zA-Z0-9_-]+\.json$/.test(id))throw new Error('Identificador de modelo inválido.');return read(new File(directory()+'/'+id));}
+ function store(model,encode){var clean=$.global.SFModel.validate(model),id='modelo-'+new Date().getTime()+'-'+Math.floor(Math.random()*100000)+'.json',file=new File(directory()+'/'+id);write(file,clean,encode);return id;}
+ function update(id,model,encode,expected){
+  var current=load(id),clean=$.global.SFModel.validate(model),fingerprint=$.global.SFJob.fingerprint;
+  if(!expected||fingerprint(encode(current))!==expected)throw new Error('El modelo cambió en la biblioteca desde que comenzaste a editarlo. Conserva tus contornos y vuelve a cargarlo antes de sobrescribir.');
+  var home=directory(),suffix=new Date().getTime()+'-'+Math.floor(Math.random()*100000),targetPath=home+'/'+id,tempPath=home+'/'+id+'.pending-'+suffix,backupName=id+'.backup-'+suffix,backupPath=home+'/'+backupName,moved=false;
+  try{
+   write(new File(tempPath),clean,encode);if(encode(read(new File(tempPath)))!==encode(clean))throw new Error('No se pudo verificar el modelo actualizado.');
+   if(fingerprint(encode(load(id)))!==expected)throw new Error('El modelo cambió mientras se guardaban los datos. Vuelve a cargarlo.');
+   if(!new File(targetPath).rename(backupName))throw new Error('No se pudo respaldar el modelo anterior. No se sobrescribió.');moved=true;
+   if(!new File(tempPath).rename(id))throw new Error('No se pudo instalar la actualización del modelo.');
+   return {id:id,backup:backupPath};
+  }catch(e){
+   if(moved&&!new File(targetPath).exists&&!new File(backupPath).rename(id))throw new Error('La actualización falló. Tu modelo anterior se conserva en '+backupPath+'. No se pudo restaurar su nombre.');
+   var pending=new File(tempPath);if(pending.exists)pending.remove();throw e;
+  }
+ }
+ function write(file,model,encode){var text=encode($.global.SFModel.validate(model));if(text.length>190000)throw new Error('Modelo demasiado grande.');file.encoding='UTF-8';if(!file.open('w'))throw new Error('No se pudo guardar el modelo.');try{file.write(text);}finally{file.close();}}
+ function capture(d,key,size,rotation){if(!/^[-A-Z0-9_ .]{1,20}$/.test(size))throw new Error('Escribe una talla válida, por ejemplo S, XXL o 12.');var s=d.selection;if(!s||s.length!==1||s[0].typename!=='PathItem')throw new Error('Selecciona un solo trazado cerrado del molde con la flecha negra. No selecciones el diseño ni un grupo.');var p=s[0];if(!p.closed||p.guides||p.pathPoints.length<3||p.pathPoints.length>500)throw new Error('El molde debe ser un contorno cerrado de 3 a 500 nodos, sin guías.');var nodes=[],b=p.geometricBounds;for(var i=0;i<p.pathPoints.length;i++){var n=p.pathPoints[i];nodes.push({anchor:[n.anchor[0],n.anchor[1]],left:[n.leftDirection[0],n.leftDirection[1]],right:[n.rightDirection[0],n.rightDirection[1]],smooth:n.pointType===PointType.SMOOTH});}return {key:key,copies:1,rotation:rotation,boundsPt:[b[0],b[1],b[2],b[3]],nodes:nodes};}
+ return {read:read,list:list,load:load,store:store,update:update,write:write,fromDocument:fromDocument,writeDocument:writeDocument,capture:capture};
+})();

@@ -28,4 +28,6 @@ test('núcleos ejecutan sin métodos ES5 ni JSON en un contexto equivalente a Ex
  for(const f of ['compat','csv','layout','artboards','order'])vm.runInContext(fs.readFileSync('src/core/'+f+'.js','utf8'),c);
  c.csv=csv;c.registry=registry;c.config=config;
  assert.equal(vm.runInContext('SFOrder.plan(csv,registry,config).pieces.length',c),20);
+ vm.runInContext('config.labelsEnabled=true;config.labelFontPt=12;',c);
+ assert.equal(vm.runInContext('SFOrder.plan(csv,registry,config).layout.config.labelsEnabled',c),true);
 });

@@ -1,0 +1,105 @@
+# Guía del panel SubliFlow · 0.9.1
+
+Abre **Window / Ventana → Extensions / Extensiones → SUBLIFLOW · Diseños**. Tras instalar una actualización, guarda tus documentos y reinicia Illustrator. La versión aparece en la esquina superior del panel.
+
+## 1. Moldes
+
+Un modelo contiene contornos reales por talla, separados del diseño y de los jugadores.
+
+### Registrar
+
+1. Abre los moldes a **escala 1:1**. El zoom no modifica sus medidas físicas.
+2. En **Registrar o editar moldes**, escribe el nombre y pulsa **Iniciar modelo nuevo**.
+3. Escribe la talla (`S`, `M`, `8`, `10`, `12`, etc.), elige la pieza y selecciona un único trazado cerrado en Illustrator.
+4. Pulsa **Registrar / actualizar contorno**. Repite frente, espalda y ambas mangas para cada talla. Si las mangas son iguales, registra el mismo trazado para ambos lados.
+5. La tira es opcional. Los pantalones también: registra izquierdo y derecho en todas las tallas si los incluyes. La tira debe aparecer en todas las tallas o en ninguna.
+6. Indica el giro necesario para la posición de impresión y pulsa **Guardar modelo y aplicarlo**.
+
+El modelo queda en la biblioteca del equipo y en el documento activo. Guarda el AI para conservarlo en disco. Aplicarlo al archivo de moldes no lo aplica automáticamente a otro documento: abre el diseño maestro y pulsa **Aplicar modelo** desde la biblioteca.
+
+El contorno debe ser un trazado simple cerrado, sin guías, de 3 a 500 nodos. Resaltar una fila en Capas no siempre selecciona el objeto: comprueba el borde seleccionado en el lienzo. Un grupo con arte o un trazado compuesto no son contornos admitidos para registrar moldes. El panel conserva curvas y medidas; no gradúa tallas.
+
+Las tallas son etiquetas exactas: `08` es distinta de `8`. No se deducen medidas a partir del número. Se admiten hasta 30 tallas por modelo y 190 000 caracteres en los datos de un modelo portátil.
+
+### Editar
+
+1. Selecciona una entrada de la biblioteca y pulsa **Editar modelo…**.
+2. Pulsa una pieza de la lista para cargar talla, tipo y giro. Selecciona el trazado nuevo y pulsa **Registrar / actualizar contorno** para sustituirla.
+3. Escribe otra talla y registra sus piezas para añadirla. **×** quita una pieza del borrador y **Quitar talla** retira la talla completa. Los objetos originales del AI no se borran.
+4. Puedes cambiar el nombre. **Guardar cambios y aplicarlos** actualiza la misma entrada con respaldo anterior. **Cancelar edición** descarta lo pendiente.
+
+Una talla necesita las cuatro piezas obligatorias de camiseta para guardar. Si retiras una, registra su sustituta o quita la talla completa. Un borrador incompleto no sobrescribe el modelo válido. Si la entrada cambió desde que empezaste, se bloquea la sobrescritura.
+
+Si editas sin elegir una entrada, se carga el modelo propio del AI activo y se guarda como entrada nueva. El ejemplo incorporado no se edita mediante esa opción. Las otras plantillas y pedidos mantienen sus copias anteriores; aplica el modelo actualizado a cada plantilla que desees cambiar.
+
+Los respaldos de biblioteca se llaman `modelo-….json.backup-…`. Si la biblioteca se guarda pero falla su aplicación al AI, se informa y el borrador queda disponible para reintentar.
+
+### Importar y exportar
+
+Se intercambian archivos JSON con geometría, sin arte ni fuentes. Los modelos dentro del AI se conservan en una capa oculta no imprimible.
+
+## 2. Plantilla
+
+Selecciona el grupo completo de cada diseño con la flecha negra y pulsa **Asignar selección** en su fila. Cada grupo corresponde a una sola pieza. Tira y pantalones deben coincidir con los moldes del modelo.
+
+Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espalda. Se acepta texto completo, letras en edición o un grupo con un único texto. Las imágenes y letras convertidas en trazados no son texto editable. Para generar se requieren textos de punto.
+
+**Mostrar** selecciona el objeto vinculado. **Quitar vínculo** conserva el arte. **Revisar plantilla** comprueba asignaciones. **Guardar copia de plantilla…** crea otro AI; también puedes guardar desde Illustrator.
+
+Selecciona un logo o texto y pulsa **Conservar tamaño** para mantener sus medidas al adaptar. **Escalar con la talla** retira la regla. No protejas a la vez un objeto y su grupo contenedor. Guarda la plantilla para conservar los vínculos y reglas.
+
+## 3. Vista previa
+
+Elige una talla o compara todas las del modelo. **Aplicar diseño y previsualizar** genera otro documento y **Volver a plantilla** reactiva el maestro.
+
+El arte se escala proporcionalmente y se centra usando el contorno de recorte, sin contar el estampado oculto exterior. El molde conserva sus dimensiones. Revisa cobertura, orientación, costuras, logos y textos: formas diferentes o contenido inexistente en el arte original pueden dejar huecos. Todavía no hay ajuste visual manual ni detección completa de cobertura.
+
+Esta revisión es de preparación del diseño, no por jugador. Si parece vacío un documento, prueba encuadrar la mesa o la selección en Illustrator.
+
+## 4. Pedidos
+
+**Añadir jugador** crea una fila con nombre, dorsal, talla y cantidad. **Cargar lista CSV…** importa a esa misma tabla; puedes editar y eliminar filas con **×**. Los dorsales conservan ceros como `07`.
+
+CSV: UTF-8 y separador coma:
+
+```csv
+nombre,numero,talla,cantidad
+PEREZ,07,M,1
+```
+
+Las tallas disponibles proceden del modelo activo. Las filas con valores inválidos quedan visibles para corregirlas. Un CSV con estructura dañada no reemplaza la tabla. Cancelar una importación conserva lo escrito. Editar la tabla no cambia el CSV original.
+
+Configura ancho útil, largo por tramo, margen y separación en **milímetros**. Puedes escribir decimales con coma o punto. La mesa utiliza las dimensiones indicadas; no se recorta automáticamente al área ocupada. Comprueba las medidas reales de los moldes.
+
+| Distribución | Organización |
+|---|---|
+| Rápido | Orden de entrada. |
+| Ahorro de material | Dimensiones rectangulares de las piezas. |
+| Ordenado por jugador | Agrupación por jugador y unidad. |
+| Por tipo de pieza | Frentes, espaldas, mangas con tiras y pantalones en categorías separadas. |
+
+Cada categoría continúa en más mesas si hace falta. No se escalan moldes para hacerlos entrar. La optimización es rectangular, no nesting por contornos.
+
+Las **etiquetas** incluyen jugador, dorsal, talla, pieza e identificador. Se imprimen debajo del molde en una capa separada, reservan espacio y pueden aumentar las mesas. Mantén cada etiqueta junto a su pieza durante el corte.
+
+Pulsa **Revisar datos y distribución**, comprueba las advertencias, marca la confirmación y genera. La revisión no crea uniformes temporales. Al generar se adapta el arte y se comprueban textos y etiquetas. Cualquier cambio invalida la aprobación. Los resultados anteriores no se actualizan automáticamente.
+
+Durante operaciones de Illustrator la tabla queda bloqueada temporalmente; las medidas siguen editables. Espera a que termine antes de enviar otra operación y completa o cancela los diálogos de archivos abiertos.
+
+### Reponer y retomar
+
+**Reponer piezas** genera una unidad del jugador elegido: uniforme completo, una pieza, ambas mangas o ambos pantalones. Desactiva la opción para generar la lista completa. Editar jugadores desactiva la selección anterior de reposición.
+
+Guarda desde **Archivo → Guardar como** en Illustrator. El pedido incluye datos, modelo y copia del maestro en una capa oculta no imprimible. No la elimines si deseas retomarlo.
+
+**Retomar pedido…** prepara una copia del maestro con los datos y contornos originales, aunque la biblioteca haya cambiado. Exige revisar de nuevo. Las filas nuevas quedan incorporadas al pedido cuando generas y guardas el AI; las preferencias del equipo no guardan jugadores.
+
+## Límites
+
+- 10 uniformes por generación; tabla de 100 filas y lista de 50 000 caracteres.
+- Hasta 20 mesas por pedido; áreas de hasta 5000 mm por lado, sujetas a cabida en el lienzo admitido.
+- Una talla por fila para todo el conjunto; sin tallas independientes entre prendas ni modelos autónomos de solo pantalón.
+- Nombre y dorsal variables en espalda; no se reemplazan automáticamente en pantalones.
+- Instalación actual de desarrollo. Licencias, instalador comercial, OCR y otras plataformas pendientes.
+
+Comprueba el resultado físico con moldes e impresora reales antes de producir un lote. Las pruebas de código no certifican confección, sangrado ni configuración del RIP.

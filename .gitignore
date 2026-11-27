@@ -1,3 +1,40 @@
 work/
 output/
 node_modules/
+dist/
+coverage/
+
+# Diseños, pedidos y fuentes locales; conservar el CSV ficticio de pruebas.
+*.ai
+*.ait
+*.eps
+*.pdf
+*.ttf
+*.otf
+*.csv
+!jugadores.csv
+codex-clipboard-*
+
+# Secretos, certificados y datos de ejecución.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Instaladores generados, respaldos y temporales.
+*.zxp
+*.zip
+*.backup-*
+*.bak
+*.tmp
+*.log
+Thumbs.db
+.DS_Store

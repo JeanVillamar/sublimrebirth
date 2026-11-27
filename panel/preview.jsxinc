@@ -1,0 +1,111 @@
+/* Vista previa experimental: ajuste proporcional del arte y recorte con molde real. */
+var SFPreview=(function(){
+ var PT=72/25.4;
+ function bounds(p){var b=p.geometricBounds;return [b[0],b[1],b[2],b[3]];}
+ // Los límites geométricos de un grupo incluyen arte oculto fuera de su máscara.
+ function artBounds(p){
+  if(p.typename!=='GroupItem')return bounds(p);
+  var children=p.pageItems,i,child;
+  if(p.clipped){
+   for(i=0;i<children.length;i++){child=children[i];if(child.parent!==p)continue;
+    if(child.typename==='PathItem'&&child.clipping)return bounds(child);
+    if(child.typename==='CompoundPathItem')for(var ci=0;ci<child.pathItems.length;ci++)if(child.pathItems[ci].clipping)return bounds(child);
+   }
+   throw new Error('El grupo de diseño tiene una máscara de recorte que no se pudo identificar. Revisa su estructura en Capas.');
+  }
+  var combined=null;for(i=0;i<children.length;i++){child=children[i];if(child.parent!==p||child.hidden||child.guides)continue;var b=artBounds(child);if(!combined)combined=b;else{combined[0]=Math.min(combined[0],b[0]);combined[1]=Math.max(combined[1],b[1]);combined[2]=Math.max(combined[2],b[2]);combined[3]=Math.min(combined[3],b[3]);}}
+  if(!combined)throw new Error('El grupo de diseño no contiene arte visible.');return combined;
+ }
+ function stripTags(p){try{p.tags.getByName('SUBLIFLOW_BINDING_V1').remove();}catch(e){}if(p.typename==='GroupItem')for(var i=0;i<p.pageItems.length;i++)stripTags(p.pageItems[i]);}
+ function fixed(p){try{return p.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed';}catch(e){return false;}}
+ function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
+ function protectedItems(group,result){if(group.typename!=='GroupItem')return;for(var q=0;q<group.pageItems.length;q++){var p=group.pageItems[q];if(p.parent!==group)continue;if(fixed(p))result.push(p);else if(p.typename==='GroupItem')protectedItems(p,result);}}
+ function render(source,registry,boardEngine,sizeCodes,getBindings,options){
+  options=options||{};var selected=[],i,j,k,doc=null,report={schemaVersion:1,source:source.name,previewOnly:true,pieces:[],warnings:['El diseño de origen puede contener recortes o raster: revisar cobertura y posición antes de producir.']};
+  var roles=[['FRENTE','front'],['ESPALDA','back'],['MANGA','sleeveLeft'],['MANGA','sleeveRight'],['TIRA','strip']];
+  if(registry.name)roles=[['FRENTE','front'],['ESPALDA','back'],['MANGA_IZQ','sleeveLeft'],['MANGA_DER','sleeveRight'],['TIRA','strip'],['PANTALON_IZQ','pantsLeft'],['PANTALON_DER','pantsRight']];
+  if(options.onlyRoles){var filtered=[];for(i=0;i<roles.length;i++)for(j=0;j<options.onlyRoles.length;j++)if(roles[i][1]===options.onlyRoles[j]){filtered.push(roles[i]);break;}roles=filtered;if(!roles.length)throw new Error('No hay piezas seleccionadas para adaptar.');}
+  for(i=0;i<sizeCodes.length;i++){var found=null;for(j=0;j<registry.sizes.length;j++)if(registry.sizes[j].size===sizeCodes[i])found=registry.sizes[j];if(!found)throw new Error('Talla no disponible: '+sizeCodes[i]+' / solicitadas: '+sizeCodes.join(',')+' / modelo: '+(registry.name||'ejemplo')+' / primera talla: '+registry.sizes[0].size);selected.push(found);}
+  var assignments={};for(i=0;i<roles.length;i++){var a=getBindings(source,roles[i][1]);if(a.length===1)assignments[roles[i][1]]=a[0];}
+  if(getBindings(source,'front').length!==1||getBindings(source,'back').length!==1)throw new Error('Asigna frente y espalda antes de previsualizar.');
+  if(!options.layoutPlanner)throw new Error('Falta el planificador de vista previa. Actualiza la extensión.');
+  var plans=[],pageHeight=1200;
+  for(i=0;i<selected.length;i++){
+   var measured=[];
+   for(j=0;j<roles.length;j++){
+    if(!assignments[roles[j][1]])continue;
+    var foundTemplate=null;for(k=0;k<selected[i].pieces.length;k++)if(selected[i].pieces[k].key===roles[j][0])foundTemplate=selected[i].pieces[k];
+    if(!foundTemplate)throw new Error('Falta molde de '+roles[j][0]+' en talla '+selected[i].size);
+    var rb=foundTemplate.boundsPt,mw=(rb[2]-rb[0])/PT,mh=(rb[1]-rb[3])/PT;
+    if(Math.abs(foundTemplate.rotation)%180===90){var swap=mw;mw=mh;mh=swap;}
+    measured.push({role:roles[j][1],widthMm:mw,heightMm:mh});
+   }
+   var planned=options.layoutPlanner.plan(measured);plans.push(planned);pageHeight=Math.max(pageHeight,planned.heightMm);
+  }
+  var boards=boardEngine.arrange(selected.length,1900,pageHeight);
+  report.pageWidthMm=1900;report.pageHeightMm=pageHeight;
+  function fieldOf(group,role){function find(parent){for(var q=0;q<parent.pageItems.length;q++){var item=parent.pageItems[q];try{if(item.tags.getByName('SUBLIFLOW_BINDING_V1').value===role)return item;}catch(e){}if(item.typename==='GroupItem'&&item.parent===parent){var nested=find(item);if(nested)return nested;}}return null;}var found=find(group);if(found)return found;throw new Error('No se pudo recuperar el campo '+role+' en la copia.');}
+  function contour(group,template){
+   var p=group.pathItems.add(),nodes=template.nodes,anchors=[],b=template.boundsPt;
+   function local(v){return [v[0]-b[0],v[1]-b[1]];}
+   for(var q=0;q<nodes.length;q++)anchors.push(local(nodes[q].anchor));
+   p.setEntirePath(anchors);p.closed=true;p.filled=false;p.stroked=false;
+   for(q=0;q<nodes.length;q++){p.pathPoints[q].leftDirection=local(nodes[q].left);p.pathPoints[q].rightDirection=local(nodes[q].right);p.pathPoints[q].pointType=nodes[q].smooth?PointType.SMOOTH:PointType.CORNER;}
+   if(template.rotation)p.rotate(template.rotation,true,true,true,true,Transformation.CENTER);
+   var r=bounds(p);p.translate(-r[0],-r[1]);return p;
+  }
+  try{
+   doc=app.documents.add(source.documentColorSpace,1900*PT,pageHeight*PT);
+   for(i=0;i<selected.length;i++){
+    var rect=boards.rects[i],ab=[rect[0]*PT,rect[1]*PT,rect[2]*PT,rect[3]*PT];
+    if(i===0)doc.artboards[0].artboardRect=ab;else doc.artboards.add(ab);
+    doc.artboards[i].name='VISTA PREVIA '+selected[i].size;
+   }
+   for(i=0;i<selected.length;i++){
+    doc.activate();var layer=doc.layers.add();layer.name='TALLA '+selected[i].size+' - REVISAR';var ab=doc.artboards[i].artboardRect;
+    var caption=layer.textFrames.add();caption.contents='TALLA '+selected[i].size+' / AJUSTE EXPERIMENTAL / REVISAR COBERTURA Y LOGOS';caption.textRange.characterAttributes.size=42;caption.position=[ab[0]+30*PT,ab[1]-25*PT];
+    var positionIndex=0;
+    for(j=0;j<roles.length;j++){
+     var role=roles[j][1],original=assignments[role];if(!original)continue;
+     var template=null;for(k=0;k<selected[i].pieces.length;k++)if(selected[i].pieces[k].key===roles[j][0])template=selected[i].pieces[k];
+     var group=layer.groupItems.add();group.name=selected[i].size+' | '+role;
+     var mask=contour(group,template),mb=bounds(mask),w=mb[2]-mb[0],h=mb[1]-mb[3];
+     var position=plans[i].placements[positionIndex++],x=position.xMm*PT,y=ab[1]-position.yMm*PT;
+     if(y-h<ab[3]+25*PT)throw new Error('La talla '+selected[i].size+' no cabe en el área de vista previa.');
+     // Duplicar en capa antes de agrupar evita problemas de CC 2017 al copiar entre documentos.
+     var art=original.duplicate(layer,ElementPlacement.PLACEATEND);art.move(group,ElementPlacement.PLACEATEND);app.redraw();
+     var sb=artBounds(art),sw=sb[2]-sb[0],sh=sb[1]-sb[3];if(sw<=0||sh<=0)throw new Error('Diseño sin dimensiones: '+role);
+     var variable=[],candidates=[];
+     if(role==='back'){
+      var sourceName=getBindings(source,'name'),sourceNumber=getBindings(source,'number');if(sourceName.length!==1||sourceNumber.length!==1)throw new Error('Asigna un nombre y un dorsal únicos.');
+      var name=inside(sourceName[0],original)?fieldOf(art,'name'):sourceName[0].duplicate(layer,ElementPlacement.PLACEATEND),number=inside(sourceNumber[0],original)?fieldOf(art,'number'):sourceNumber[0].duplicate(layer,ElementPlacement.PLACEATEND);
+      candidates.push(name);candidates.push(number);
+     }
+     var protectedList=[];protectedItems(art,protectedList);
+     for(k=0;k<protectedList.length;k++){var unique=true;for(var ci=0;ci<candidates.length;ci++)if(candidates[ci]===protectedList[k])unique=false;if(unique)candidates.push(protectedList[k]);}
+     // Extraer antes de escalar el fondo conserva la escala de logos y textos protegidos.
+     for(k=0;k<candidates.length;k++){var f=candidates[k],fb=bounds(f);variable.push({item:f,role:role==='back'&&k<2?(k===0?'name':'number'):null,fixed:fixed(f),fx:((fb[0]+fb[2])/2-sb[0])/sw,fy:(sb[1]-fb[1])/sh});f.move(group,ElementPlacement.PLACEATEND);}
+     var scale=Math.max(w/sw,h/sh)*1.08;
+     art.resize(scale*100,scale*100,true,true,true,true,scale*100,Transformation.CENTER);app.redraw();
+     var scaled=artBounds(art);art.translate(w/2-(scaled[0]+scaled[2])/2,-h/2-(scaled[1]+scaled[3])/2);app.redraw();
+     for(k=0;k<variable.length;k++){
+      var v=variable[k],s=v.fixed?1:Math.min(w/sw,h/sh);v.item.resize(s*100,s*100,true,true,true,true,s*100,Transformation.CENTER);
+      var fb=bounds(v.item);v.item.translate(w*v.fx-(fb[0]+fb[2])/2,-h*v.fy-fb[1]);
+      var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
+     }
+     stripTags(art);for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
+     mask.zOrder(ZOrderMethod.BRINGTOFRONT);mask.clipping=true;group.clipped=true;
+     group.translate(ab[0]+x,y);app.redraw();
+     var actual=bounds(mask),expectedW=(template.boundsPt[2]-template.boundsPt[0]),expectedH=(template.boundsPt[1]-template.boundsPt[3]);
+     if(Math.abs(template.rotation)%180===90){var temp=expectedW;expectedW=expectedH;expectedH=temp;}
+     if(Math.abs((actual[2]-actual[0])-expectedW)>0.04||Math.abs((actual[1]-actual[3])-expectedH)>0.04)throw new Error('Cambió el tamaño del molde '+role);
+     if(actual[0]<ab[0]+29.9*PT||actual[2]>ab[2]-29.9*PT||actual[1]>ab[1]-89.9*PT||actual[3]<ab[3]+24.9*PT)throw new Error('La pieza '+role+' quedó fuera de la mesa.');
+     report.pieces.push({size:selected[i].size,role:role,widthPt:actual[2]-actual[0],heightPt:actual[1]-actual[3],artScale:scale,protectedCount:protectedList.length,name:role==='back'?variable[0].item.contents:null,number:role==='back'?variable[1].item.contents:null});
+    }
+   }
+   doc.artboards.setActiveArtboardIndex(0);doc.activate();app.redraw();
+   report.sizes=sizeCodes;return {document:doc,report:report};
+  }catch(e){if(doc){doc.activate();doc.close(SaveOptions.DONOTSAVECHANGES);}source.activate();throw e;}
+ }
+ return {render:render,artBounds:artBounds};
+})();

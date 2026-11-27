@@ -1,0 +1,126 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const vm=require('node:vm');
+function panel(throwBridge=false,storage=null){
+ const nodes=[],ids={},requests=[],timers=new Map,interests=[];let serial=0;
+ class Element{
+  constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';nodes.push(this);}
+  set id(v){this._id=v;ids[v]=this;}get id(){return this._id;}
+  appendChild(n){this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
+  addEventListener(name,fn){this.events[name]=fn;}
+  setAttribute(name,value){this[name]=value;}
+  getElementsByTagName(tag){return this.children.filter(n=>n.tagName===tag);}
+  select(){this.selected=true;}
+ }
+ const html=fs.readFileSync('panel/index.html','utf8');for(const match of html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)){const n=new Element(match[1]);n.id=match[2];const value=match[0].match(/value="([^"]*)"/);if(value)n.value=value[1];}
+ ids.orderTable.appendChild(new Element('tbody'));ids.mode.value='material';ids.size.value='S,M,L';
+ const document={getElementById:id=>ids[id],createElement:tag=>new Element(tag),querySelectorAll:selector=>nodes.filter(n=>selector.split(',').includes(n.tagName))};
+ const bridge={getSystemPath:()=> 'file:///C:/extension',registerKeyEventsInterest:s=>interests.push(s),evalScript:(code,cb)=>{if(throwBridge)throw new Error('Bridge caído');requests.push({code,cb});}};
+ const context=vm.createContext({document,window:{__adobe_cep__:bridge,localStorage:storage,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements')},setTimeout:fn=>{const id=++serial;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id)});
+ vm.runInContext(fs.readFileSync('panel/app.js','utf8'),context);
+ return {ids,requests,interests,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
+}
+
+test('jugadores manuales y CSV comparten tabla; editar conserva 07 e invalida la aprobación',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();p.reply({ok:true,orderSizes:['12','14']});p.ids.addPlayer.onclick();
+ assert.deepEqual(p.ids['player-talla-0'].children.map(n=>n.value),['','12','14']);
+ for(const [key,value] of Object.entries({nombre:'PÉREZ',numero:'07',talla:'12',cantidad:'1'})){const cell=p.ids['player-'+key+'-0'];cell.value=value;cell.events[key==='talla'?'change':'input']();}
+ p.ids.reviewOrder.onclick();assert.match(p.requests.at(-1).code,/PÉREZ/);assert.match(p.requests.at(-1).code,/07/);assert.match(p.requests.at(-1).code,/orderText/);p.reply({ok:true,reviewed:true,summary:{uniforms:1,pieces:4,pages:1}});p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();assert.equal(p.ids.generateOrder.disabled,false);
+ p.ids['player-numero-0'].value='09';p.ids['player-numero-0'].events.input();assert.equal(p.ids.generateOrder.disabled,true);assert.equal(p.ids.confirmOrder.checked,false);
+ p.ids['remove-player-0'].onclick();assert.equal(p.ids.orderTable.children[0].children.length,0);
+ p.ids.loadCsv.onclick();p.reply({ok:false,orderSizes:['12'],csvName:'jugadores.csv',order:{rows:[],editableRows:[{nombre:'LOPEZ',numero:'07',talla:'NO',cantidad:'0'}],errors:[{row:2,message:'Talla sin registrar'}],warnings:[]}});assert.equal(p.ids['player-numero-0'].value,'07');assert.equal(p.ids['player-cantidad-0'].value,'0');assert.match(p.ids['player-talla-0'].children.at(-1).textContent,/sin molde/);
+});
+
+test('cancelar o fallar una importación conserva los jugadores escritos',()=>{const p=panel();p.reply({ok:true});p.ids.addPlayer.onclick();p.reply({ok:true,orderSizes:['M']});p.ids['player-nombre-0'].value='PEREZ';p.ids['player-nombre-0'].events.input();p.ids.loadCsv.onclick();p.reply({ok:false,message:'Carga cancelada'});assert.equal(p.ids['player-nombre-0'].value,'PEREZ');p.ids.loadCsv.onclick();p.reply({ok:false,message:'CSV mal formado'});assert.equal(p.ids['player-nombre-0'].value,'PEREZ');});
+
+test('módulo de moldes muestra biblioteca y tallas propias; aplicar invalida pedido y captura recibe talla y orientación',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-models'].onclick();assert.match(p.requests.at(-1).code,/modelStatus/);assert.equal(p.ids['module-models'].hidden,false);
+ p.reply({ok:true,models:[{id:'modelo-1.json',name:'Juvenil',sizes:2}],activeModel:{name:'Juvenil',sizes:['10','12']},modelDraft:null});assert.match(p.ids.activeModel.textContent,/Juvenil/);assert.deepEqual(p.ids.size.children.map(c=>c.value),['all','10','12']);
+ p.ids.modelSize.value='12';p.ids.modelKey.value='MANGA_DER';p.ids.modelRotation.value='270';p.ids.captureModel.onclick();assert.match(p.requests.at(-1).code,/MANGA_DER/);assert.match(p.requests.at(-1).code,/270/);p.reply({ok:true});
+ p.ids.modelLibrary.value='modelo-1.json';p.ids.useModel.onclick();assert.match(p.requests.at(-1).code,/modelo-1.json/);p.reply({ok:true,modelChanged:true,activeModel:{name:'Juvenil',sizes:['10','12']}});assert.match(p.ids.csvErrors.textContent,/Modelo cambiado/);assert.equal(p.ids.generateOrder.disabled,true);
+});
+test('medidas editables aunque el arranque no reciba respuesta; recuperación e ignorar respuesta tardía',()=>{
+ const p=panel();for(const id of ['widthMm','heightMm','marginMm','gapMm','mode'])assert.equal(p.ids[id].disabled,false);
+ assert.equal(p.ids.refresh.disabled,true);const stale=p.requests[0].cb;p.expire();assert.equal(p.ids.refresh.disabled,false);
+ p.ids.widthMm.value='1600';p.ids.widthMm.events.input();stale(JSON.stringify({ok:true,state:{document:'Respuesta vieja',bindings:{}}}));assert.notEqual(p.ids.document.textContent,'Respuesta vieja');
+ p.ids.refresh.onclick();p.reply({ok:true,state:{document:'Recuperado.ai',bindings:{}}});assert.equal(p.ids.document.textContent,'Recuperado.ai');assert.equal(p.ids.widthMm.value,'1600');
+});
+test('excepción síncrona y respuesta inválida no dejan el panel bloqueado',()=>{
+ const broken=panel(true);assert.equal(broken.ids.refresh.disabled,false);assert.equal(broken.ids.widthMm.disabled,false);
+ const p=panel();p.reply('EvalScript error.');assert.equal(p.ids.refresh.disabled,false);assert.equal(p.ids.gapMm.disabled,false);
+});
+test('editar durante una revisión invalida la respuesta; teclado se captura solo al editar',()=>{
+ const p=panel();p.reply({ok:true});p.ids.reviewOrder.onclick();assert.equal(p.ids.marginMm.disabled,false);
+ p.ids.marginMm.value='8,5';p.ids.marginMm.events.input();p.reply({ok:true,reviewed:true,summary:{uniforms:1,pieces:5,pages:1},message:'Revisado'});
+ p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();assert.equal(p.ids.generateOrder.disabled,true);assert.match(p.ids.feedback.textContent,/Cambiaste/);
+ p.ids.marginMm.events.focus();assert.equal(p.ids.marginMm.selected,true);assert.ok(JSON.parse(p.interests.at(-1)).some(k=>k.keyCode===56));p.ids.marginMm.events.blur();assert.equal(p.interests.at(-1),'');
+});
+test('una generación larga no permite duplicar la operación y mantiene las medidas editables',()=>{
+ const p=panel();p.reply({ok:true});p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,summary:{uniforms:1,pieces:5,pages:1}});
+ p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();p.ids.generateOrder.onclick();assert.equal(p.ids.generateOrder.textContent,'Generando uniformes…');assert.equal(p.ids.preflight.className,'notice info');p.expire();assert.equal(p.ids.generateOrder.disabled,true);assert.equal(p.ids.widthMm.disabled,false);
+ p.reply({ok:true,generated:true,message:'Generado'});assert.equal(p.ids.reviewOrder.disabled,false);assert.equal(p.ids.preflight.className,'notice success');assert.equal(p.ids.generateOrder.textContent,'Generar uniformes con diseño');
+});
+test('revisión sin respuesta recupera controles y muestra problemas concretos al reintentar',()=>{
+ const p=panel();p.reply({ok:true});p.ids.reviewOrder.onclick();p.expire();assert.equal(p.ids.reviewOrder.disabled,false);assert.equal(p.ids.generateOrder.disabled,true);assert.equal(p.ids['nav-order'].disabled,false);p.ids.reviewOrder.onclick();
+ p.ids['nav-order'].onclick();assert.equal(p.ids['module-order'].hidden,false);assert.equal(p.ids['module-template'].hidden,true);
+ p.reply({ok:false,preflight:{errors:['No se encuentra logo.png'],warnings:['Revisa las fuentes']},message:'Corrige los problemas'});
+ assert.match(p.ids.preflight.textContent,/logo.png/);assert.equal(p.ids.generateOrder.disabled,true);assert.equal(p.ids.reviewOrder.disabled,false);
+});
+test('cambiar etiquetas invalida la revisión y envía la configuración seleccionada',()=>{
+ const p=panel();p.reply({ok:true});p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,summary:{uniforms:1,pieces:5,pages:1}});
+ p.ids.labelsEnabled.checked=true;p.ids.labelFontPt.value='12';p.ids.labelsEnabled.events.change();
+ p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();assert.equal(p.ids.generateOrder.disabled,true);
+ p.ids.reviewOrder.onclick();assert.match(p.requests.at(-1).code,/"labelsEnabled":true/);assert.match(p.requests.at(-1).code,/"labelFontPt":12/);
+});
+test('recupera ajustes al abrir sin recuperar aprobación ni jugadores y permite restablecer',()=>{
+ const values=new Map,storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)};
+ const first=panel(false,storage);first.reply({ok:true});first.ids.widthMm.value='1350,5';first.ids.heightMm.value='1600';first.ids.mode.value='section';first.ids.labelsEnabled.checked=true;first.ids.labelFontPt.value='12';first.ids.widthMm.events.input();
+ const second=panel(false,storage);second.reply({ok:true});assert.equal(second.ids.widthMm.value,'1350.5');assert.equal(second.ids.heightMm.value,'1600');assert.equal(second.ids.mode.value,'section');assert.equal(second.ids.labelsEnabled.checked,true);assert.equal(second.ids.labelFontPt.value,'12');assert.equal(second.ids.generateOrder.disabled,true);assert.equal(second.ids.confirmOrder.checked,false);assert.equal(second.ids.orderTable.children[0].children.length,0);
+ second.ids.resetSettings.onclick();assert.equal(second.ids.widthMm.value,'1200');assert.equal(second.ids.mode.value,'material');assert.equal(second.ids.labelsEnabled.checked,false);const third=panel(false,storage);assert.equal(third.ids.widthMm.value,'1200');
+});
+test('medida incompleta no sustituye preferencias válidas ni bloquea el panel',()=>{
+ const values=new Map,storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)};
+ const p=panel(false,storage);p.reply({ok:true});p.ids.widthMm.value='1600';p.ids.widthMm.events.input();p.ids.widthMm.value='';p.ids.widthMm.events.input();assert.match(p.ids.preferencesStatus.textContent,/Completa/);assert.equal(p.ids.widthMm.disabled,false);assert.equal(panel(false,storage).ids.widthMm.value,'1600');
+});
+test('validación distingue correcto, advertencia y error con título y clase explícitos',()=>{
+ const p=panel();p.reply({ok:true});
+ p.ids.validate.onclick();p.reply({ok:true,validation:{errors:[],warnings:[]},message:'Plantilla correcta'});assert.equal(p.ids.feedback.className,'notice success');assert.match(p.ids.feedback.textContent,/Correcto\nPlantilla correcta/);
+ p.ids.validate.onclick();p.reply({ok:true,validation:{errors:[],warnings:['Falta tira opcional']},message:'Revisa la tira'});assert.equal(p.ids.feedback.className,'notice warning');assert.match(p.ids.feedback.textContent,/Atención/);
+ p.ids.validate.onclick();p.reply({ok:false,message:'Falta espalda'});assert.equal(p.ids.feedback.className,'notice error');assert.match(p.ids.feedback.textContent,/Error\nFalta espalda/);
+});
+test('CSV y revisión muestran avisos destacados y eliminan avisos antiguos al corregir',()=>{
+ const p=panel();p.reply({ok:true});p.ids.loadCsv.onclick();p.reply({ok:false,order:{rows:[],errors:[{row:2,message:'Talla inválida'}],warnings:[{row:3,message:'Jugador repetido'}]},message:'Corrige el CSV'});
+ assert.equal(p.ids.csvErrors.className,'notice error');assert.match(p.ids.csvErrors.textContent,/Revisa la lista/);assert.equal(p.ids.orderWarnings.className,'notice warning');
+ p.ids.loadCsv.onclick();p.reply({ok:true,order:{rows:[],errors:[],warnings:[]},message:'CSV leído'});assert.equal(p.ids.csvErrors.textContent,'');assert.equal(p.ids.orderWarnings.textContent,'');
+ p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,preflight:{errors:[],warnings:['Revisa las costuras']},summary:{uniforms:1,pieces:5,pages:1},message:'Revisión completada'});assert.equal(p.ids.preflight.className,'notice warning');assert.equal(p.ids.feedback.className,'notice warning');
+});
+test('retomar restaura lista, ajustes y reposición sin aprobar; revisar conserva la selección',()=>{
+ const p=panel();p.reply({ok:true});p.ids.restoreJob.onclick();const rows=[{row:4,nombre:'ANA MARÍA',numero:'23',talla:'S',cantidad:2}],order={rows,errors:[],warnings:[]};
+ p.reply({ok:true,order,orderSizes:['S'],settings:{widthMm:1400,heightMm:1600,marginMm:10,gapMm:5,mode:'section',labelsEnabled:true,labelFontPt:12,replacement:{row:4,unit:2,role:'back'}},message:'Recuperado'});
+ assert.equal(p.ids.widthMm.value,'1400');assert.equal(p.ids.replaceEnabled.checked,true);assert.equal(p.ids.replaceUnit.value,'2:2');assert.equal(p.ids.replaceRole.value,'back');assert.equal(p.ids.confirmOrder.checked,false);assert.equal(p.ids.generateOrder.disabled,true);
+ p.ids.reviewOrder.onclick();assert.match(p.requests.at(-1).code,/"replacement":\{"row":2,"unit":2,"role":"back"\}/);p.reply({ok:true,reviewed:true,order,summary:{uniforms:1,pieces:1,pages:1}});assert.equal(p.ids.replaceUnit.value,'2:2');
+});
+test('reposición exige elegir un uniforme y cargar otro CSV desactiva la reposición',()=>{
+ const p=panel();p.reply({ok:true});p.ids.replaceEnabled.checked=true;p.ids.replaceRole.value='back';p.ids.replaceUnit.value='';const count=p.requests.length;p.ids.reviewOrder.onclick();assert.equal(p.requests.length,count);assert.match(p.ids.feedback.textContent,/Elige un uniforme/);
+ p.ids.loadCsv.onclick();assert.equal(p.ids.replaceEnabled.checked,false);assert.equal(p.ids.replaceUnit.value,'');
+});
+test('asignar muestra el resultado junto al campo aunque el aviso general quede fuera de vista',()=>{
+ const p=panel();p.reply({ok:true});p.ids['message-name'].textContent='';
+ // Los botones se construyen dinámicamente en la fila.
+ const row=p.ids.fields.children[0],button=row.children[0].children[1];button.onclick();p.reply({ok:false,message:'Selecciona un texto editable'});assert.match(p.ids['message-name'].textContent,/Selecciona un texto editable/);assert.equal(p.ids['message-name'].className,'notice error');
+ button.onclick();p.reply({ok:true,state:{document:'nuevo.ai',bindings:{name:{count:1,label:'NOMBRE',widthMm:100,heightMm:30}}},message:'Selección asignada'});assert.match(p.ids['message-name'].textContent,/Vinculado correctamente/);assert.equal(p.ids['message-name'].className,'notice success');
+});
+
+test('pantalones tienen vínculos independientes y tallas numéricas con cero inicial aparecen en Pedidos',()=>{
+ const p=panel();p.reply({ok:true});assert.equal(p.ids.sections.children.length,7);
+ p.ids.sections.children[5].children[0].children[1].onclick();assert.match(p.requests.at(-1).code,/"assign","pantsLeft"/);p.reply({ok:true});
+ p.ids.sections.children[6].children[0].children[1].onclick();assert.match(p.requests.at(-1).code,/"assign","pantsRight"/);p.reply({ok:true});
+ p.ids['nav-order'].onclick();p.reply({ok:true,orderSizes:['08','10']});p.ids.addPlayer.onclick();assert.deepEqual(p.ids['player-talla-0'].children.map(c=>c.value),['','08','10']);
+});
+
+test('editar abre el modelo guardado y permite seleccionar, quitar y guardar piezas sin crear otra entrada',()=>{
+ const p=panel();p.reply({ok:true});assert.equal(p.ids.saveModel.disabled,true);p.ids.modelLibrary.value='modelo-1.json';p.ids.editModel.onclick();assert.match(p.requests.at(-1).code,/"editModel","modelo-1.json"/);
+ const draft={name:'Modelo infantil',sizes:[{size:'08',pieces:[{key:'PANTALON_IZQ',rotation:90,boundsPt:[0,100,200,0]}]}]};p.reply({ok:true,modelDraft:draft,modelDraftUpdating:true,draftLoaded:true});assert.equal(p.ids.modelEditor.open,true);assert.equal(p.ids.modelName.value,draft.name);assert.equal(p.ids.saveModel.textContent,'Guardar cambios y aplicarlos');assert.equal(p.ids.saveModel.disabled,false);
+ const block=p.ids.modelDraft.children[0],pieceRow=block.children[1];pieceRow.children[0].onclick();assert.equal(p.ids.modelSize.value,'08');assert.equal(p.ids.modelKey.value,'PANTALON_IZQ');assert.equal(p.ids.modelRotation.value,'90');pieceRow.children[1].onclick();assert.match(p.requests.at(-1).code,/removeModelPiece/);assert.match(p.requests.at(-1).code,/08/);p.reply({ok:true,modelDraft:{name:draft.name,sizes:[{size:'08',pieces:[]}]},modelDraftUpdating:true});
+ p.ids.modelName.value='Nombre actualizado';p.ids.saveModel.onclick();assert.match(p.requests.at(-1).code,/Nombre actualizado/);p.reply({ok:true,modelDraft:null,savedModelId:'modelo-1.json',models:[{id:'modelo-1.json',name:'Nombre actualizado',sizes:1}]});assert.equal(p.ids.modelLibrary.value,'modelo-1.json');assert.equal(p.ids.saveModel.disabled,true);
+});

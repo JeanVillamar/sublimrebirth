@@ -1,8 +1,8 @@
 {
   "name": "subliflow-illustrator-prototype",
-  "version": "0.1.0",
+  "version": "0.9.1",
   "private": true,
-  "description": "Prueba técnica local para Illustrator CC 2017",
-  "scripts": { "test": "node --test tests/*.test.cjs" },
+  "description": "Extensión CEP SubliFlow para Illustrator CC 2017",
+  "scripts": { "test": "node --test tests/*.test.cjs", "build:registry": "node tools/build-size-registry.cjs" },
   "engines": { "node": ">=18" }
 }

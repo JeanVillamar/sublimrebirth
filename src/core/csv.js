@@ -64,5 +64,15 @@
         if (total > 10000) errors.push({ row: 1, message: 'El pedido supera el límite inicial de 10000 uniformes.' });
         return { rows: rows, errors: errors, warnings: warnings, uniforms: total, valid: errors.length === 0 };
     }
-    return { readOrder: readOrder };
+    function tableRows(text) {
+        var parsed=parse(text),rows=[];
+        if(parsed.errors.length||!parsed.records.length||C.map(parsed.records[0].fields,function(v){return C.trim(v);}).join(',')!=='nombre,numero,talla,cantidad')return null;
+        if(parsed.records.length>101)return null;
+        for(var i=1;i<parsed.records.length;i++){
+            var record=parsed.records[i],f=record.fields;if(f.length!==4)return null;
+            rows.push({row:record.row,nombre:f[0],numero:f[1],talla:f[2],cantidad:f[3]});
+        }
+        return rows;
+    }
+    return { readOrder: readOrder, tableRows:tableRows };
 }));
