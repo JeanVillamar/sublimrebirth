@@ -42,6 +42,13 @@ class Settings:
     def from_env(cls, env=None) -> "Settings":
         env = os.environ if env is None else env
         pepper = env.get("LICENSE_KEY_PEPPER", "")
+        pepper_file = env.get("LICENSE_KEY_PEPPER_FILE")
+        if pepper_file:  # Docker/Kubernetes secret mounted as a file
+            try:
+                with open(pepper_file, encoding="utf-8") as fh:
+                    pepper = fh.read().strip()
+            except OSError as exc:
+                raise ConfigError("LICENSE_KEY_PEPPER_FILE is not readable") from exc
         if len(pepper) < 16:
             raise ConfigError("LICENSE_KEY_PEPPER must be set (>= 16 chars)")
         return cls(

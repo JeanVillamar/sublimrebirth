@@ -57,6 +57,11 @@ services:
       - ./migrations:/srv/migrations:ro
       - ./scripts:/srv/scripts:ro
       - ./pytest.ini:/srv/pytest.ini:ro
+      - ./docs:/srv/docs:ro
+      - ./README.md:/srv/README.md:ro
+      - ./.env.example:/srv/.env.example:ro
+      - ./docker-compose.yml:/srv/docker-compose.yml:ro
+      - ./docker-compose.prod.example.yml:/srv/docker-compose.prod.example.yml:ro
     tmpfs: [/tmp]
 
 volumes:

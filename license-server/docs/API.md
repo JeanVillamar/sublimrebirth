@@ -1,0 +1,145 @@
+# SubliFlow license server - API contract (v1)
+
+JSON over HTTP. Base path `/v1`. All timestamps are Unix epoch seconds (UTC). The server is **local-only for now**
+(no domain, no HTTPS configured; see DEPLOY.md). Never send AI designs, player names or order lists: the API only
+accepts the fields listed below.
+
+Data collected: license key (only for activation), device public key, optional device label (hostname),
+optional app version, timestamps. Customer name/email live only in the admin database.
+
+## Error envelope
+
+Every error is `{"error": {"code": "<stable_code>", "message": "<human text>", ...extra}}`.
+
+| code | HTTP | meaning / extra fields |
+|---|---|---|
+| `invalid_license` | 404 | key unknown, malformed or wrong. Same response for all (no enumeration). |
+| `license_expired` | 403 | `expires_at` passed. Renew by paying; admin registers payment. |
+| `license_suspended` | 403 | temporarily blocked by admin; can be resumed. |
+| `license_revoked` | 403 | terminal. |
+| `device_limit_reached` | 409 | `max_devices`, `devices: [{label, device_id}]` (masked ids, no keys). |
+| `activation_not_found` | 404 | unknown activation, deactivated, or owned by another device. |
+| `invalid_signature` | 401 | missing/invalid proof headers, signature or device id mismatch. |
+| `stale_timestamp` | 401 | `X-Timestamp` more than 300 s from server time; includes `server_time`. |
+| `replayed_nonce` | 401 | nonce already used by this device within its TTL. |
+| `clock_rollback_detected` | 409 | request time earlier than the last accepted one by > 60 s; includes `server_time`. |
+| `rate_limited` | 429 | `Retry-After` header (seconds). |
+| `bad_request` | 422 | body failed validation. |
+| `not_found` | 404 | unknown route. |
+| `server_error` | 500 | unexpected failure. Clients treat any 5xx as "service unavailable". |
+
+## Device identity and request proof
+
+The client generates an Ed25519 keypair on first run. `device_pub` is the raw 32-byte public key, base64url (no padding).
+`device_id = hex(sha256(raw public key))`.
+
+Every `activate`, `renew`, `deactivate` and `status` request carries:
+
+| header | value |
+|---|---|
+| `X-Device-Id` | device id (hex) |
+| `X-Timestamp` | epoch seconds (client clock) |
+| `X-Nonce` | 8-64 chars `[A-Za-z0-9_-]`, unique per request |
+| `X-Signature` | base64url Ed25519 signature of the canonical string |
+
+Canonical string (UTF-8, `\n` separators, no trailing newline):
+
+```
+METHOD\nPATH\nhex(sha256(request body bytes))\nTIMESTAMP\nNONCE
+```
+
+`PATH` excludes the query string; the body hash of an empty body (GET) is sha256 of zero bytes. Checks, in order:
+required headers, timestamp skew <= 300 s, signature valid, nonce not seen (nonces are kept 15 min, then cleaned).
+For `activate` the public key comes from the body; for the other endpoints it is looked up from the device registered
+at activation. A device can only act on **its own** activation.
+
+Limitation: the private key is a file on the user's disk. Someone with full local access can copy it together with the
+lease. OS-level protection (for example Windows DPAPI) is pending client-side evaluation.
+
+## Endpoints
+
+### GET /health
+No auth. `200 {"status":"ok","db":"ok"}`; `503` if the database cannot be opened.
+
+### GET /v1/keys
+No auth. `{"keys":[{"kid":"k1a2b3c4d","public_key":"<b64url>","status":"active|retired"}]}`.
+Clients accept any listed kid. Retired keys stay listed until the leases they signed have expired.
+
+### POST /v1/activate
+Authorized by license key + device proof.
+```json
+{"license_key":"SUBF-XXXX-XXXX-XXXX-XXXX","device_pub":"<b64url>","device_label":"PC-TALLER","app_version":"0.9.1","request_id":"<uuid>"}
+```
+`200`:
+```json
+{"activation_id":"act_...","lease":"<token>","license":{"plan":"individual","plan_name":"Individual","max_devices":1,"expires_at":1800000000,"status":"active"},"server_time":1790000000}
+```
+Idempotency: the same device (same `device_pub`) activating again, including a retry with the same `request_id`,
+returns the same `activation_id` and a fresh lease without consuming another seat. A device that was deactivated can
+re-activate if a seat is free. Seat count is enforced atomically (`BEGIN IMMEDIATE` + `UNIQUE(license_id, device_id)`).
+Rate limits: 10 requests/min/IP (token bucket); 5 failures per 10 min per key hash then 15 min lockout (all configurable).
+
+### POST /v1/renew
+Body `{"activation_id":"act_..."}`, device proof. `200` same shape as activate. Denied with `license_expired`,
+`license_suspended` or `license_revoked` (no new lease). Renew once a day while online.
+
+### POST /v1/deactivate
+Body `{"activation_id":"act_..."}`, device proof. `200 {"activation_id":..., "status":"deactivated","server_time":...}`.
+Frees the seat immediately; idempotent. Transfer to a new PC = deactivate old, activate new.
+
+### GET /v1/status?activation_id=act_...
+Device proof over an empty body. `200 {"activation":{id,status,created_at,last_renewed_at},"license":{...},"active_devices":n,"server_time":...}`.
+Informational: does not issue a lease and does not refuse suspended/revoked licenses (it reports their state).
+
+## Lease (signed permit)
+
+Token = `base64url(payload_json) + "." + base64url(ed25519_signature)`; the signature covers the exact payload bytes.
+Payload (keys sorted, compact JSON):
+
+| field | meaning |
+|---|---|
+| `v` | format version (1) |
+| `kid` | signing key id; look it up in `/v1/keys` |
+| `license_id` | opaque license id (not the key) |
+| `plan`, `features` | plan code and feature flags |
+| `device_id`, `activation_id` | binding; the client must check `device_id` equals its own |
+| `issued_at`, `not_before` | server time at issue |
+| `lease_expires_at` | `min(issued_at + LEASE_TTL_SECONDS, license_expires_at)`; default TTL 7 days |
+| `license_expires_at` | subscription end |
+| `grace` | `"none"` (no grace period) |
+| `status` | `"active"` |
+| `server_time` | server clock at issue |
+
+## Offline, revocation and expiry semantics
+
+- A device works offline until `lease_expires_at` (max 7 days, never beyond the license expiry).
+- Suspension/revocation takes effect at the device's **next renew**; offline devices keep working until their current
+  lease expires (at most 7 days). This is a deliberate trade-off.
+- When the lease expires and the service cannot be reached, the app blocks (state `service_unavailable`), and recovers
+  as soon as a renew succeeds.
+- Monthly/annual periods only decide how far the admin moves `expires_at` when registering a verified payment.
+  A payment proof sent by a customer never activates anything.
+
+## Outage vs invalid (client rule)
+
+Only a well-formed JSON `error` object with a stable `code` and a 4xx status means "the server said no".
+Network errors, timeouts, 5xx, non-JSON bodies (captive portals, proxies) are **service unavailable**: keep the local
+lease, never mark the license invalid, never block before `lease_expires_at`.
+Codes that invalidate the local state: `license_revoked`, `license_suspended`, `license_expired`, `activation_not_found`,
+`invalid_license`. Codes that do not (retry/ask the user): `stale_timestamp`, `clock_rollback_detected`, `replayed_nonce`,
+`rate_limited`, `invalid_signature`, `device_limit_reached`, `bad_request`.
+
+## Clock rules
+
+- The server returns `server_time` in every response; the client stores `last_seen_server_time` and `last_local_time`.
+- Client: if local time < `last_local_time` (60 s tolerance) or < `max(lease.issued_at, last_seen_server_time)` (300 s
+  tolerance), treat it as a clock rollback: do not trust the lease, require an online renew.
+- Server: rejects with `stale_timestamp` if the request time is more than 300 s off (response carries `server_time` so the
+  UI can say "your clock is wrong"), and with `clock_rollback_detected` if the request time is more than 60 s earlier than
+  the last accepted renew from the same activation.
+
+## Key rotation
+
+`admin keys generate` creates a new active key (new `kid`); new leases are signed with it. `admin keys retire <kid>` marks
+the old one `retired` but keeps publishing it so outstanding leases verify. Clients refresh `/v1/keys` when they see an
+unknown `kid`, and may cache the set for offline use.

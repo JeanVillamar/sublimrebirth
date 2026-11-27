@@ -1,0 +1,23 @@
+# Production override EXAMPLE. Use with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.example.yml up -d api
+# Nothing secret lives in this file or in git. The env file below is created by hand on the server,
+# outside the repository (chmod 600, owned by root). See docs/DEPLOY.md.
+# NOT DEPLOYED ANYWHERE YET: this repository only prepares the files.
+#
+# Notes:
+# - The base file binds the API to 127.0.0.1:8080 only; this override keeps that (do not add ports).
+#   A tunnel / reverse proxy on the same host connects to that loopback port.
+# - LICENSE_KEY_PEPPER_FILE takes precedence over the dev fallback value that the base file passes.
+services:
+  api:
+    image: subliflow-license:prod           # build/tag on the server; pin by digest if you publish one
+    env_file:
+      - /etc/subliflow-license/api.env      # DATABASE_PATH, SIGNING_KEY_DIR, TRUST_PROXY, LOG_LEVEL, ...
+    environment:
+      LICENSE_KEY_PEPPER_FILE: /run/secrets/license_key_pepper
+    secrets:
+      - license_key_pepper
+
+secrets:
+  license_key_pepper:
+    file: /etc/subliflow-license/pepper     # one line, chmod 600

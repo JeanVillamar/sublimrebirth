@@ -1,0 +1,36 @@
+# SubliFlow license server
+
+Small licensing service for the SubliFlow Illustrator panel: signed offline leases (Ed25519), device-bound activations,
+SQLite (WAL), a private admin CLI. Everything runs in Docker; the host needs nothing but Docker.
+
+```bash
+cd license-server
+docker compose run --rm test        # full test-suite (pytest inside the container)
+docker compose up -d api            # 127.0.0.1:8080 only
+```
+
+Docs: [API](docs/API.md) - [Deploy/ops](docs/DEPLOY.md) - [Guía primeras licencias (ES)](docs/PRIMERAS-LICENCIAS.md) -
+[CEP integration](docs/cep-integration.md). Reference client: `tests/sim_client.py`.
+
+## Status
+
+| Item | Implemented | Tested locally | Pending |
+|---|---|---|---|
+| Activate / renew / deactivate / status API | yes | yes (simulated client + HTTP tests) | external-machine test |
+| Atomic device limits (individual 1, workshop 3), idempotent retries | yes | yes (threaded) | - |
+| Ed25519 leases, kid rotation, `/v1/keys` | yes | yes | key rotation drill in production |
+| Device proof of possession, nonce/timestamp checks | yes | yes | OS key protection (DPAPI/Keychain) and client-side hardening |
+| Rate limiting and lockout (in-process) | yes | yes | shared limiter if more than one replica |
+| Admin CLI (customers, licenses, payments, keys, audit, backup) | yes | yes | admin web UI (must bind to 127.0.0.1/Tailscale only) |
+| Backup / restore with integrity check, 14-day retention | yes | yes | off-site backups, scheduled job |
+| Docker compose (dev) and prod override example | yes | config only | real production deployment |
+| Remote deploy, domain, HTTPS via named Cloudflare tunnel | no | no | pending |
+| CEP panel integration (JS client) | notes only | simulated in Python | pending; Ed25519 availability in CC 2017 unverified |
+
+Not done on purpose: no payments integration, no customer self-service, no admin HTTP endpoints, no MySQL (SQLite WAL on a
+named volume is enough for one small instance).
+
+## Layout
+
+`app/` service code, `migrations/` forward-only SQL, `scripts/` backup/restore, `tests/` pytest suite and simulated client,
+`docs/` documentation. Secrets (`.env`, `*.key`, `data/`) are git-ignored; nothing secret is committed or baked into the image.
