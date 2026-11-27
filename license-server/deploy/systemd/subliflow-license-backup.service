@@ -1,0 +1,10 @@
+[Unit]
+Description=SubliFlow license DB backup (online, integrity-checked, 14-day retention)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/kuskatech/clients/subliflow-license
+ExecStart=/usr/bin/docker compose -f docker-compose.yml -f docker-compose.srv01.yml run --rm -T admin backup
+# Runs as root only to talk to the Docker socket; the container itself runs as uid 10001.
