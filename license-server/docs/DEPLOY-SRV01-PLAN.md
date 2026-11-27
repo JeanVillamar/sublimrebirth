@@ -60,7 +60,7 @@ secrets:
     file: /etc/subliflow-license/pepper
 ```
 
-`api.env` (no secrets): `TRUST_PROXY=false`, `LOG_LEVEL=INFO`, `LEASE_TTL_SECONDS=604800`.
+`api.env` (no secrets): `APP_ENV=prod` (the app and admin CLI refuse to run with a missing, <32 char or dev/test pepper), `TRUST_PROXY=false`, `LOG_LEVEL=INFO`, `LEASE_TTL_SECONDS=604800`.
 Keep `TRUST_PROXY=false` until a real reverse proxy/tunnel is the only route to the app.
 
 ## Steps (each needs approval; S = needs sudo)

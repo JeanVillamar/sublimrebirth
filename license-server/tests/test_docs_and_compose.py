@@ -48,3 +48,9 @@ def test_env_example_contains_only_placeholders():
     t = read(".env.example")
     assert "CHANGE_ME" in t
     assert not re.search(r"[0-9a-f]{40,}", t)
+
+
+def test_app_env_wired_in_compose_override_and_plan():
+    assert "APP_ENV: ${APP_ENV:-dev}" in read("docker-compose.yml")
+    assert re.search(r"APP_ENV:\s*prod", read("docker-compose.prod.example.yml"))
+    assert "APP_ENV=prod" in read("docs", "DEPLOY-SRV01-PLAN.md")

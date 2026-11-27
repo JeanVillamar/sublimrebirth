@@ -35,6 +35,12 @@ The DB uses WAL, so the DB volume holds `license.db`, `-wal`, `-shm`: always bac
 - [ ] Keep the admin CLI private: no admin HTTP endpoints exist. A future admin web UI must bind to `127.0.0.1` or a
       private network (Tailscale) only.
 
+### Production pepper guard (`APP_ENV`)
+
+`APP_ENV` is `dev` by default (base compose passes `${APP_ENV:-dev}`). With `APP_ENV=prod` both the API and the admin
+CLI refuse to start when the pepper is missing, shorter than 32 characters, or equals the dev fallback / test pepper.
+The error never prints the value. `LICENSE_KEY_PEPPER_FILE` keeps precedence over `LICENSE_KEY_PEPPER`.
+
 ## Backups
 
 ```bash

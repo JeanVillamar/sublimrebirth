@@ -14,6 +14,7 @@ services:
     env_file:
       - /etc/subliflow-license/api.env      # DATABASE_PATH, SIGNING_KEY_DIR, TRUST_PROXY, LOG_LEVEL, ...
     environment:
+      APP_ENV: prod                         # refuses to start with a missing/short/dev pepper
       LICENSE_KEY_PEPPER_FILE: /run/secrets/license_key_pepper
     secrets:
       - license_key_pepper

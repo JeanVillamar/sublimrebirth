@@ -9,6 +9,14 @@ class ConfigError(Exception):
     pass
 
 
+# Peppers that ship in compose/tests and must never protect real license keys.
+KNOWN_DEV_PEPPERS = frozenset({
+    "dev-only-pepper-not-for-production-0000",
+    "test-pepper-test-pepper-test-pepper",
+})
+PROD_MIN_PEPPER_LEN = 32
+
+
 def _int(env, name, default):
     raw = env.get(name)
     if raw is None or raw == "":
@@ -34,6 +42,7 @@ class Settings:
     rate_limit_lockout_seconds: int = 900
     trust_proxy: bool = False
     log_level: str = "INFO"
+    app_env: str = "dev"
     skew_seconds: int = 300
     nonce_ttl_seconds: int = 900
     clock_rollback_tolerance_seconds: int = 60
@@ -41,6 +50,9 @@ class Settings:
     @classmethod
     def from_env(cls, env=None) -> "Settings":
         env = os.environ if env is None else env
+        app_env = (env.get("APP_ENV") or "dev").strip().lower()
+        if app_env not in ("dev", "prod"):
+            raise ConfigError("APP_ENV must be 'dev' or 'prod'")
         pepper = env.get("LICENSE_KEY_PEPPER", "")
         pepper_file = env.get("LICENSE_KEY_PEPPER_FILE")
         if pepper_file:  # Docker/Kubernetes secret mounted as a file
@@ -51,6 +63,10 @@ class Settings:
                 raise ConfigError("LICENSE_KEY_PEPPER_FILE is not readable") from exc
         if len(pepper) < 16:
             raise ConfigError("LICENSE_KEY_PEPPER must be set (>= 16 chars)")
+        if app_env == "prod" and (len(pepper) < PROD_MIN_PEPPER_LEN or pepper in KNOWN_DEV_PEPPERS):
+            raise ConfigError(
+                f"APP_ENV=prod requires a real pepper (>= {PROD_MIN_PEPPER_LEN} chars, not a dev/test value); "
+                "provide it via LICENSE_KEY_PEPPER_FILE")
         return cls(
             database_path=env.get("DATABASE_PATH", "/data/license.db"),
             signing_key_dir=env.get("SIGNING_KEY_DIR", "/keys"),
@@ -62,4 +78,5 @@ class Settings:
             rate_limit_lockout_seconds=_int(env, "RATE_LIMIT_LOCKOUT_SECONDS", 900),
             trust_proxy=env.get("TRUST_PROXY", "false").strip().lower() in ("1", "true", "yes"),
             log_level=env.get("LOG_LEVEL", "INFO").upper(),
+            app_env=app_env,
         )
