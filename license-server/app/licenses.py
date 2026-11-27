@@ -30,3 +30,63 @@ def issue_license(conn, settings, customer_id, plan_code, period, expires_at, no
         audit.log(conn, actor, "license.issue", "license", public_id, now,
                   {"plan": plan_code, "period": period, "expires_at": int(expires_at), "key_ref": f"{prefix}…{last4}"})
     return {"id": cur.lastrowid, "public_id": public_id, "key": key}
+
+
+PERIOD_SECONDS = {"monthly": 30 * 86400, "annual": 365 * 86400}
+
+
+def _get(conn, public_id):
+    row = conn.execute("SELECT * FROM licenses WHERE public_id=?", (public_id,)).fetchone()
+    if row is None:
+        raise AdminError(f"license not found: {public_id}")
+    return row
+
+
+def set_status(conn, public_id, new_status, now, actor="admin"):
+    with db.tx(conn):
+        lic = _get(conn, public_id)
+        if lic["status"] == "revoked":
+            raise AdminError("license is revoked; revocation is terminal (issue a new license)")
+        conn.execute("UPDATE licenses SET status=? WHERE id=?", (new_status, lic["id"]))
+        action = {"suspended": "license.suspend", "active": "license.resume", "revoked": "license.revoke"}[new_status]
+        audit.log(conn, actor, action, "license", public_id, now, {"from": lic["status"]})
+
+
+def register_payment(conn, public_id, amount_text, currency, reference, period, verified_by, now, actor="admin"):
+    """Record an admin-verified payment and extend expires_at. Returns the new expiry."""
+    if period not in PERIOD_SECONDS:
+        raise AdminError("period must be monthly or annual")
+    with db.tx(conn):
+        lic = _get(conn, public_id)
+        if lic["status"] == "revoked":
+            raise AdminError("license is revoked")
+        base = max(int(now), lic["expires_at"])
+        new_exp = base + PERIOD_SECONDS[period]
+        conn.execute("INSERT INTO payments(license_id, amount_text, currency, reference, period, verified_by,"
+                     " created_at) VALUES(?,?,?,?,?,?,?)",
+                     (lic["id"], amount_text, currency, reference, period, verified_by, int(now)))
+        conn.execute("UPDATE licenses SET expires_at=?, period=? WHERE id=?", (new_exp, period, lic["id"]))
+        audit.log(conn, actor, "payment.register", "license", public_id, now,
+                  {"amount": amount_text, "currency": currency, "reference": reference, "period": period,
+                   "old_expires_at": lic["expires_at"], "new_expires_at": new_exp})
+    return new_exp
+
+
+def release_activation(conn, activation_public_id, now, actor="admin"):
+    with db.tx(conn):
+        act = conn.execute("SELECT * FROM activations WHERE public_id=?", (activation_public_id,)).fetchone()
+        if act is None:
+            raise AdminError(f"activation not found: {activation_public_id}")
+        conn.execute("UPDATE activations SET status='deactivated', deactivated_at=? WHERE id=?", (int(now), act["id"]))
+        audit.log(conn, actor, "activation.released", "activation", activation_public_id, now,
+                  {"previous_status": act["status"]})
+
+
+def upsert_plan(conn, code, name, max_devices, features_json, now, actor="admin"):
+    if max_devices < 1:
+        raise AdminError("max-devices must be >= 1")
+    with db.tx(conn):
+        conn.execute("INSERT INTO plans(code, name, max_devices, features_json) VALUES(?,?,?,?) "
+                     "ON CONFLICT(code) DO UPDATE SET name=excluded.name, max_devices=excluded.max_devices, "
+                     "features_json=excluded.features_json", (code, name, max_devices, features_json))
+        audit.log(conn, actor, "plan.set", "plan", code, now, {"max_devices": max_devices})
