@@ -1,0 +1,11 @@
+.env
+*.key
+*.pem
+data/
+keys/
+backups/
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm

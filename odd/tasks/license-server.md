@@ -8,7 +8,7 @@ Stack: Python 3.12 + FastAPI + SQLite (WAL) + Ed25519 (cryptography). Delivery s
 Local service + simulated client + docs. NOT: remote deploy, DNS, tunnels, plugin edits, payments integration.
 
 ## Tasks
-- [ ] T1 Scaffold: Dockerfile, compose (name: subliflow-license, test profile), config via env, .env.example, healthcheck, log rotation
+- [x] T1 Scaffold: Dockerfile, compose (name: subliflow-license, test profile), config via env, .env.example, healthcheck, log rotation
 - [ ] T2 DB + migrations (customers, plans, licenses, activations, devices, audit_log, signing_keys)
 - [ ] T3 Signing: Ed25519 keys with kid, lease token format, multi-key verify
 - [ ] T4 Activate (idempotent, atomic device limit, rate limit, key hashing)
@@ -22,4 +22,5 @@ Local service + simulated client + docs. NOT: remote deploy, DNS, tunnels, plugi
 All tasks: delegated direct (one writer; trigger: 2+ non-trivial files).
 
 ## Progress / evidence
-(none yet)
+- T1: RED (ImportError app) -> GREEN 5 passed. Commit: see git log (feat(license-server): scaffold).
+
