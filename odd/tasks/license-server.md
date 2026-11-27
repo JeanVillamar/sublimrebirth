@@ -1,0 +1,25 @@
+# Feature: license-server (SubliFlow commercial licensing service)
+
+Branch: feat/license-server. Local-only first delivery; no remote deploy, plugin untouched.
+TDD: enabled (user setting: Strict TDD). Runner: `docker compose run --rm test` (pytest inside container; no host installs).
+Stack: Python 3.12 + FastAPI + SQLite (WAL) + Ed25519 (cryptography). Delivery strategy: ask-on-risk.
+
+## Scope
+Local service + simulated client + docs. NOT: remote deploy, DNS, tunnels, plugin edits, payments integration.
+
+## Tasks
+- [ ] T1 Scaffold: Dockerfile, compose (name: subliflow-license, test profile), config via env, .env.example, healthcheck, log rotation
+- [ ] T2 DB + migrations (customers, plans, licenses, activations, devices, audit_log, signing_keys)
+- [ ] T3 Signing: Ed25519 keys with kid, lease token format, multi-key verify
+- [ ] T4 Activate (idempotent, atomic device limit, rate limit, key hashing)
+- [ ] T5 Renew / validate / deactivate (offline 7d cap, clock rollback detection, device proof-of-possession)
+- [ ] T6 Admin CLI: issue license, register verified payment, suspend/revoke/transfer, audit
+- [ ] T7 Simulated client + scenario tests (concurrency, tampered lease, wrong device, outage)
+- [ ] T8 Backup/restore scripts + restore test
+- [ ] T9 Docs: API contract, deployment/rollback, first-licenses guide, CEP integration examples
+
+## Route declaration
+All tasks: delegated direct (one writer; trigger: 2+ non-trivial files).
+
+## Progress / evidence
+(none yet)
