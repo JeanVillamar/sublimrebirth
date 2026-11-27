@@ -1,0 +1,31 @@
+# Override for kuskatech-srv01 (private deployment, Tailscale only). No secrets in this file.
+# Use: docker compose -f docker-compose.yml -f docker-compose.srv01.yml <command>
+# Secrets live on the server: /etc/subliflow-license/{pepper,api.env} (see docs/DEPLOY-SRV01-PLAN.md).
+# APP_ENV is set here explicitly because `environment:` in the base file wins over `env_file:`.
+x-srv01-env: &srv01-env
+  APP_ENV: prod
+  LICENSE_KEY_PEPPER_FILE: /run/secrets/license_key_pepper
+
+services:
+  api:
+    image: subliflow-license:prod
+    env_file: [/etc/subliflow-license/api.env]
+    environment: *srv01-env
+    secrets: [license_key_pepper]
+    volumes:
+      - license_data:/data
+      - license_keys:/keys
+      - /opt/kuskatech/backups/subliflow-license:/backups
+  admin:
+    image: subliflow-license:prod
+    env_file: [/etc/subliflow-license/api.env]
+    environment: *srv01-env
+    secrets: [license_key_pepper]
+    volumes:
+      - license_data:/data
+      - license_keys:/keys
+      - /opt/kuskatech/backups/subliflow-license:/backups
+
+secrets:
+  license_key_pepper:
+    file: /etc/subliflow-license/pepper
