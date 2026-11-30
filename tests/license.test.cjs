@@ -285,7 +285,7 @@ test('vendored libraries match the checksums recorded in panel/vendor/README.md'
 });
 
 test('panel scripts stay ES5 (no arrows, let/const, classes, template literals)',()=>{
-  for(const f of ['license.js','license-config.js']){
+  for(const f of ['license.js','license-config.js','license-ui.js']){
     const s=fs.readFileSync(__dirname+'/../panel/'+f,'utf8');
     assert.ok(!/=>|\blet\s|\bconst\s|\bclass\s|`/.test(s),f);
   }
