@@ -12,3 +12,27 @@ h1{font-weight:700}h2{font-size:15px;font-weight:700;color:#292725;border-left:3
 .notice,#feedback.notice{padding:11px 12px;margin:14px 0;border:1px solid #c6d7e5;border-left:4px solid #42749c;border-radius:5px;background:#edf4fa;color:#254e70;font-size:12px;line-height:1.65;white-space:pre-line;overflow-wrap:break-word;word-wrap:break-word}.notice:first-line,#feedback.notice:first-line{font-weight:700}.notice:before,#feedback.notice:before{display:inline-block;margin-right:5px;font-weight:700}.notice.info:before,#feedback.notice.info:before{content:"\2139"}.notice.success:before,#feedback.notice.success:before{content:"\2713"}.notice.warning:before,#feedback.notice.warning:before{content:"\26A0"}.notice.error:before,#feedback.notice.error:before{content:"\00D7"}
 .notice.success,#feedback.notice.success,#module-order .notice.success{background:#eaf5ee;color:#185b39;border-color:#b5d8c1;border-left-color:#2b8356}.notice.warning,#feedback.notice.warning,#module-order .notice.warning{background:#fff3d9;color:#795017;border-color:#e9cd91;border-left-color:#bf841d}.notice.error,#feedback.notice.error,#module-order .notice.error{background:#fdebed;color:#9e2430;border-color:#edb9c0;border-left-color:#c73543}.notice.info,#feedback.notice.info,#module-order .notice.info{background:#edf4fa;color:#254e70;border-color:#c6d7e5;border-left-color:#42749c}
 .row .notice{margin:8px 0 0;padding:7px 9px;font-size:11px}
+/* Licencia view (CEP 7: no custom properties, no grid, no flex gap, no :focus-visible) */
+.lic-card{padding:16px;margin:14px 0;background:#fff;border:1px solid #e7e2dd;border-radius:8px}
+.lic-title{font-size:16px;font-weight:700;margin:0 0 10px}
+.lic-steps{margin:0 0 14px;padding:0 0 0 22px;font-size:13px;line-height:1.8}.lic-steps li{padding-left:2px}
+.lic-label{display:block;font-size:13px;font-weight:600;margin:10px 0 5px}
+.lic-key,.lic-text{display:block;width:100%;font:inherit;font-size:16px;padding:12px;border:2px solid #d8d1ca;border-radius:6px;background:#fff;color:#292725}
+.lic-key{font-family:Consolas,"Courier New",monospace;letter-spacing:1px;text-transform:uppercase}
+.lic-key:focus,.lic-text:focus,.lic-big:focus,.lic-danger:focus,#licConfirmNo:focus,#licCopy:focus,.lic-optional summary:focus,.lic-support summary:focus{outline:3px solid #6a9fcb;outline-offset:2px}
+.lic-hint{font-size:12px;color:#706b65;margin:6px 0 10px;min-height:18px}.lic-hint-ok{color:#185b39;font-weight:600}.lic-hint-warn{color:#8c4014;font-weight:600}
+.lic-optional,.lic-support{margin:8px 0 14px}.lic-optional summary,.lic-support summary{cursor:pointer;font-size:13px;color:#4f4a45;padding:8px 0}
+.lic-big{display:block;width:100%;font-size:15px;padding:14px 12px;margin-top:8px;min-height:48px}
+.lic-badge{display:block;padding:12px 14px;border-radius:6px;font-size:16px;font-weight:700;line-height:1.35;border-left:6px solid #42749c;background:#edf4fa;color:#254e70}
+.lic-badge.lic-ok{background:#eaf5ee;color:#185b39;border-left-color:#2b8356}.lic-badge.lic-warn{background:#fff3d9;color:#795017;border-left-color:#bf841d}.lic-badge.lic-bad{background:#fdebed;color:#9e2430;border-left-color:#c73543}
+.lic-icon{display:inline-block;width:22px;font-size:18px}
+.lic-plan{font-size:22px;font-weight:700;margin:14px 0 2px}.lic-expiry{font-size:15px;font-weight:600;margin:0}.lic-remaining{font-size:15px;color:#4f4a45;margin:0 0 8px}
+.lic-meta{font-size:12px;color:#706b65;margin:0 0 3px}.lic-explain{font-size:13px;line-height:1.6;margin:12px 0 4px}
+.lic-deactivate{margin-top:18px;padding-top:14px;border-top:1px solid #e7e2dd}
+.lic-danger{display:block;width:100%;font-size:13px;padding:11px 12px;min-height:44px;background:#fff;color:#a02530;border:1px solid #c73543}.lic-danger:hover{background:#fdebed}
+.lic-danger-solid{background:#c73543;color:#fff;margin-bottom:7px}.lic-danger-solid:hover{background:#a02530}
+.lic-confirm{margin-top:10px;padding:12px;background:#fdebed;border-radius:6px}.lic-confirm p{margin:0 0 10px;font-size:13px;font-weight:600;color:#9e2430}.lic-confirm button{display:block;width:100%;min-height:44px;font-size:13px}
+.lic-reassure{font-size:12px;color:#4f4a45;background:#f1eeea;padding:10px 12px;border-radius:6px;margin:14px 0}
+.lic-pre{white-space:pre-wrap;word-wrap:break-word;font:12px Consolas,"Courier New",monospace;background:#f1eeea;padding:10px;border-radius:4px;margin:0 0 8px}
+.lic-hidden-copy{position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0}
+.lic [hidden]{display:none}

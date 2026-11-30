@@ -290,3 +290,9 @@ test('panel scripts stay ES5 (no arrows, let/const, classes, template literals)'
     assert.ok(!/=>|\blet\s|\bconst\s|\bclass\s|`/.test(s),f);
   }
 });
+
+test('evaluateState exposes maxDevices and lastCheckAt for the Licencia view',()=>{
+  const st=L.evaluateState({license:{max_devices:2},last_renew_ok_at:1234,key_last4:'ABCD'},2000,{});
+  assert.equal(st.maxDevices,2);assert.equal(st.lastCheckAt,1234);
+  const none=L.evaluateState(null,2000,{});assert.equal(none.maxDevices,0);assert.equal(none.lastCheckAt,0);
+});

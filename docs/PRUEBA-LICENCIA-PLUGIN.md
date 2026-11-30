@@ -52,6 +52,37 @@ La clave `SUBF-XXXX-XXXX-XXXX-XXXX` se muestra una sola vez. El plan `individual
 
 Una operación que ya está en curso nunca se interrumpe; el bloqueo solo aplica a operaciones nuevas.
 
+## 4b. Cómo se ve la pestaña Licencia (diseño amigable)
+
+Pensada para personal sin conocimientos técnicos: una sola columna, botones grandes y mensajes en lenguaje sencillo.
+
+- **Sin activar**: tarjeta de bienvenida con 3 pasos (copia tu clave del correo, pégala, pulsa Activar). El campo de clave pasa a mayúsculas y da formato solo (`SUBF-XXXX-XXXX-XXXX-XXXX`), acepta pegar con espacios, guiones o minúsculas, y avisa “Faltan N caracteres” o “La clave debe empezar por SUBF”. **Activar licencia** se habilita solo con la clave completa; Enter también activa. “Opcional: nombre del equipo” está plegado.
+- **Activada**: etiqueta de color con icono (verde Activa; ámbar Sin conexión o Requiere conexión; rojo Vencida, Suspendida o Revocada), plan, “Vence el <fecha>”, “Quedan N días”, equipos permitidos y “Comprobada hace N min”. Cada problema muestra una explicación corta y un solo botón recomendado.
+- **Desactivar este equipo** pide confirmación en la misma pantalla (Confirmar / Cancelar), sin ventanas emergentes.
+- Los botones muestran “Activando…”, “Comprobando…” o “Desactivando…” y se desactivan mientras trabajan; el resultado se anuncia en una zona `aria-live`.
+- Siempre visible: “Tus archivos y diseños nunca se envían. Sin licencia puedes abrir, guardar y exportar tu trabajo.”
+- **Detalles para soporte** (plegado): clave enmascarada, id corto del equipo, versión y último código de error, con botón **Copiar detalles**.
+
+```
+ SIN ACTIVAR                            ACTIVADA
++------------------------------+      +------------------------------+
+| Activa tu licencia           |      | [ok] Activa                  |
+| 1. Copia tu clave del correo |      | Individual                   |
+| 2. Pégala aquí               |      | Vence el 15 de diciembre...  |
+| 3. Pulsa Activar             |      | Quedan 20 días               |
+| Clave de licencia            |      | Equipos permitidos: 1        |
+| [SUBF-ABCD-EF            ]   |      | Comprobada hace 5 min        |
+| Faltan 8 caracteres.         |      | [   Comprobar ahora       ]  |
+| > Opcional: nombre del equipo|      | [ Desactivar este equipo  ]  |
+| [  Activar licencia (gris) ] |      +------------------------------+
++------------------------------+
+ Tus archivos y diseños nunca se envían...
+ > Detalles para soporte
+```
+
+Comprobar al probar (pasos 1-10 de la tabla): los mensajes ahora son los de arriba; en el paso 8 (límite de equipos) se explica cómo liberar otro equipo o escribir a soporte, y en el paso 9 aparece “Revisa la fecha y hora de Windows”.
+Pendiente de verificar en Illustrator CC 2017 (CEP 7): el aspecto real (tamaños, colores, iconos Unicode ✓ ⚠ × ℹ en la fuente del panel), el foco con teclado y que “Copiar detalles” funcione.
+
 ## 5. Lo que NO está verificado (probar y reportar)
 
 - Que CEP 7 / Chromium de Illustrator CC 2017 acepte el certificado TLS de Let's Encrypt de Tailscale.

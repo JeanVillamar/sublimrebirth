@@ -29,10 +29,24 @@
  <p class="hint">Medidas iniciales ilustrativas. Máximo 10 uniformes por prueba. La tira se incluye si está asignada. Un uniforme puede dividirse entre mesas si no cabe en un solo tramo.</p><div id="orderSummary" role="status"></div><div id="preflight" role="status" class="hint">Revisa datos, recursos y distribución sin crear uniformes. La adaptación y la cabida de textos y etiquetas se comprueban al generar.</div><label class="check"><input id="confirmOrder" type="checkbox">Revisé nombres, dorsales, tallas, cantidades y advertencias.</label><div class="actions"><button id="reviewOrder">Revisar datos y distribución</button><button id="generateOrder" class="primary" disabled>Generar uniformes con diseño</button></div></section>
  </div>
 <div id="module-license" class="module" hidden>
- <section><h2>Licencia</h2><div id="licStatus" role="status" class="notice info">Este equipo no está activado.</div><p id="licDetail" class="hint"></p><p id="licConfig" class="hint"></p>
- <div class="model-fields"><label for="licKey">Clave de licencia<input id="licKey" type="text" autocomplete="off" spellcheck="false" placeholder="SUBF-XXXX-XXXX-XXXX-XXXX"></label><label for="licLabel">Nombre de este equipo (opcional)<input id="licLabel" type="text" autocomplete="off" maxlength="64" placeholder="Illustrator"></label></div>
- <section class="actions"><button id="licActivate" class="primary">Activar</button><button id="licCheck">Comprobar ahora</button><button id="licDeactivate" class="link">Desactivar este equipo</button></section>
- <div id="licMessage" role="status"></div><p class="hint">La clave solo se envía al activar y no se guarda en este equipo. Con la licencia vencida o sin activar puedes seguir abriendo, guardando y exportando tus archivos; solo se bloquean las funciones de producción. Si cambias de equipo, usa “Desactivar este equipo” para liberar el lugar.</p></section>
- </div>
+ <section class="lic"><h2>Licencia</h2><p id="licConfig" class="hint"></p>
+ <div id="licActivateCard" class="lic-card"><h3 id="licWelcome" class="lic-title">Activa tu licencia</h3>
+  <ol class="lic-steps"><li>Copia tu clave del correo de compra</li><li>Pégala aquí</li><li>Pulsa Activar</li></ol>
+  <label for="licKey" class="lic-label">Clave de licencia</label>
+  <input id="licKey" class="lic-key" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="SUBF-XXXX-XXXX-XXXX-XXXX" aria-describedby="licKeyHint">
+  <p id="licKeyHint" class="lic-hint">Formato: SUBF-XXXX-XXXX-XXXX-XXXX</p>
+  <details id="licOptional" class="lic-optional"><summary>Opcional: nombre del equipo</summary><label for="licLabel" class="lic-label">Nombre de este equipo</label><input id="licLabel" class="lic-text" type="text" autocomplete="off" maxlength="64" placeholder="Ej.: PC del taller"><p class="lic-hint">Te ayuda a reconocer este equipo si luego necesitas liberarlo.</p></details>
+  <button id="licActivate" type="button" class="primary lic-big" disabled>Activar licencia</button></div>
+ <div id="licStatusCard" class="lic-card" hidden>
+  <div id="licBadge" class="lic-badge lic-info"><span id="licIcon" class="lic-icon" aria-hidden="true">&#8505;</span><span id="licBadgeText" class="lic-badge-text"></span></div>
+  <p id="licPlan" class="lic-plan"></p><p id="licExpiry" class="lic-expiry"></p><p id="licRemaining" class="lic-remaining"></p><p id="licDevices" class="lic-meta"></p><p id="licChecked" class="lic-meta"></p>
+  <p id="licExplain" class="lic-explain"></p>
+  <button id="licCheck" type="button" class="primary lic-big">Comprobar ahora</button>
+  <div id="licDeactivateBox" class="lic-deactivate"><button id="licDeactivate" type="button" class="lic-danger">Desactivar este equipo</button>
+   <div id="licConfirm" class="lic-confirm" hidden><p id="licConfirmText">¿Desactivar este equipo? Podrás activar la licencia en otro equipo.</p><button id="licConfirmYes" type="button" class="lic-danger lic-danger-solid">Confirmar</button><button id="licConfirmNo" type="button">Cancelar</button></div></div></div>
+ <div id="licMessage" role="status" aria-live="polite"></div>
+ <p class="lic-reassure">Tus archivos y diseños nunca se envían. Sin licencia puedes abrir, guardar y exportar tu trabajo.</p>
+ <details id="licSupport" class="lic-support"><summary>Detalles para soporte</summary><pre id="licSupportText" class="lic-pre"></pre><button id="licCopy" type="button">Copiar detalles</button><p id="licCopied" class="lic-hint" role="status"></p></details>
+ </section></div>
  <p class="footnote">Adaptación experimental. Conserva las medidas de los moldes. Revisa textos, cobertura, costura y configuración de impresión antes de producir.</p>
 </main><link rel="stylesheet" href="order.css"><script src="vendor/nacl-fast.min.js"></script><script src="vendor/sha256.min.js"></script><script src="license-config.js"></script><script src="license.js"></script><script src="license-ui.js"></script><script src="paths.js"></script><script src="measurements.js"></script><script src="preferences.js"></script><script src="order-draft.js"></script><script src="app.js"></script></body></html>

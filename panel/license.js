@@ -120,7 +120,7 @@
 
  /* ---- state machine ---- */
  function evaluateState(stored,now,pinnedKeys){
-  var s=stored||{},res={state:'not_activated',reason:'',message:'',until:0,plan:'',planName:'',licenseExpiresAt:0,keyLast4:s.key_last4||'',label:s.label||'',renewDue:false},v,p,info,floorLocal,floorServer,until;
+  var s=stored||{},res={state:'not_activated',reason:'',message:'',until:0,plan:'',planName:'',licenseExpiresAt:0,maxDevices:(s.license&&s.license.max_devices)||0,lastCheckAt:s.last_renew_ok_at||0,keyLast4:s.key_last4||'',label:s.label||'',renewDue:false},v,p,info,floorLocal,floorServer,until;
   function done(state,reason){res.state=state;res.reason=reason||'';res.message=stateMessage(state,{reason:res.reason,until:res.until,hasLease:!!s.lease});return res;}
   if(!s.lease){
    if(s.denied)return done(s.denied==='license_expired'?'expired':'invalid',s.denied);
