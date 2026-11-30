@@ -17,7 +17,7 @@ Target: Illustrator CC 2017 / CEP 7 (ES5 in panel, ES3 in ExtendScript), Windows
 - CSP: connect-src only for the API origin. Server: CORS for the panel origin if needed (tested).
 
 ## Tasks
-- [ ] P1 Vendor crypto libs (pinned + checksums) and license-config.js
+- [x] P1 Vendor crypto libs (pinned + checksums) and license-config.js
 - [ ] P2 panel/license.js core (signing, lease verification, state machine) with node tests
 - [ ] P3 Server CORS for panel origin (if needed) with tests
 - [ ] P4 Panel UI + gate in app.js + CSP + manifest/index wiring
@@ -27,4 +27,4 @@ Target: Illustrator CC 2017 / CEP 7 (ES5 in panel, ES3 in ExtendScript), Windows
 P1-P5: delegated direct (one writer; trigger: 2+ non-trivial files).
 
 ## Progress / evidence
-(none yet)
+- P1: tweetnacl 1.0.3 (nacl-fast.min.js) + js-sha256 0.11.0 vendored via `npm pack --ignore-scripts` in node:20-alpine; sha256 recorded in panel/vendor/README.md and re-verified after resume (shasum matches). No ES6 arrows/let/const/class found; both attach to global (nacl/sha256). Commit: P1_HASH
