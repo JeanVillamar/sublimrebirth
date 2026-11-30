@@ -27,4 +27,4 @@ Target: Illustrator CC 2017 / CEP 7 (ES5 in panel, ES3 in ExtendScript), Windows
 P1-P5: delegated direct (one writer; trigger: 2+ non-trivial files).
 
 ## Progress / evidence
-- P1: tweetnacl 1.0.3 (nacl-fast.min.js) + js-sha256 0.11.0 vendored via `npm pack --ignore-scripts` in node:20-alpine; sha256 recorded in panel/vendor/README.md and re-verified after resume (shasum matches). No ES6 arrows/let/const/class found; both attach to global (nacl/sha256). Commit: P1_HASH
+- P1: tweetnacl 1.0.3 (nacl-fast.min.js) + js-sha256 0.11.0 vendored via `npm pack --ignore-scripts` in node:20-alpine; sha256 recorded in panel/vendor/README.md and re-verified after resume (shasum matches). No ES6 arrows/let/const/class found; both attach to global (nacl/sha256). Commit: c81da8e
