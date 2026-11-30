@@ -50,6 +50,10 @@ Antes de la limpieza se comprobaron **88 pruebas automáticas** y los flujos nat
 
 `test-model-edit.ps1` construye su propio documento. Otras pruebas nativas necesitan muestras locales que no se distribuyen con el repositorio: `output/plantilla1.ai` (plantilla vinculada de camiseta) o `output/uniforme-campos-editables.ai` (asignaciones). `jugadores.csv` contiene los datos ficticios usados por las pruebas y sí se conserva en Git. Las herramientas trabajan con copias o documentos nuevos.
 
+## Licencias
+
+El panel incluye una pestaña **Licencia** que activa el equipo contra `license-server/` (Ed25519, leases firmados con clave fijada en `panel/license-config.js`, funciona sin conexión hasta el fin del lease). Solo se bloquean las funciones de producción; abrir, guardar y exportar nunca. La dirección del servidor se configura únicamente en `panel/license-config.js` (más el CSP de `panel/index.html`). Guía de prueba: `docs/PRUEBA-LICENCIA-PLUGIN.md`. Librerías de terceros fijadas en `panel/vendor/`.
+
 ## Límites actuales
 
 - 10 uniformes por generación, tabla de 100 filas y lista de 50 000 caracteres.
@@ -57,7 +61,7 @@ Antes de la limpieza se comprobaron **88 pruebas automáticas** y los flujos nat
 - Adaptación proporcional del arte, con revisión visual de cobertura y logos.
 - Una talla por fila para todo el conjunto; sin tallas independientes entre camiseta y pantalón.
 - Nombre y dorsal variables en espalda; no se sustituyen automáticamente en pantalones.
-- Licenciamiento, OCR, instalador comercial y nuevas plataformas pendientes.
+- OCR, instalador comercial y nuevas plataformas pendientes. El licenciamiento está implementado pero sin verificar en Illustrator.
 
 ## Archivos locales e historial
 
