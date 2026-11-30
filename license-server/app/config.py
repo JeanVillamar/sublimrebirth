@@ -46,6 +46,8 @@ class Settings:
     skew_seconds: int = 300
     nonce_ttl_seconds: int = 900
     clock_rollback_tolerance_seconds: int = 60
+    # Browser origins allowed to call /v1/* (CEP panels loaded from file:// send Origin: null). Empty disables CORS.
+    cors_allow_origins: tuple = ("null",)
 
     @classmethod
     def from_env(cls, env=None) -> "Settings":
@@ -67,6 +69,10 @@ class Settings:
             raise ConfigError(
                 f"APP_ENV=prod requires a real pepper (>= {PROD_MIN_PEPPER_LEN} chars, not a dev/test value); "
                 "provide it via LICENSE_KEY_PEPPER_FILE")
+        raw_cors = env.get("CORS_ALLOW_ORIGINS")
+        cors = ("null",) if raw_cors is None else tuple(o.strip() for o in raw_cors.split(",") if o.strip())
+        if "*" in cors:
+            raise ConfigError("CORS_ALLOW_ORIGINS must list explicit origins, not '*'")
         return cls(
             database_path=env.get("DATABASE_PATH", "/data/license.db"),
             signing_key_dir=env.get("SIGNING_KEY_DIR", "/keys"),
@@ -79,4 +85,5 @@ class Settings:
             trust_proxy=env.get("TRUST_PROXY", "false").strip().lower() in ("1", "true", "yes"),
             log_level=env.get("LOG_LEVEL", "INFO").upper(),
             app_env=app_env,
+            cors_allow_origins=cors,
         )

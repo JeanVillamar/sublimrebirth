@@ -143,3 +143,11 @@ Codes that invalidate the local state: `license_revoked`, `license_suspended`, `
 `admin keys generate` creates a new active key (new `kid`); new leases are signed with it. `admin keys retire <kid>` marks
 the old one `retired` but keeps publishing it so outstanding leases verify. Clients refresh `/v1/keys` when they see an
 unknown `kid`, and may cache the set for offline use.
+
+## CORS (browser clients such as the CEP panel)
+
+Only `/v1/*` answers CORS. Allowed origins come from `CORS_ALLOW_ORIGINS` (comma separated, default `null`, which is the
+`Origin` a CEP panel loaded from `file://` sends; `*` is rejected; empty disables CORS). Allowed methods `GET, POST, OPTIONS`;
+allowed request headers `X-Device-Id, X-Timestamp, X-Nonce, X-Signature, Content-Type`; no credentials; `Retry-After` is
+exposed. A preflight from another origin, method or header gets `403` without CORS headers. `/health` has no CORS.
+Whether CEP 7 enforces CORS for panel XHR at all is **unverified**; the policy is harmless if it does not.

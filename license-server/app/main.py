@@ -15,6 +15,7 @@ from . import db, routes
 from .config import Settings
 from .ratelimit import RateLimiter
 from .errors import ApiError
+from .cors import cors_policy
 
 log = logging.getLogger("license")
 
@@ -33,6 +34,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     finally:
         boot.close()
     routes.register(app)
+
+    @app.middleware("http")
+    async def _cors(request: Request, call_next):
+        return await cors_policy(settings, request, call_next)
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError):
