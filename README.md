@@ -9,8 +9,8 @@ Todo corre en contenedor; no hace falta Node en el host.
 
 ```bash
 docker compose up -d --build                # dev server → http://localhost:4321
-docker compose exec app npm run check       # astro check (tipos + diagnósticos)
-docker compose exec app npm run build       # check + build estático en dist/
+docker compose run --rm app npm run check    # astro check en contenedor aparte
+docker compose run --rm app npm run build    # check + build (no comparte la caché de Vite del dev server)
 ```
 
 ## Contenido editable

@@ -10,6 +10,7 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 if (!reduced) {
   gsap.registerPlugin(ScrollTrigger);
+  (window as Window & { __motionReady?: boolean }).__motionReady = true;
   const ease = 'expo.out';
 
   // Hero intro: words rise from their masks, figure fades up.

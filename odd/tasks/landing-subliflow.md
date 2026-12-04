@@ -15,6 +15,7 @@
 - [x] T6 Docs: README with technical decisions
 - [x] T7 Starfield in side gutters + framed 1440px column (route: inline, 4 small files; QA at 1920px via ego-browser)
 - [x] T8 Rename product SubliFlow → SublimRebirth (copy, config, package, compose). Reference screenshots pending replacement by the user.
+- [x] T9 Fix: screenshots invisible — Vite served stale prebundled GSAP (504 Outdated Optimize Dep), motion.ts failed, `.js-motion [data-reveal]` stayed at opacity 0. Fixed with optimizeDeps.include for GSAP, a 2.5 s reveal failsafe, and running builds in a one-off container. Verified normal + motion-script-blocked loads.
 
 ## Facts validated from screenshots (referencia1/2)
 - Product: SublimRebirth v0.9.1 (renamed from SubliFlow on 2026-12-04; screenshots still show the old name until replaced), panel "SUBLIFLOW · Diseños", tabs Moldes / Plantilla / Vista previa / Pedidos / Licencia.
