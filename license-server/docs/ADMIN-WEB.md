@@ -25,7 +25,7 @@ La sesión se cierra sola tras 30 minutos sin actividad. Usa siempre "Cerrar ses
 | **Inicio** | Cuántas licencias hay activas, vencidas, suspendidas y revocadas; las que vencen en 14 días; lo último que se hizo. |
 | **Clientes** | Lista de clientes. Entra a uno para ver sus licencias o emitirle una nueva. Botón "Agregar cliente". |
 | **Licencias** | Todas las licencias. Puedes buscar por nombre, correo, código (`lic_...`) o las últimas 4 letras de la clave, y filtrar por estado. |
-| **Detalle de licencia** | Plan, periodo, vencimiento, estado, computadoras activadas (con su última conexión) y pagos. Desde aquí registras pagos, suspendes, reactivas, revocas o liberas una computadora. |
+| **Detalle de licencia** | Plan, periodo, vencimiento, estado, computadoras activadas (con su última conexión) y pagos. Desde aquí registras pagos, suspendes, reactivas, revocas, regeneras la clave o liberas una computadora. |
 | **Planes** | Solo consulta: cuántas computadoras permite cada plan. |
 | **Historial** | Registro de todo lo que se hizo, con fecha y quién lo hizo. No se puede editar. |
 
@@ -43,6 +43,25 @@ Por seguridad el panel **nunca muestra la clave completa** de una licencia ya em
 **Importante:** la clave se muestra **una sola vez**. El sistema no la guarda, así que no se puede volver a ver. Si
 recargas la página o te la pierdes, no hay forma de recuperarla: se emite otra licencia y se revoca la anterior.
 El panel no deja emitir dos veces por error al recargar (te avisa y no crea otra).
+
+## Regenerar clave (cliente que perdió su clave)
+
+Por seguridad el sistema no guarda la clave completa, así que **no se puede recuperar** una clave perdida. Lo que sí se
+puede es **cambiarla por una nueva** sin tocar nada más de la licencia:
+
+1. Abre la licencia → **Regenerar clave**.
+2. Lee el aviso, marca **Entiendo** y pulsa **Regenerar clave**.
+3. Copia la clave nueva (se muestra **una sola vez**) y envíasela al cliente por un medio privado.
+
+Úsalo cuando el cliente **perdió la clave** o cuando **la clave se filtró** (otra persona la vio). Qué pasa:
+
+- La clave anterior **deja de funcionar de inmediato** (nadie podrá activar con ella).
+- Las computadoras que **ya estaban activadas siguen funcionando** y no hay que activarlas otra vez.
+- El plan, el vencimiento, los pagos y las computadoras no cambian. Queda anotado en el **Historial**.
+- Si recargas la página de la clave nueva, no se vuelve a mostrar ni se cambia otra vez; tendrías que regenerarla de nuevo.
+- No está disponible para licencias **revocadas**.
+
+Desde la terminal: `licenses regenerate-key <código de licencia>`.
 
 ## Renovaciones (cuando el cliente paga)
 

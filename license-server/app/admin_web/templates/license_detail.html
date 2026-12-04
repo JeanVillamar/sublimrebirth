@@ -19,6 +19,7 @@
   <a class="button primary" href="/licenses/{{ lic.public_id }}/payment">Registrar pago</a>
   {% if lic.status == 'active' %}<a class="button" href="/licenses/{{ lic.public_id }}/suspend">Suspender</a>{% endif %}
   {% if lic.status == 'suspended' %}<a class="button" href="/licenses/{{ lic.public_id }}/reactivate">Reactivar</a>{% endif %}
+  <a class="button" href="/licenses/{{ lic.public_id }}/regenerate-key">Regenerar clave</a>
   <a class="button" href="/licenses/{{ lic.public_id }}/revoke">Revocar</a>
 </div>
 {% endif %}

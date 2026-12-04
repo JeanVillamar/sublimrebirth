@@ -43,10 +43,10 @@ def _end_of_day(text: str):
         return None
 
 
-def _new_token(app) -> str:
+def _new_token(app, bound_to=True) -> str:
     pending = app.state.pending_issue_tokens
     token = secrets.token_urlsafe(18)
-    pending[token] = True
+    pending[token] = bound_to
     while len(pending) > MAX_PENDING_TOKENS:
         pending.pop(next(iter(pending)))
     return token
@@ -120,7 +120,7 @@ def register(app: FastAPI) -> None:
         a.state.pending_issue_tokens.pop(token, None)
         # Rendered straight from this POST response: no redirect, no session/DB/log copy of the key.
         return web.render(request, "license_issued.html", customer=cust, public_id=result["public_id"],
-                          key=result["key"], expires=expires, plan=values["plan"])
+                          key=result["key"], expires=expires, plan=values["plan"], regenerated=False)
 
     # ---- payments -----------------------------------------------------------------------------------------
     def _lic_or_404(conn, public_id):
@@ -162,6 +162,39 @@ def register(app: FastAPI) -> None:
         except AdminError:
             return web.render(request, "payment_form.html", 422, lic=lic, values=values, errors={"form": UNEXPECTED})
         return _redirect(f"/licenses/{public_id}?msg=payment_ok")
+
+    # ---- regenerate key (registered before the generic /licenses/{id}/{action} routes) ------------------
+    @app.get("/licenses/{public_id}/regenerate-key", response_class=HTMLResponse)
+    def regen_form(public_id: str, request: Request, _l: str = Depends(web.require_session),
+                   conn=Depends(web.get_conn)):
+        lic = _lic_or_404(conn, public_id)
+        if lic["status"] == "revoked":
+            return _redirect(f"/licenses/{public_id}?msg=invalid_state")
+        return web.render(request, "confirm_regenerate.html", lic=lic, errors={},
+                          token=_new_token(request.app, public_id))
+
+    @app.post("/licenses/{public_id}/regenerate-key")
+    def regen_submit(public_id: str, request: Request, login: str = Depends(web.require_csrf),
+                     conn=Depends(web.get_conn)):
+        a = request.app
+        lic = _lic_or_404(conn, public_id)
+        if lic["status"] == "revoked":
+            return _redirect(f"/licenses/{public_id}?msg=invalid_state")
+        token = _f(request, "token", 80)
+        if a.state.pending_issue_tokens.get(token) != public_id:  # already used (refresh), forged or for another license
+            return _redirect(f"/licenses/{public_id}?msg=duplicate_regenerate")
+        if request.state.form.get("understand") != "on":
+            return web.render(request, "confirm_regenerate.html", 422, lic=lic, token=token,
+                              errors={"understand": "Marca la casilla para confirmar que entiendes lo que va a pasar."})
+        try:
+            result = licenses.regenerate_key(conn, a.state.settings, public_id, a.state.clock(), web.actor(login))
+        except AdminError:
+            return _redirect(f"/licenses/{public_id}?msg=invalid_state")
+        a.state.pending_issue_tokens.pop(token, None)
+        lic = _lic_or_404(conn, public_id)
+        return web.render(request, "license_issued.html", customer={"name": lic["customer_name"]},
+                          public_id=public_id, key=result["key"], expires=lic["expires_at"], plan=lic["plan_code"],
+                          regenerated=True)
 
     # ---- suspend / reactivate / revoke --------------------------------------------------------------------
     TRANSITIONS = {  # url word -> (required current status, new status, flash key)

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Licencia emitida{% endblock %}
+{% block title %}{{ "Clave nueva" if regenerated else "Licencia emitida" }}{% endblock %}
 {% block body %}
-<h1>Licencia emitida</h1>
+<h1>{{ "Clave nueva generada" if regenerated else "Licencia emitida" }}</h1>
 <p class="alert warn" role="alert"><strong>Copia esta clave ahora.</strong> Se muestra una sola vez y no se puede
-volver a ver: el sistema no la guarda. Si cierras o recargas esta página, tendrás que emitir otra licencia.</p>
+volver a ver: el sistema no la guarda. Si cierras o recargas esta página, {% if regenerated %}tendrás que regenerar la clave otra vez{% else %}tendrás que emitir otra licencia{% endif %}.</p>
+{% if regenerated %}<p class="alert ok">La clave anterior ya no funciona. Las computadoras que ya estaban activadas siguen funcionando.</p>{% endif %}
 <div class="card">
   <p>Clave de licencia para <strong>{{ customer.name }}</strong>:</p>
   <p class="key" id="license-key">{{ key }}</p>

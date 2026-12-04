@@ -138,3 +138,45 @@ def test_audit_tail_limits_rows(run):
     issue_one(run)
     out = run("audit", "tail", "-n", "1")
     assert len([l for l in out.splitlines() if l.strip()]) == 1
+
+
+# ---- regenerate key ---------------------------------------------------------------------------------------
+def test_regenerate_key_rotates_without_breaking_activated_devices(run, client, adb, clock):
+    key, pid, _ = issue_one(run, plan="workshop")
+    d1 = Device("PC-1")
+    act = d1.activate(client, key, clock()).json()["activation_id"]
+    before = dict(adb.execute("SELECT * FROM licenses WHERE public_id=?", (pid,)).fetchone())
+
+    out = run("licenses", "regenerate-key", pid)
+    new = re.search(r"SUBF(-[0-9A-Z]{4}){4}", out).group(0)
+    assert new != key and "shown only once" in out
+
+    after = dict(adb.execute("SELECT * FROM licenses WHERE public_id=?", (pid,)).fetchone())
+    changed = {k for k in before if before[k] != after[k]}
+    assert changed <= {"key_hash", "key_prefix", "key_last4"} and "key_hash" in changed
+    # old key is now unknown; the new one activates a second seat; the device limit still applies
+    r = Device("PC-X").activate(client, key, clock())
+    assert r.status_code == 404 and r.json()["error"]["code"] == "invalid_license"
+    assert Device("PC-2").activate(client, new, clock()).status_code == 200
+    assert Device("PC-3").activate(client, new, clock()).status_code == 200
+    assert Device("PC-4").activate(client, new, clock()).status_code == 409
+    # the already-activated device keeps renewing / reading status / deactivating without any key
+    assert d1.request(client, "POST", "/v1/renew", {"activation_id": act}, clock()).status_code == 200
+    assert adb.execute("SELECT status FROM activations WHERE public_id=?", (act,)).fetchone()[0] == "active"
+
+    a = adb.execute("SELECT * FROM audit_log WHERE action='license.key_regenerated'").fetchone()
+    assert a["actor"] == "admin:cli" and a["entity_id"] == pid
+    dump = json.dumps({t: [tuple(x) for x in adb.execute(f"SELECT * FROM {t}")] for t in ("licenses", "audit_log")})
+    for secret in (key, new):
+        assert secret not in dump and secret.replace("-", "") not in dump
+    assert new not in run("licenses", "show", pid) and new[-4:] in run("licenses", "show", pid)
+    assert new not in run("licenses", "list")
+
+
+def test_regenerate_key_refuses_revoked_and_unknown(run, adb):
+    key, pid, _ = issue_one(run)
+    run("licenses", "revoke", pid)
+    err = run("licenses", "regenerate-key", pid, expect=2)
+    assert "revoked" in err
+    assert adb.execute("SELECT COUNT(*) FROM audit_log WHERE action='license.key_regenerated'").fetchone()[0] == 0
+    run("licenses", "regenerate-key", "lic_nope", expect=2)

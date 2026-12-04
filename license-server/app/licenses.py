@@ -52,6 +52,25 @@ def set_status(conn, public_id, new_status, now, actor="admin"):
         audit.log(conn, actor, action, "license", public_id, now, {"from": lic["status"]})
 
 
+def regenerate_key(conn, settings, public_id, now, actor="admin") -> dict:
+    """Replace the key of an existing license. The new plaintext key is returned once and never stored.
+
+    Only key_hash and the display hint change; activations and devices are untouched because
+    renew/status/deactivate authenticate with device proof + activation id, not the license key.
+    """
+    key = security.generate_license_key()
+    prefix, last4 = security.key_parts(key)
+    with db.tx(conn):
+        lic = _get(conn, public_id)
+        if lic["status"] == "revoked":
+            raise AdminError("license is revoked; its key cannot be regenerated (issue a new license)")
+        conn.execute("UPDATE licenses SET key_hash=?, key_prefix=?, key_last4=? WHERE id=?",
+                     (security.hash_key(settings.license_key_pepper, key), prefix, last4, lic["id"]))
+        audit.log(conn, actor, "license.key_regenerated", "license", public_id, now,
+                  {"old_key_ref": f"{lic['key_prefix']}…{lic['key_last4']}", "key_ref": f"{prefix}…{last4}"})
+    return {"public_id": public_id, "key": key}
+
+
 def register_payment(conn, public_id, amount_text, currency, reference, period, verified_by, now, actor="admin"):
     """Record an admin-verified payment and extend expires_at. Returns the new expiry."""
     if period not in PERIOD_SECONDS:

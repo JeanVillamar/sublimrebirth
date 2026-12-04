@@ -42,6 +42,7 @@ si ya había vencido. Los precios no están en el código; tú decides cuánto c
 | Ver licencias (claves enmascaradas) | `admin licenses list` / `admin licenses show lic_...` |
 | Ver equipos activados | `admin activations list --license lic_...` |
 | Suspender / reanudar / revocar | `admin licenses suspend|resume|revoke lic_...` |
+| Regenerar clave (perdida o filtrada) | `admin licenses regenerate-key lic_...` (muestra la clave nueva una vez; las PC activadas siguen funcionando) |
 | Liberar un equipo dañado | `admin activations release act_...` |
 | Cliente cambia de PC | El cliente pulsa "Desactivar este equipo" y activa el nuevo; si no puede, tú liberas el equipo viejo. |
 | Reinstalación o cambio de hardware | Cuenta como equipo nuevo: libera el anterior (o el cliente lo desactiva antes). |

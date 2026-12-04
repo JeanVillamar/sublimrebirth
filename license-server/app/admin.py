@@ -53,6 +53,7 @@ def build_parser():
     i.add_argument("--expires", required=True, help="YYYY-MM-DD or +Nd")
     lg.add_parser("list")
     lg.add_parser("show").add_argument("license")
+    lg.add_parser("regenerate-key").add_argument("license")
     for name in ("suspend", "resume", "revoke"):
         lg.add_parser(name).add_argument("license")
 
@@ -210,6 +211,10 @@ def licenses_cmd(args, cmd, conn, settings, now, out):
         r = licenses.issue_license(conn, settings, args.customer, args.plan, args.period, exp, now, ACTOR)
         _w(out, "license:", r["public_id"], "expires_at:", fmt_ts(exp))
         _w(out, "LICENSE KEY (shown only once, store it now):", r["key"])
+    elif cmd == "regenerate-key":
+        r = licenses.regenerate_key(conn, settings, args.license, now, ACTOR)
+        _w(out, "license:", r["public_id"], "key regenerated; the old key no longer works (activated PCs keep working)")
+        _w(out, "NEW LICENSE KEY (shown only once, store it now):", r["key"])
     elif cmd in ("list", "show"):
         sql = ("SELECT l.*, c.name AS cname, (SELECT COUNT(*) FROM activations a WHERE a.license_id=l.id "
                "AND a.status='active') AS used, p.max_devices FROM licenses l JOIN customers c ON c.id=l.customer_id "

@@ -46,7 +46,8 @@ POSTS = [("/customers/new", {"name": "N", "email": "n@x.com"}),
          ("/licenses/new", {"customer_id": "1", "plan": "individual", "period": "monthly", "token": "t"}),
          ("/licenses/{pid}/payment", {"amount": "10", "currency": "USD", "period": "monthly"}),
          ("/licenses/{pid}/suspend", {}), ("/licenses/{pid}/reactivate", {}),
-         ("/licenses/{pid}/revoke", {"understand": "on"}), ("/activations/act_1/release", {})]
+         ("/licenses/{pid}/revoke", {"understand": "on"}), ("/activations/act_1/release", {}),
+         ("/licenses/{pid}/regenerate-key", {"understand": "on", "token": "t"})]
 
 
 @pytest.mark.parametrize("url,data", POSTS)
@@ -226,3 +227,79 @@ def test_request_bodies_are_never_logged(logged, caplog):
     logged.post_form("/customers/new", {"name": "MARKER-NAME-123", "email": "marker@example.com"}, "/customers/new")
     logged.login("MARKER-PASSWORD-456")
     assert "MARKER" not in caplog.text
+
+
+# ---- regenerate key -------------------------------------------------------------------------------------
+def regen_form(logged, pid):
+    page = logged.get(f"/licenses/{pid}/regenerate-key")
+    assert page.status_code == 200
+    token = re.search(r'name="token" value="([^"]+)"', page.text).group(1)
+    return page, {"understand": "on", "token": token}
+
+
+def test_regenerate_key_confirm_page_and_button(logged, lic):
+    detail = logged.get(f"/licenses/{lic['pid']}")
+    assert f"/licenses/{lic['pid']}/regenerate-key" in detail.text and "Regenerar clave" in detail.text
+    page, _ = regen_form(logged, lic["pid"])
+    assert "deja de funcionar" in page.text and 'name="understand"' in page.text and "csrf_token" in page.text
+    assert lic["key"] not in page.text
+
+
+def test_regenerate_key_shows_new_key_once_and_never_stores_it(logged, db_, lic, caplog):
+    caplog.set_level(logging.DEBUG)
+    _, data = regen_form(logged, lic["pid"])
+    before = dict(db_.execute("SELECT * FROM licenses WHERE id=?", (lic["id"],)).fetchone())
+    csrf = logged.csrf(f"/licenses/{lic['pid']}/regenerate-key")
+    r = logged.post(f"/licenses/{lic['pid']}/regenerate-key", data={**data, "csrf_token": csrf})
+    assert r.status_code == 200 and "no-store" in r.headers["cache-control"]
+    key = KEY_RE.search(r.text).group(0)
+    assert key != lic["key"] and "una sola vez" in r.text and "data-copy-target" in r.text
+    row = db_.execute("SELECT * FROM licenses WHERE id=?", (lic["id"],)).fetchone()
+    assert row["key_hash"] == security.hash_key(PEPPER, key) and before["key_hash"] != row["key_hash"]
+    for col in ("plan_code", "expires_at", "status", "period", "customer_id", "created_at"):
+        assert row[col] == before[col]
+    a = last_audit(db_, "license.key_regenerated")
+    assert a["actor"] == ACTOR and a["entity_id"] == lic["pid"]
+    dump = json.dumps({t: [tuple(x) for x in db_.execute(f"SELECT * FROM {t}")]
+                       for t in ("licenses", "audit_log", "customers", "payments", "activations")})
+    for secret in (key, lic["key"]):
+        assert secret not in dump and secret.replace("-", "") not in dump and secret not in caplog.text
+    for url in ("/", "/licenses", f"/licenses/{lic['pid']}", "/audit", f"/licenses/{lic['pid']}/regenerate-key"):
+        assert key not in logged.get(url).text
+    # refresh / re-POST neither rotates twice nor re-shows the key
+    again = logged.post(f"/licenses/{lic['pid']}/regenerate-key", data={**data, "csrf_token": csrf})
+    assert again.status_code == 303 and "duplicate_regenerate" in again.headers["location"]
+    assert key not in again.text
+    assert db_.execute("SELECT key_hash FROM licenses WHERE id=?", (lic["id"],)).fetchone()[0] == row["key_hash"]
+    assert db_.execute("SELECT COUNT(*) FROM audit_log WHERE action='license.key_regenerated'").fetchone()[0] == 1
+
+
+def test_regenerate_key_requires_ack_and_keeps_token(logged, db_, lic):
+    _, data = regen_form(logged, lic["pid"])
+    url = f"/licenses/{lic['pid']}/regenerate-key"
+    r = logged.post_form(url, {"token": data["token"]}, url)
+    assert r.status_code == 422 and "Marca la casilla" in r.text and KEY_RE.search(r.text) is None
+    assert db_.execute("SELECT key_hash FROM licenses WHERE id=?", (lic["id"],)).fetchone()[0] == \
+        security.hash_key(PEPPER, lic["key"])
+    assert logged.post_form(url, data, url).status_code == 200  # the same token still works after the refusal
+
+
+def test_regenerate_key_forged_token_is_rejected(logged, db_, lic):
+    url = f"/licenses/{lic['pid']}/regenerate-key"
+    r = logged.post_form(url, {"understand": "on", "token": "forged"}, url)
+    assert r.status_code == 303 and "duplicate_regenerate" in r.headers["location"]
+    assert db_.execute("SELECT COUNT(*) FROM audit_log WHERE action='license.key_regenerated'").fetchone()[0] == 0
+
+
+def test_regenerate_key_refused_for_revoked_and_unknown(logged, db_, lic):
+    _, data = regen_form(logged, lic["pid"])
+    licenses.set_status(db_, lic["pid"], "revoked", T0)
+    url = f"/licenses/{lic['pid']}/regenerate-key"
+    assert "regenerate-key" not in logged.get(f"/licenses/{lic['pid']}").text
+    g = logged.get(url)
+    assert g.status_code == 303 and "invalid_state" in g.headers["location"]
+    r = logged.post_form(url, data, f"/licenses/{lic['pid']}")
+    assert r.status_code == 303 and "invalid_state" in r.headers["location"]
+    assert db_.execute("SELECT key_hash FROM licenses WHERE id=?", (lic["id"],)).fetchone()[0] == \
+        security.hash_key(PEPPER, lic["key"])
+    assert logged.get("/licenses/lic_nope/regenerate-key").status_code == 404

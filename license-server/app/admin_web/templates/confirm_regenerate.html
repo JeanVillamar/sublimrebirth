@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Regenerar clave{% endblock %}
+{% block body %}
+<h1>Regenerar clave de la licencia</h1>
+<p>Licencia <strong>{{ lic.public_id }}</strong> de {{ lic.customer_name }} ({{ lic.status|status_es }}, vence el {{ lic.expires_at|fdate }}).</p>
+<p>Úsalo cuando el cliente perdió su clave o crees que otra persona la vio.</p>
+<ul>
+  <li>La clave anterior <strong>deja de funcionar de inmediato</strong>.</li>
+  <li>Las computadoras que ya están activadas <strong>siguen funcionando</strong>; no hay que volver a activarlas.</li>
+  <li>La clave nueva se muestra <strong>una sola vez</strong>. Copia y envíasela al cliente por un medio privado.</li>
+  <li>El plan, el vencimiento y los pagos no cambian.</li>
+</ul>
+<form method="post" action="/licenses/{{ lic.public_id }}/regenerate-key" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <input type="hidden" name="token" value="{{ token }}">
+  <label><input type="checkbox" name="understand"> Entiendo que la clave anterior dejará de funcionar y que la nueva se muestra una sola vez.</label>
+  {{ field_error(errors, 'understand') }}
+  <p class="actions"><button type="submit" class="primary">Regenerar clave</button>
+  <a class="button" href="/licenses/{{ lic.public_id }}">Cancelar</a></p>
+</form>
+{% endblock %}
