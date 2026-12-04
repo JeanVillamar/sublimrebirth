@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Liberar computadora{% endblock %}
+{% block body %}
+<h1>Liberar computadora (cambio de PC)</h1>
+<p>Vas a liberar la computadora <strong>{{ act.label or act.public_id }}</strong> de la licencia {{ act.license_public_id }}.</p>
+<p class="muted">Después de liberarla, el cliente podrá activar la licencia en otra computadora. En la liberada el programa dejará de funcionar cuando renueve su permiso.</p>
+<form method="post" action="/activations/{{ act.public_id }}/release" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <p class="actions"><button type="submit" class="primary">Confirmar y liberar</button>
+  <a class="button" href="/licenses/{{ act.license_public_id }}">Cancelar</a></p>
+</form>
+{% endblock %}

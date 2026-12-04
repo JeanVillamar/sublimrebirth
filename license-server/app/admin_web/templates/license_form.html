@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Emitir licencia{% endblock %}
+{% block body %}
+<h1>Emitir licencia nueva</h1>
+{{ field_error(errors, 'form') }}
+{% if not customers %}
+<p class="alert warn">Primero necesitas agregar un cliente. <a href="/customers/new">Agregar cliente</a></p>
+{% else %}
+<form method="post" action="/licenses/new" class="card" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <input type="hidden" name="token" value="{{ token }}">
+  <label for="customer_id">Cliente</label>
+  <select id="customer_id" name="customer_id" required>
+    <option value="">Elige un cliente…</option>
+    {% for c in customers %}<option value="{{ c.id }}"{% if values.get('customer_id') == c.id|string %} selected{% endif %}>{{ c.name }} ({{ c.email }})</option>{% endfor %}
+  </select>
+  {{ field_error(errors, 'customer_id') }}
+  <label for="plan">Plan</label>
+  <select id="plan" name="plan">
+    {% for p in plans %}<option value="{{ p.code }}"{% if values.get('plan') == p.code %} selected{% endif %}>{{ p.name }} ({{ p.max_devices }} computadora(s))</option>{% endfor %}
+  </select>
+  {{ field_error(errors, 'plan') }}
+  <label for="period">Periodo de pago</label>
+  <select id="period" name="period">
+    <option value="monthly"{% if values.get('period') == 'monthly' %} selected{% endif %}>Mensual</option>
+    <option value="annual"{% if values.get('period') == 'annual' %} selected{% endif %}>Anual</option>
+  </select>
+  {{ field_error(errors, 'period') }}
+  <label for="expires">Vence el (opcional)</label>
+  <input id="expires" name="expires" type="date" value="{{ values.get('expires', '') }}">
+  <p class="hint">Si lo dejas vacío, vence en 30 días (mensual) o 365 días (anual) desde hoy.</p>
+  {{ field_error(errors, 'expires') }}
+  <p class="actions"><button type="submit" class="primary">Emitir licencia</button> <a class="button" href="/licenses">Cancelar</a></p>
+</form>
+{% endif %}
+{% endblock %}

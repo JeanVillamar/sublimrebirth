@@ -92,7 +92,8 @@ def create_app(settings: Settings | None = None, admin: AdminSettings | None = N
 
     app.mount("/static", StaticFiles(directory=os.path.join(web.BASE, "static")), name="static")
     register_auth(app)
-    from . import views
+    from . import actions, views
+    actions.register(app)  # before views: /licenses/new must win over /licenses/{public_id}
     views.register(app)
     return app
 

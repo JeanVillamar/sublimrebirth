@@ -93,6 +93,7 @@ FLASH = {
     "reactivated": ("ok", "Licencia reactivada."),
     "revoked": ("ok", "Licencia revocada de forma definitiva."),
     "released": ("ok", "Computadora liberada. El cliente ya puede activar la licencia en otra."),
+    "invalid_state": ("warn", "Esa acción ya no se puede hacer con la licencia en su estado actual."),
     "duplicate_issue": ("warn", "Esa licencia ya se emitió. Por seguridad la clave no se puede volver a mostrar."),
 }
 

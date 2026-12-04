@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Confirmar{% endblock %}
+{% block body %}
+<h1>Confirmar: {{ {'suspend': 'suspender', 'reactivate': 'reactivar', 'revoke': 'revocar'}[action] }} licencia</h1>
+<p>Licencia <strong>{{ lic.public_id }}</strong> de {{ lic.customer_name }} ({{ lic.status|status_es }}, vence el {{ lic.expires_at|fdate }}).</p>
+{% if action == 'suspend' %}
+<p>El programa del cliente dejará de funcionar cuando renueve su permiso (en unos días como máximo). Puedes reactivarla después.</p>
+{% elif action == 'reactivate' %}
+<p>La licencia volverá a funcionar la próxima vez que el programa del cliente renueve su permiso.</p>
+{% else %}
+<p class="alert error" role="alert"><strong>Esto no se puede deshacer.</strong> Una licencia revocada no se puede reactivar;
+si el cliente vuelve, tendrás que emitirle una licencia nueva.</p>
+{% endif %}
+<form method="post" action="/licenses/{{ lic.public_id }}/{{ action }}" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  {% if action == 'revoke' %}
+  <label><input type="checkbox" name="understand"> Entiendo que la revocación es definitiva.</label>
+  {{ field_error(errors, 'understand') }}
+  {% endif %}
+  <p class="actions"><button type="submit" class="{{ 'danger' if action == 'revoke' else 'primary' }}">Confirmar</button>
+  <a class="button" href="/licenses/{{ lic.public_id }}">Cancelar</a></p>
+</form>
+{% endblock %}

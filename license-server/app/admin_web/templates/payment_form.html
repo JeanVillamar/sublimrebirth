@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Registrar pago{% endblock %}
+{% block body %}
+<h1>Registrar pago verificado</h1>
+<p>Licencia <a href="/licenses/{{ lic.public_id }}">{{ lic.public_id }}</a> de {{ lic.customer_name }}. Vence el {{ lic.expires_at|fdate }}.</p>
+<p class="muted">Registra el pago solo después de comprobar que el dinero llegó. Al guardar, la licencia se extiende un mes o un año.</p>
+{{ field_error(errors, 'form') }}
+<form method="post" action="/licenses/{{ lic.public_id }}/payment" class="card" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <label for="amount">Monto recibido</label>
+  <input id="amount" name="amount" value="{{ values.get('amount', '') }}" inputmode="decimal" maxlength="20" required>
+  {{ field_error(errors, 'amount') }}
+  <label for="currency">Moneda</label>
+  <input id="currency" name="currency" value="{{ values.get('currency', '') }}" maxlength="8" required>
+  {{ field_error(errors, 'currency') }}
+  <label for="reference">Referencia del pago (opcional)</label>
+  <input id="reference" name="reference" value="{{ values.get('reference', '') }}" maxlength="120">
+  <p class="hint">Por ejemplo, número de transferencia o comprobante.</p>
+  <label for="period">Periodo que cubre</label>
+  <select id="period" name="period">
+    <option value="monthly"{% if values.get('period') == 'monthly' %} selected{% endif %}>Mensual (+30 días)</option>
+    <option value="annual"{% if values.get('period') == 'annual' %} selected{% endif %}>Anual (+365 días)</option>
+  </select>
+  {{ field_error(errors, 'period') }}
+  <p class="actions"><button type="submit" class="primary">Registrar pago</button> <a class="button" href="/licenses/{{ lic.public_id }}">Cancelar</a></p>
+</form>
+{% endblock %}

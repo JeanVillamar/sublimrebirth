@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Agregar cliente{% endblock %}
+{% block body %}
+<h1>Agregar cliente</h1>
+<form method="post" action="/customers/new" class="card" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <label for="name">Nombre</label>
+  <input id="name" name="name" value="{{ values.get('name', '') }}" maxlength="120" required>
+  {{ field_error(errors, 'name') }}
+  <label for="email">Correo electrónico</label>
+  <input id="email" name="email" type="text" inputmode="email" value="{{ values.get('email', '') }}" maxlength="200" required>
+  {{ field_error(errors, 'email') }}
+  <p class="actions"><button type="submit" class="primary">Guardar cliente</button> <a class="button" href="/customers">Cancelar</a></p>
+</form>
+{% endblock %}

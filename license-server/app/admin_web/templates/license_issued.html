@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Licencia emitida{% endblock %}
+{% block body %}
+<h1>Licencia emitida</h1>
+<p class="alert warn" role="alert"><strong>Copia esta clave ahora.</strong> Se muestra una sola vez y no se puede
+volver a ver: el sistema no la guarda. Si cierras o recargas esta página, tendrás que emitir otra licencia.</p>
+<div class="card">
+  <p>Clave de licencia para <strong>{{ customer.name }}</strong>:</p>
+  <p class="key" id="license-key">{{ key }}</p>
+  <button type="button" class="primary" data-copy-target="license-key">Copiar clave</button>
+  <dl class="kv">
+    <dt>Código de licencia</dt><dd>{{ public_id }}</dd>
+    <dt>Plan</dt><dd>{{ plan }}</dd>
+    <dt>Vence</dt><dd>{{ expires|fdate }}</dd>
+  </dl>
+</div>
+<p class="muted">Envía la clave al cliente por un medio privado (por ejemplo, mensaje directo). No la publiques.</p>
+<p><a class="button" href="/licenses/{{ public_id }}">Ir a la licencia</a></p>
+{% endblock %}

@@ -1,0 +1,1 @@
+{% macro field_error(errors, name) %}{% if errors.get(name) %}<p class="alert error" role="alert">{{ errors[name] }}</p>{% endif %}{% endmacro %}
