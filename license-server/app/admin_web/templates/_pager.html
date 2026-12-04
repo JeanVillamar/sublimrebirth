@@ -1,0 +1,7 @@
+{% if pages > 1 %}
+<div class="pager">
+  {% if page > 1 %}<a href="?{{ pager_query|default('') }}page={{ page - 1 }}">« Anterior</a>{% endif %}
+  <span class="muted">Página {{ page }} de {{ pages }}</span>
+  {% if page < pages %}<a href="?{{ pager_query|default('') }}page={{ page + 1 }}">Siguiente »</a>{% endif %}
+</div>
+{% endif %}

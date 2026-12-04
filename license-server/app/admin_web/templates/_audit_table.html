@@ -1,0 +1,10 @@
+{% if recent is defined and rows is not defined %}{% set items = recent %}{% else %}{% set items = rows %}{% endif %}
+{% if items %}
+<div class="scroll"><table>
+  <tr><th>Fecha</th><th>Quién</th><th>Qué pasó</th><th>Sobre</th><th>Detalle</th></tr>
+  {% for r in items %}
+  <tr><td>{{ r.ts|fdatetime }}</td><td>{{ r.actor }}</td><td>{{ r.action|action_es }} <span class="muted">({{ r.action }})</span></td>
+      <td>{{ r.entity }}: {{ r.entity_id }}</td><td><code>{{ r.detail_json }}</code></td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">Todavía no hay actividad.</p>{% endif %}

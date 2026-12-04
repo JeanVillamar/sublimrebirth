@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Planes{% endblock %}
+{% block body %}
+<h1>Planes</h1>
+<p class="muted">Los planes se definen en el servidor; aquí solo se consultan.</p>
+<div class="scroll"><table>
+  <tr><th>Código</th><th>Nombre</th><th>Computadoras permitidas</th></tr>
+  {% for p in rows %}<tr><td>{{ p.code }}</td><td>{{ p.name }}</td><td>{{ p.max_devices }} dispositivos</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -83,3 +83,21 @@ def get_conn(request: Request):
         yield conn
     finally:
         conn.close()
+
+
+# Whitelisted flash messages: the query string carries only a key, never text, so nothing can be injected.
+FLASH = {
+    "customer_added": ("ok", "Cliente agregado correctamente."),
+    "payment_ok": ("ok", "Pago registrado. La licencia se extendió."),
+    "suspended": ("ok", "Licencia suspendida. Se aplicará cuando el programa renueve su permiso."),
+    "reactivated": ("ok", "Licencia reactivada."),
+    "revoked": ("ok", "Licencia revocada de forma definitiva."),
+    "released": ("ok", "Computadora liberada. El cliente ya puede activar la licencia en otra."),
+    "duplicate_issue": ("warn", "Esa licencia ya se emitió. Por seguridad la clave no se puede volver a mostrar."),
+}
+
+
+def flash(request: Request):
+    key = request.query_params.get("msg", "")
+    item = FLASH.get(key)
+    return {"kind": item[0], "text": item[1]} if item else None

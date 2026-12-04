@@ -29,7 +29,7 @@ Out: public exposure (never routed through cloudflared), payment gateway, custom
 
 ## Tasks
 - [x] A1 Auth foundation: config, identity allowlist, password hash helper CLI, sessions, CSRF, lockout, security headers, prod guard, login/logout pages.
-- [ ] A2 Read views: dashboard (counts, expiring in 14 days, recent audit), customers list/detail, licenses list (filter/search) and detail (devices/activations, payments), audit log, plans.
+- [x] A2 Read views: dashboard (counts, expiring in 14 days, recent audit), customers list/detail, licenses list (filter/search) and detail (devices/activations, payments), audit log, plans.
 - [ ] A3 Actions: add customer, issue license (key shown once), register verified payment, suspend/reactivate/revoke (confirm step), release activation (PC change).
 - [ ] A4 Deploy assets: compose service `admin-web` (127.0.0.1:8081, read-only fs, cap_drop, healthcheck, log rotation, shared volumes), srv01 override, docs (operator guide in Spanish + deploy steps incl. Tailscale Serve port proposal) — NOT executed on the server.
 
@@ -41,7 +41,8 @@ A1-A4: delegated direct (one writer; trigger: 2+ non-trivial files, preparation 
 - Manual local run: login and every action work in a browser against a throwaway DB.
 
 ## Progress / evidence
-- A1 RED: `docker compose --profile test run --rm test` -> ImportError loading conftest (app.admin_web.passwords missing). GREEN: 156 passed (existing 123 + 33 new auth tests).
+- A1 RED: `docker compose --profile test run --rm test` -> ImportError loading conftest (app.admin_web.passwords missing). GREEN: 156 passed (existing 123 + 33 new auth tests). Commit 1a9008c.
+- A2 RED: 12 failed, 1 passed (tests/test_admin_web_views.py before views existed). GREEN: 169 passed.
 
 ## Next step
-A1.
+A3.

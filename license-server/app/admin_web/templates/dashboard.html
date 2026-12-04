@@ -1,5 +1,29 @@
 {% extends "base.html" %}
 {% block body %}
 <h1>Inicio</h1>
-<p class="muted">Hola, {{ login }}.</p>
+<div class="grid">
+  <a class="stat" href="/licenses?status=active"><b data-stat="active">{{ counts.active }}</b>Activas</a>
+  <a class="stat" href="/licenses?status=expired"><b data-stat="expired">{{ counts.expired }}</b>Vencidas</a>
+  <a class="stat" href="/licenses?status=suspended"><b data-stat="suspended">{{ counts.suspended }}</b>Suspendidas</a>
+  <a class="stat" href="/licenses?status=revoked"><b data-stat="revoked">{{ counts.revoked }}</b>Revocadas</a>
+</div>
+<div class="actions">
+  <a class="button primary" href="/licenses/new">Emitir licencia nueva</a>
+  <a class="button" href="/customers/new">Agregar cliente</a>
+</div>
+
+<h2>Vencen en los próximos 14 días</h2>
+{% if expiring %}
+<div class="scroll"><table>
+  <tr><th>Licencia</th><th>Cliente</th><th>Vence</th><th></th></tr>
+  {% for l in expiring %}
+  <tr><td><a href="/licenses/{{ l.public_id }}">{{ l.public_id }}</a></td><td>{{ l.customer_name }}</td>
+      <td>{{ l.expires_at|fdate }}</td><td><a href="/licenses/{{ l.public_id }}/payment">Registrar pago</a></td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">Ninguna licencia vence pronto.</p>{% endif %}
+
+<h2>Actividad reciente</h2>
+{% include "_audit_table.html" %}
+<p><a href="/audit">Ver todo el historial</a></p>
 {% endblock %}

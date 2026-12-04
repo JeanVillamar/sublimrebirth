@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Licencias{% endblock %}
+{% block body %}
+{% if msg %}<p class="alert {{ msg.kind }}">{{ msg.text }}</p>{% endif %}
+<h1>Licencias</h1>
+<form method="get" action="/licenses" class="filters">
+  <div><label for="q">Buscar</label>
+    <input id="q" name="q" value="{{ q }}" placeholder="Nombre, correo, código de licencia o últimas 4 letras de la clave"></div>
+  <div><label for="status">Estado</label>
+    <select id="status" name="status">
+      <option value="">Todas</option>
+      {% for k, label in (("active","Activas"),("expired","Vencidas"),("suspended","Suspendidas"),("revoked","Revocadas")) %}
+      <option value="{{ k }}"{% if filter_status == k %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select></div>
+  <button type="submit" class="primary">Filtrar</button>
+</form>
+<p><a class="button primary" href="/licenses/new">Emitir licencia nueva</a></p>
+<p class="muted">{{ total }} licencia(s).</p>
+{% if rows %}{% include "_license_rows.html" %}{% else %}<p class="muted">No hay licencias con ese filtro.</p>{% endif %}
+{% include "_pager.html" %}
+{% endblock %}

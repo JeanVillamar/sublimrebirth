@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block body %}
+{% if msg %}<p class="alert {{ msg.kind }}">{{ msg.text }}</p>{% endif %}
+<h1>{{ c.name }}</h1>
+<dl class="kv"><dt>Correo</dt><dd>{{ c.email }}</dd><dt>Cliente desde</dt><dd>{{ c.created_at|fdate }}</dd></dl>
+<p><a class="button primary" href="/licenses/new?customer={{ c.id }}">Emitir licencia a este cliente</a></p>
+<h2>Licencias</h2>
+{% if rows %}{% include "_license_rows.html" %}{% else %}<p class="muted">Este cliente aún no tiene licencias.</p>{% endif %}
+{% endblock %}

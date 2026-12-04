@@ -8,6 +8,14 @@ STATUS_ES = {"active": "Activa", "suspended": "Suspendida", "revoked": "Revocada
 PERIOD_ES = {"monthly": "Mensual", "annual": "Anual"}
 
 
+ACTION_ES = {
+    "customer.add": "Cliente agregado", "license.issue": "Licencia emitida", "license.suspend": "Licencia suspendida",
+    "license.resume": "Licencia reactivada", "license.revoke": "Licencia revocada", "payment.register": "Pago registrado",
+    "activation.released": "Computadora liberada", "plan.set": "Plan modificado", "key.generate": "Llave de firma creada",
+    "key.retire": "Llave de firma retirada",
+}
+
+
 def fdate(ts) -> str:
     return "-" if ts is None else time.strftime("%Y-%m-%d", time.gmtime(int(ts)))
 
@@ -24,5 +32,6 @@ def install(env) -> None:
     env.filters["fdate"] = fdate
     env.filters["fdatetime"] = fdatetime
     env.filters["status_es"] = lambda s: STATUS_ES.get(s, s)
+    env.filters["action_es"] = lambda a: ACTION_ES.get(a, a)
     env.filters["period_es"] = lambda s: PERIOD_ES.get(s, s)
     env.globals["effective_status"] = effective_status

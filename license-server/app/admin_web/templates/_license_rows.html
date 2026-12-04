@@ -1,0 +1,11 @@
+<div class="scroll"><table>
+  <tr><th>Licencia</th><th>Cliente</th><th>Plan</th><th>Estado</th><th>Vence</th><th>PC</th><th>Clave</th></tr>
+  {% for l in rows %}
+  {% set st = effective_status(l.status, l.expires_at, now) %}
+  <tr><td><a href="/licenses/{{ l.public_id }}">{{ l.public_id }}</a></td>
+      <td>{{ l.customer_name }}<br><span class="muted">{{ l.customer_email }}</span></td>
+      <td>{{ l.plan_name }}</td><td><span class="badge {{ st }}">{{ st|status_es }}</span></td>
+      <td>{{ l.expires_at|fdate }}</td><td>{{ l.devices_used }}/{{ l.max_devices }}</td>
+      <td><code>{{ l.key_prefix }}-····-{{ l.key_last4 }}</code></td></tr>
+  {% endfor %}
+</table></div>

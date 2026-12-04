@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block body %}
+<h1>Clientes</h1>
+<p><a class="button primary" href="/customers/new">Agregar cliente</a></p>
+{% if rows %}
+<div class="scroll"><table>
+  <tr><th>Nombre</th><th>Correo</th><th>Licencias</th><th>Desde</th></tr>
+  {% for c in rows %}
+  <tr><td><a href="/customers/{{ c.id }}">{{ c.name }}</a></td><td>{{ c.email }}</td><td>{{ c.license_count }}</td><td>{{ c.created_at|fdate }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">Aún no hay clientes.</p>{% endif %}
+{% endblock %}

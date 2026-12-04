@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Licencia {{ lic.public_id }}{% endblock %}
+{% block body %}
+{% set st = effective_status(lic.status, lic.expires_at, now) %}
+{% if msg %}<p class="alert {{ msg.kind }}">{{ msg.text }}</p>{% endif %}
+<h1>Licencia {{ lic.public_id }} <span class="badge {{ st }}">{{ st|status_es }}</span></h1>
+<div class="card">
+<dl class="kv">
+  <dt>Cliente</dt><dd><a href="/customers/{{ lic.customer_id }}">{{ lic.customer_name }}</a> ({{ lic.customer_email }})</dd>
+  <dt>Plan</dt><dd>{{ lic.plan_name }} ({{ lic.max_devices }} computadora(s))</dd>
+  <dt>Periodo</dt><dd>{{ lic.period|period_es }}</dd>
+  <dt>Vence</dt><dd>{{ lic.expires_at|fdate }}</dd>
+  <dt>Creada</dt><dd>{{ lic.created_at|fdate }}</dd>
+  <dt>Clave</dt><dd><code>{{ lic.key_prefix }}-····-····-····-{{ lic.key_last4 }}</code> <span class="muted">(la clave completa no se guarda)</span></dd>
+</dl>
+</div>
+{% if lic.status != 'revoked' %}
+<div class="actions">
+  <a class="button primary" href="/licenses/{{ lic.public_id }}/payment">Registrar pago</a>
+  {% if lic.status == 'active' %}<a class="button" href="/licenses/{{ lic.public_id }}/suspend">Suspender</a>{% endif %}
+  {% if lic.status == 'suspended' %}<a class="button" href="/licenses/{{ lic.public_id }}/reactivate">Reactivar</a>{% endif %}
+  <a class="button" href="/licenses/{{ lic.public_id }}/revoke">Revocar</a>
+</div>
+{% endif %}
+
+<h2>Computadoras</h2>
+{% if activations %}
+<div class="scroll"><table>
+  <tr><th>Nombre</th><th>Estado</th><th>Programa</th><th>Activada</th><th>Última conexión</th><th></th></tr>
+  {% for a in activations %}
+  <tr><td>{{ a.label or '-' }}<br><span class="muted">{{ a.public_id }} · {{ a.device_short }}…</span></td>
+      <td>{{ a.status|status_es }}</td><td>{{ a.app_version or '-' }}</td>
+      <td>{{ a.created_at|fdatetime }}</td><td>{{ a.last_renewed_at|fdatetime }}</td>
+      <td>{% if a.status == 'active' %}<a href="/activations/{{ a.public_id }}/release">Liberar (cambio de PC)</a>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">Todavía no se activó en ninguna computadora.</p>{% endif %}
+
+<h2>Pagos</h2>
+{% if payments %}
+<div class="scroll"><table>
+  <tr><th>Fecha</th><th>Monto</th><th>Referencia</th><th>Periodo</th><th>Verificó</th></tr>
+  {% for p in payments %}
+  <tr><td>{{ p.created_at|fdate }}</td><td>{{ p.amount_text }} {{ p.currency }}</td><td>{{ p.reference or '-' }}</td>
+      <td>{{ p.period|period_es }}</td><td>{{ p.verified_by }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">Sin pagos registrados.</p>{% endif %}
+{% endblock %}
