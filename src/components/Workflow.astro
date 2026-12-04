@@ -1,0 +1,28 @@
+---
+import SectionHead from './SectionHead.astro';
+// Steps validated against the plugin tabs visible in the real screenshots (Plantilla → Pedidos).
+const steps = [
+  { n: '01', title: 'Configura tu plantilla', body: 'Asigna los diseños de frente, espalda, mangas y tira a cada pieza del molde.', ref: 'Pestaña Plantilla' },
+  { n: '02', title: 'Prepara los datos del proyecto', body: 'Añade jugadores con nombre, dorsal, talla y cantidad, o carga la lista desde un CSV.', ref: 'Pestaña Pedidos' },
+  { n: '03', title: 'Selecciona el modo de distribución', body: 'Define ancho útil, largo por tramo, margen y separación, y elige cómo distribuir.', ref: 'Distribución' },
+  { n: '04', title: 'Genera piezas y mesas de trabajo', body: 'SubliFlow crea las piezas personalizadas y las organiza en mesas dentro del documento.', ref: 'Resultado' },
+];
+---
+<section id="como-funciona" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="flujo-title">
+  <div class="shell">
+    <SectionHead id="flujo-title" index="06" label="Cómo funciona" lines={['Menos repetición.', 'Más creación.']} outlineLast />
+    <ol class="mt-16 grid border-t border-line md:grid-cols-2 lg:grid-cols-4">
+      {steps.map((s, i) => (
+        <li class:list={['group relative flex flex-col gap-6 border-b border-line py-10 md:px-6 lg:min-h-[22rem]', i > 0 && 'lg:border-l', i % 2 === 1 && 'md:border-l', 'md:first:pl-0']} data-reveal>
+          <div class="flex items-center justify-between">
+            <span class="display text-7xl text-transparent [-webkit-text-stroke:1px_#999] transition-colors duration-500 group-hover:[-webkit-text-stroke-color:#f5f5f5]">{s.n}</span>
+            {i < steps.length - 1 && <span class="tag hidden lg:inline" aria-hidden="true">→</span>}
+          </div>
+          <h3 class="display text-3xl">{s.title}</h3>
+          <p class="text-sm leading-relaxed text-ash">{s.body}</p>
+          <span class="tag mt-auto">{s.ref}</span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

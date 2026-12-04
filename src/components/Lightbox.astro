@@ -1,0 +1,48 @@
+---
+import { getImage } from 'astro:assets';
+import ref1 from '../assets/referencia1.png';
+import ref2 from '../assets/referencia2.png';
+const items = [
+  { id: 'lb-ref1', img: await getImage({ src: ref1, format: 'webp', quality: 90 }), alt: 'Captura ampliada: pestaña Pedidos de SubliFlow y mesas de trabajo generadas' },
+  { id: 'lb-ref2', img: await getImage({ src: ref2, format: 'webp', quality: 90 }), alt: 'Captura ampliada: pestaña Plantilla de SubliFlow' },
+];
+---
+{items.map((it) => (
+  <dialog id={it.id} class="lightbox" aria-label={it.alt}>
+    <div class="flex h-full w-full flex-col">
+      <div class="flex items-center justify-between border-b border-line px-4 py-3">
+        <span class="tag">Captura real · tamaño completo</span>
+        <form method="dialog"><button class="tag text-bone hover:text-ember" aria-label="Cerrar">Cerrar ✕</button></form>
+      </div>
+      <div class="grid flex-1 place-items-center overflow-auto p-4">
+        <img src={it.img.src} width={it.img.attributes.width} height={it.img.attributes.height} alt={it.alt} loading="lazy" decoding="async" class="max-h-full w-auto max-w-full" />
+      </div>
+    </div>
+  </dialog>
+))}
+
+<style is:global>
+  .lightbox {
+    width: min(96vw, 1680px);
+    height: min(92vh, 1100px);
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    background: var(--color-ink-2);
+    color: var(--color-bone);
+    border: 1px solid var(--color-line);
+  }
+  .lightbox::backdrop { background: rgb(10 10 11 / 0.88); }
+  .lightbox[open] { animation: lb-in 0.35s ease both; }
+  @keyframes lb-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-lightbox]').forEach((btn) => {
+    const dlg = document.getElementById(btn.dataset.lightbox!) as HTMLDialogElement | null;
+    if (!dlg) return;
+    btn.addEventListener('click', () => dlg.showModal());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  });
+</script>

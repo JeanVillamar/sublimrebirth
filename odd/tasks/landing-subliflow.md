@@ -1,0 +1,21 @@
+# Feature: SubliFlow landing page
+
+**Objective:** Build the landing page defined in `sdd.md` (Neo-Renaissance Industrial Engraving + Digital Brutalism).
+**Scope:** Astro + TS + Tailwind v4 static site, Dockerized. 9 sections, GSAP animations, responsive, a11y, SEO.
+**Constraints:** No invented stats, prices, dates, testimonials or features. CorelDRAW = "Próximamente". Commercial links centralized in `src/config/site.ts`.
+**TDD mode:** off (no test runner configured; static marketing page). Checks: `astro check`, `astro build`, visual review desktop/mobile.
+**Route:** direct inline (single creative writer; context about the images lives in the parent).
+
+## Tasks
+- [x] T1 Scaffold Astro/TS/Tailwind + Docker (`subliflow-landing`, port 4321)
+- [x] T2 Central config `src/config/site.ts`
+- [x] T3 Sections 01–09 as components
+- [x] T4 Animations (GSAP + ScrollTrigger), reduced-motion, lightbox, mode selector
+- [x] T5 Validation: astro check + build + desktop/mobile visual review
+- [x] T6 Docs: README with technical decisions
+
+## Facts validated from screenshots (referencia1/2)
+- Product: SubliFlow v0.9.1, panel "SUBLIFLOW · Diseños", tabs Moldes / Plantilla / Vista previa / Pedidos / Licencia.
+- Plantilla: assign designs per piece (Frente, Espalda, Manga izquierda, Manga derecha, Tira opcional).
+- Pedidos: players (Nombre, Dorsal, Talla, Cant.), "Cargar lista CSV", Ancho útil, Largo por tramo, Margen, Separación, Distribución.
+- Result message: "10 uniformes, 40 piezas y 9 mesas en un solo documento" with mode "Ahorro de material".

@@ -1,0 +1,54 @@
+---
+import { Image } from 'astro:assets';
+import shot from '../assets/referencia2.png';
+import SectionHead from './SectionHead.astro';
+
+// Every point is taken from what is visible in referencia2.png.
+const points = [
+  { n: '01', title: 'Asigna cada diseño a su pieza', body: 'Frente, espalda, manga izquierda, manga derecha y tira opcional: cada pieza del molde recibe su diseño desde la pestaña «Plantilla».' },
+  { n: '02', title: 'Vincula con una selección', body: 'Selecciona el grupo completo de la pieza en tu documento y pulsa «Asignar selección». El panel confirma el vínculo y muestra sus medidas.' },
+  { n: '03', title: 'Detecta lo pendiente', body: 'Las piezas sin asignar quedan marcadas como pendientes, para que la plantilla esté completa antes de generar el pedido.' },
+];
+---
+<section id="plantillas" class="relative overflow-hidden border-t border-line py-24 md:py-36" aria-labelledby="plantillas-title">
+  <div class="shell grid gap-14 lg:grid-cols-12 lg:gap-10">
+    <div class="flex flex-col gap-12 lg:col-span-4">
+      <SectionHead id="plantillas-title" index="05" label="Plantillas" lines={['Define la', 'estructura.', 'Automatiza', 'el resto.']} outlineLast size="text-[clamp(2.75rem,11vw,5.25rem)] lg:text-[clamp(3rem,5.4vw,5.25rem)]" />
+      <p class="text-lg leading-relaxed text-ash" data-reveal>
+        La plantilla es la base del flujo: define una vez cómo se compone el uniforme y SubliFlow la reutiliza para generar cada pieza del pedido con su nombre y dorsal.
+      </p>
+      <ol class="flex flex-col border-t border-line">
+        {points.map((p) => (
+          <li class="grid grid-cols-[3rem_1fr] gap-2 border-b border-line py-6" data-reveal>
+            <span class="tag text-ember">{p.n}</span>
+            <div class="flex flex-col gap-2">
+              <h3 class="font-medium">{p.title}</h3>
+              <p class="text-sm leading-relaxed text-ash">{p.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <figure class="lg:col-span-8 lg:col-start-5 lg:-mr-[max(0px,calc((100vw-1440px)/2))] lg:pt-40">
+      <div class="frame bg-ink-2 p-2 md:p-3" data-reveal="mask">
+        <button type="button" class="group relative block w-full cursor-zoom-in" data-lightbox="lb-ref2" aria-label="Ampliar captura: configuración de plantilla en SubliFlow">
+          <Image
+            src={shot}
+            widths={[800, 1200, 1600]}
+            sizes="(min-width: 1024px) 66vw, 94vw"
+            format="webp"
+            alt="Captura real de Adobe Illustrator con el panel SubliFlow en la pestaña Plantilla: piezas Frente, Espalda y mangas vinculadas, Tira opcional pendiente, y el molde de camiseta y pantalón con marcadores NOMBRE y 00."
+            loading="lazy"
+            class="block w-full"
+          />
+          <span class="tag absolute bottom-3 right-3 border border-line bg-ink-2/90 px-3 py-1.5 text-bone">Ampliar ⤢</span>
+        </button>
+      </div>
+      <figcaption class="mt-4 flex flex-wrap justify-between gap-2">
+        <span class="tag">Fig. 02 — Captura real · Pestaña «Plantilla»</span>
+        <span class="tag">Marcadores «NOMBRE» y «00»</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>

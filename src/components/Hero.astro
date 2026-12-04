@@ -1,0 +1,100 @@
+---
+import { Picture } from 'astro:assets';
+import valkyrie from '../assets/imagen2.png';
+import { site } from '../config/site';
+import Cta from './Cta.astro';
+import Compat from './CompatInline.astro';
+---
+<section id="top" class="relative overflow-hidden" aria-labelledby="hero-title">
+  <!-- Stage: three-layer composition -->
+  <div class="hero-stage relative h-[min(100svh,1080px)] min-h-[620px] w-full">
+    <div class="grid-bg absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]" aria-hidden="true"></div>
+
+    <!-- Compass rings behind the figure -->
+    <svg class="pointer-events-none absolute left-1/2 top-[46%] h-[78%] -translate-x-1/2 -translate-y-1/2 text-line" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="198" fill="none" stroke="currentColor" />
+      <circle cx="200" cy="200" r="150" fill="none" stroke="currentColor" stroke-dasharray="2 6" />
+      <line x1="0" y1="200" x2="400" y2="200" stroke="currentColor" />
+      <line x1="200" y1="0" x2="200" y2="400" stroke="currentColor" />
+    </svg>
+
+    <h1 id="hero-title" class="sr-only">Master the pattern — {site.name}, plugin para Adobe Illustrator</h1>
+
+    <!-- Layer 1: solid word behind -->
+    <p class="hero-back display absolute inset-x-0 top-[17%] text-center text-[17.5vw] leading-none text-bone md:top-[14%] lg:text-[min(17.5vw,260px)]" aria-hidden="true" data-hero-back>
+      <span class="block overflow-hidden"><span class="block" data-hero-line>Master the</span></span>
+    </p>
+
+    <!-- Layer 2: valkyrie -->
+    <div class="hero-figure absolute inset-x-0 bottom-0 top-[9%] flex justify-center" data-hero-figure>
+      <div class="hero-float h-full">
+        <Picture
+          src={valkyrie}
+          formats={['avif', 'webp']}
+          widths={[420, 640, 750]}
+          sizes="(min-width: 1024px) 640px, 70vw"
+          alt="Valquiria grabada en blanco y negro, de frente, con alas desplegadas y espada"
+          loading="eager"
+          fetchpriority="high"
+          class="h-full w-auto max-w-none object-contain"
+          pictureAttributes={{ class: 'block h-full' }}
+        />
+      </div>
+    </div>
+
+    <!-- Layer 3: outline word in front -->
+    <p class="hero-front display outline-text pointer-events-none absolute inset-x-0 bottom-[13%] text-center text-[24vw] leading-none lg:text-[min(24vw,360px)]" aria-hidden="true" data-hero-front>
+      <span class="block overflow-hidden"><span class="block" data-hero-line>Pattern</span></span>
+    </p>
+
+    <!-- Technical marks -->
+    <div class="shell pointer-events-none absolute inset-x-0 top-20 flex justify-between">
+      <span class="tag hidden sm:inline">N.º 01 — Plate</span>
+      <span class="tag hidden sm:inline">Sublimación / Automatización</span>
+    </div>
+    <div class="absolute left-1/2 top-[4.5rem] -translate-x-1/2 whitespace-nowrap">
+      <span class="tag inline-flex items-center gap-2 border border-line bg-ink-2/80 px-3 py-1.5 text-bone">
+        <span class="status-dot" aria-hidden="true"></span>
+        Compatible con Adobe Illustrator
+      </span>
+    </div>
+    <div class="shell pointer-events-none absolute inset-x-0 bottom-6 flex items-end justify-between">
+      <span class="tag">{site.version}</span>
+      <span class="tag">Desplázate ↓</span>
+    </div>
+  </div>
+
+  <!-- Intro copy -->
+  <div class="shell relative grid gap-10 border-t border-line py-16 md:grid-cols-12 md:py-24">
+    <p class="display text-[clamp(2.25rem,5vw,4.5rem)] md:col-span-6" data-reveal>
+      Automatiza lo repetitivo.<br /><span class="outline-text">Domina lo creativo.</span>
+    </p>
+    <div class="flex flex-col gap-8 md:col-span-5 md:col-start-8" data-reveal>
+      <p class="text-lg leading-relaxed text-ash">
+        Transforma tus diseños textiles en uniformes personalizados y piezas listas para producción mediante un flujo de trabajo automatizado dentro de Adobe Illustrator.
+      </p>
+      <div class="flex flex-wrap gap-3">
+        <Cta />
+        <a href="#como-funciona" class="btn btn-ghost">Descubrir cómo funciona <span class="arrow" aria-hidden="true">↓</span></a>
+      </div>
+      <Compat />
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero-figure :global(img) {
+    -webkit-mask-image: linear-gradient(to bottom, black 62%, transparent 97%);
+    mask-image: linear-gradient(to bottom, black 62%, transparent 97%);
+  }
+  .hero-float { animation: float 9s ease-in-out infinite; }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @media (max-width: 640px) {
+    .hero-back { top: 14%; }
+    .hero-figure { top: 22%; }
+    .hero-front { bottom: 19%; }
+  }
+</style>

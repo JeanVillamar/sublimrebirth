@@ -1,0 +1,59 @@
+---
+import { Picture } from 'astro:assets';
+import back from '../assets/imagen3.png';
+import { site } from '../config/site';
+import Cta from './Cta.astro';
+const pending = !site.links.getPlugin;
+---
+<section id="obtener" class="relative overflow-hidden border-t border-line" aria-labelledby="final-title">
+  <div class="finale-media relative w-full overflow-hidden" data-finale>
+    <div class="finale-img" data-finale-img>
+      <Picture
+        src={back}
+        formats={['avif', 'webp']}
+        widths={[768, 1376]}
+        fallbackFormat="jpg"
+        sizes="100vw"
+        alt="Valquiria de espaldas con alas desplegadas frente a una ciudadela gótica sobre un bosque nocturno, en grabado monocromo"
+        loading="lazy"
+        class="block h-full w-full object-cover"
+        pictureAttributes={{ class: 'block h-full w-full' }}
+      />
+    </div>
+    <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,#141517_0%,transparent_22%,transparent_55%,#141517_100%)]" aria-hidden="true"></div>
+    <div class="shell pointer-events-none absolute inset-x-0 top-8 flex justify-between">
+      <span class="tag">08 — Coda</span>
+      <span class="tag hidden sm:inline">Fin del recorrido</span>
+    </div>
+  </div>
+
+  <div class="shell relative -mt-[18vw] pb-24 text-center md:-mt-[14vw] md:pb-36">
+    <h2 id="final-title" class="display text-[clamp(3.25rem,13vw,13rem)]" data-split>
+      <span class="block overflow-hidden"><span class="block" data-line>The future</span></span>
+      <span class="block overflow-hidden"><span class="block outline-text" data-line>is crafted.</span></span>
+    </h2>
+    <p class="mx-auto mt-8 max-w-md text-lg text-ash" data-reveal>El futuro del diseño textil se construye con precisión.</p>
+    <div class="mt-10 flex flex-col items-center gap-4" data-reveal>
+      {pending ? (
+        <>
+          <span class="btn btn-primary" aria-disabled="true" role="link">
+            <span>{site.ctaLabel}</span><span class="arrow" aria-hidden="true">→</span>
+          </span>
+          <span class="tag">{site.ctaPendingNote}</span>
+        </>
+      ) : (
+        <Cta />
+      )}
+    </div>
+  </div>
+</section>
+
+<style>
+  .finale-media { height: clamp(380px, 56vw, 860px); }
+  .finale-img {
+    position: absolute;
+    inset: -8% 0;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+  }
+</style>

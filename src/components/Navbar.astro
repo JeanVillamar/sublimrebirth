@@ -1,0 +1,23 @@
+---
+import { site } from '../config/site';
+import Cta from './Cta.astro';
+const links = [
+  { href: '#funcionalidades', label: 'Funcionalidades' },
+  { href: '#rendimiento', label: 'Rendimiento' },
+  { href: '#como-funciona', label: 'Cómo funciona' },
+];
+---
+<header class="fixed inset-x-0 top-0 z-50 border-b border-line bg-ink/85 backdrop-blur-sm" data-nav>
+  <nav class="shell flex h-14 items-center justify-between gap-6" aria-label="Principal">
+    <a href="#top" class="flex items-baseline gap-3" aria-label={`${site.name}, inicio`}>
+      <span class="display text-xl tracking-wide">{site.name}</span>
+      <span class="tag hidden sm:inline">{site.version}</span>
+    </a>
+    <ul class="hidden items-center gap-8 md:flex">
+      {links.map((l) => (
+        <li><a href={l.href} class="tag transition-colors hover:text-bone">{l.label}</a></li>
+      ))}
+    </ul>
+    <Cta class="!px-3 !py-2 !text-[0.625rem] sm:!px-4 sm:!py-2.5 sm:!text-[0.6875rem]" />
+  </nav>
+</header>

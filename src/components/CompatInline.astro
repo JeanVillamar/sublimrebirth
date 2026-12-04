@@ -1,0 +1,14 @@
+---
+import { site } from '../config/site';
+const { illustrator, coreldraw } = site.platforms;
+---
+<ul class="flex flex-col divide-y divide-line border-y border-line" aria-label="Compatibilidad">
+  <li class="flex items-center justify-between py-3">
+    <span class="flex items-center gap-3"><span class="status-dot" aria-hidden="true"></span><span class="text-sm">{illustrator.name}</span></span>
+    <span class="tag text-ember">{illustrator.status}</span>
+  </li>
+  <li class="flex items-center justify-between py-3">
+    <span class="flex items-center gap-3"><span class="status-dot is-off" aria-hidden="true"></span><span class="text-sm text-ash">{coreldraw.name}</span></span>
+    <span class="tag">{coreldraw.status}</span>
+  </li>
+</ul>

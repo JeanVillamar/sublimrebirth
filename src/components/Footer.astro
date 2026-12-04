@@ -1,0 +1,28 @@
+---
+import { site } from '../config/site';
+const year = new Date().getFullYear();
+---
+<footer class="border-t border-line bg-ink-2">
+  <div class="shell grid gap-10 py-14 md:grid-cols-12">
+    <div class="flex flex-col gap-3 md:col-span-5">
+      <span class="display text-4xl">{site.name}</span>
+      <span class="tag">{site.version} · Plugin de automatización para sublimación textil</span>
+    </div>
+    <dl class="flex flex-col gap-3 md:col-span-3">
+      <dt class="tag text-bone">Compatibilidad</dt>
+      <dd class="text-sm text-ash">{site.platforms.illustrator.name} — {site.platforms.illustrator.status}</dd>
+      <dd class="text-sm text-ash">{site.platforms.coreldraw.name} — {site.platforms.coreldraw.status}</dd>
+    </dl>
+    <nav class="flex flex-col gap-3 md:col-span-4" aria-label="Pie de página">
+      <span class="tag text-bone">Navegación</span>
+      <a href="#funcionalidades" class="text-sm text-ash hover:text-bone">Funcionalidades</a>
+      <a href="#rendimiento" class="text-sm text-ash hover:text-bone">Rendimiento</a>
+      <a href="#como-funciona" class="text-sm text-ash hover:text-bone">Cómo funciona</a>
+      {site.links.contact && <a href={site.links.contact} class="text-sm text-ash hover:text-bone">Contacto</a>}
+    </nav>
+  </div>
+  <div class="shell flex flex-col justify-between gap-3 border-t border-line py-6 md:flex-row">
+    <span class="tag">© {year} {site.name}</span>
+    <span class="tag normal-case tracking-normal">Desarrollo independiente. Sin afiliación con Adobe Inc. ni Corel Corporation.</span>
+  </div>
+</footer>
