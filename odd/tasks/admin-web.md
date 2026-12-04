@@ -61,5 +61,7 @@ A1-A5: delegated direct (one writer; trigger: 2+ non-trivial files, preparation 
 - A5 RED: 7 failed, 210 passed (new regenerate-key tests in tests/test_admin.py and tests/test_admin_web_actions.py before implementation). GREEN: 217 passed (208 + 9 new incl. 1 parametrized CSRF case). Commit 58c62b2.
   Activations survive rotation: renew/status/deactivate authenticate by device proof + activation id (service._own_activation), never the license key; only activate uses the key. Not deployed to srv01.
 
+- A5 deployed to srv01 2026-12-04 (owner-authorized): backup license-20261204T223825Z.db; image prod c8f248e6c990 (prev 124e22635744); only admin-web recreated (api/cloudflared untouched, API code unchanged). Checks: health ok, no header 403, tailnet /login 200, public /login 404, public /health 200, healthcheck healthy.
+
 ## Next step
 Owner logs in at :8443 and confirms. Chain strategy for PR still to be asked.
