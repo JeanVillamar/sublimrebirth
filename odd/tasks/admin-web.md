@@ -51,5 +51,11 @@ A1-A4: delegated direct (one writer; trigger: 2+ non-trivial files, preparation 
   add customer 303; issue license 200 with key shown once (SUBF-H01H-…RPBM); replayed POST 303 `duplicate_issue` with no key; POST without CSRF 403;
   licenses list shows no full key; container logs contain no key. Payment/suspend/revoke/release covered by TestClient tests only.
 
+- Deployed to srv01 2026-12-04 (owner-authorized sudo): pre-deploy DB backup license-20261204T220804Z.db; image prod 124e22635744 (old prod kept as :prev 952c64e8b9c1);
+  secrets admin-password-hash (owner typed via read -rs, hash validated) + admin-session-secret (10001, 0400); admin-web.env allowlist = owner's single tailnet login;
+  `up -d --no-deps admin-web` (api/cloudflared not recreated); `tailscale serve --bg --https=8443 http://127.0.0.1:8081` (tailnet only).
+  Checks: on-server /health ok, no Tailscale header 403; from owner Mac via tailnet /login 200, / 303 -> /login; public licencias.sublimrebirth.com/login and /customers 404.
+  Pending: owner browser login + first real action.
+
 ## Next step
-Owner review; deployment to srv01 (docs/ADMIN-WEB.md steps) needs separate approval. Chain strategy for PR still to be asked.
+Owner logs in at :8443 and confirms. Chain strategy for PR still to be asked.

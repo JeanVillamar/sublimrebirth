@@ -3,8 +3,9 @@
 Esta guía es para quien administra las licencias de SublimRebirth, sin necesidad de saber programar.
 La segunda parte (**Despliegue**) es para quien instale el panel en el servidor.
 
-> Estado: el panel está construido y probado en local. **NO ejecutado en el servidor**: nada de lo que dice la sección
-> de despliegue se ha hecho todavía. Cada paso necesita la aprobación del dueño.
+> Estado: **instalado en srv01 el 2026-12-04** en `https://kuskatech-srv01.tail7485ba.ts.net:8443` (solo tailnet, Tailscale Serve).
+> Contenedor `subliflow-license-admin-web-1`, imagen `subliflow-license:prod` (la anterior queda como `:prev`). Los pasos de abajo
+> quedan como referencia para reinstalar o revertir.
 
 ## Qué es y quién puede entrar
 
