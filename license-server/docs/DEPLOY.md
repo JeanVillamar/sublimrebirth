@@ -6,6 +6,8 @@ Nothing is deployed. There is **no domain, no tunnel, no HTTPS** configured, and
 The compose file binds the API to `127.0.0.1:8080`. Exposing it publicly (planned: a named Cloudflare tunnel with a
 domain, TLS terminated there) is a separate, pending step. Until that exists, do not point customers at it.
 
+The private admin web UI (separate `admin-web` service, Tailscale only) is documented in [ADMIN-WEB.md](ADMIN-WEB.md).
+
 ## Local development (Docker only; nothing is installed on the host)
 
 ```bash

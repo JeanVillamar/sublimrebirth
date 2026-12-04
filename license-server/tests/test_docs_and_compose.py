@@ -59,3 +59,53 @@ def test_app_env_wired_in_compose_override_and_plan():
 def test_smoke_script_documented():
     assert "scripts/smoke_remote.py" in read("docs", "DEPLOY-SRV01-PLAN.md")
     assert "NOT yet run against the server" in read("README.md")
+
+
+# ---- admin web deploy assets ---------------------------------------------------------------------------
+def service_block(text, name):
+    m = re.search(rf"^  {re.escape(name)}:\n((?:    .*\n|\n)+)", text, re.M)
+    assert m, f"service {name} not found"
+    return m.group(1)
+
+
+def test_base_compose_has_hardened_admin_web_service():
+    b = service_block(read("docker-compose.yml"), "admin-web")
+    assert "app.admin_web.main:app" in b and "0.0.0.0" in b and "8081" in b
+    assert '"127.0.0.1:8081:8081"' in b
+    for needle in ("read_only: true", "tmpfs: [/tmp]", "cap_drop: [ALL]", "no-new-privileges:true", "healthcheck:",
+                   "max-size", "max-file", "license_data:/data", "restart: unless-stopped", "--no-access-log"):
+        assert needle in b, needle
+    assert "license_keys" not in b  # issuing a license needs no signing keys
+    assert "ports" in b and "0.0.0.0:8081" not in b
+
+
+def test_srv01_override_wires_admin_web_secrets_by_path_only():
+    t = read("docker-compose.srv01.yml")
+    b = service_block(t, "admin-web")
+    assert "/etc/subliflow-license/admin-web.env" in b
+    for secret in ("license_key_pepper", "admin_password_hash", "admin_session_secret"):
+        assert secret in b and re.search(rf"^  {secret}:\n    file: /etc/subliflow-license/", t, re.M)
+    assert "ADMIN_PASSWORD_HASH_FILE: /run/secrets/admin_password_hash" in t
+    assert "ADMIN_SESSION_SECRET_FILE: /run/secrets/admin_session_secret" in t
+    assert "license_keys" not in b and not re.search(r"scrypt\$|[0-9a-f]{40,}", t)
+
+
+def test_cloudflared_ingress_does_not_reach_admin_web():
+    t = read("docker-compose.srv01.yml")
+    cf = service_block(t, "cloudflared")
+    assert "admin-web" not in cf and "8081" not in cf and "api: {condition: service_healthy}" in cf
+
+
+def test_admin_web_doc_is_spanish_complete_and_marked_not_executed():
+    d = read("docs", "ADMIN-WEB.md")
+    for needle in ("Cómo emitir una licencia", "Cambio de computadora", "Renovaciones", "NO ejecutado",
+                   "admin-password-hash", "openssl rand", "10001", "0400", "tailscale serve --bg --https=8443",
+                   "http://127.0.0.1:8081", "docker compose", "up -d admin-web", "Reversa", "Tailscale-User-Login"):
+        assert needle in d, needle
+    assert not re.search(r"scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9_-]{10,}|[0-9a-f]{40,}", d)
+
+
+def test_docs_point_to_admin_web_guide():
+    assert "ADMIN-WEB.md" in read("README.md")
+    assert "ADMIN-WEB.md" in read("docs", "DEPLOY-SRV01-PLAN.md")
+    assert "ADMIN-WEB.md" in read("docs", "DEPLOY.md")

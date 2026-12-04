@@ -27,6 +27,20 @@ services:
       - license_data:/data
       - license_keys:/keys
       - /opt/kuskatech/backups/subliflow-license:/backups
+  # Private admin web UI: loopback 127.0.0.1:8081, exposed only via Tailscale Serve (docs/ADMIN-WEB.md). NOT in the
+  # cloudflared ingress. Needs the pepper (to hash newly issued keys) but NOT the signing keys volume.
+  # ADMIN_ALLOWED_LOGINS / ADMIN_SESSION_IDLE_SECONDS live in /etc/subliflow-license/admin-web.env (non-secret).
+  admin-web:
+    image: subliflow-license:prod
+    env_file: [/etc/subliflow-license/admin-web.env]
+    environment:
+      <<: *srv01-env
+      ADMIN_TRUST_TAILSCALE_HEADERS: "true"
+      ADMIN_PASSWORD_HASH_FILE: /run/secrets/admin_password_hash
+      ADMIN_SESSION_SECRET_FILE: /run/secrets/admin_session_secret
+    secrets: [license_key_pepper, admin_password_hash, admin_session_secret]
+    volumes:
+      - license_data:/data
   # Named Cloudflare tunnel for the public API (licencias.sublimrebirth.com -> http://api:8080).
   # Outbound-only: no published ports. Token lives in /etc/subliflow-license/cloudflared.env (TUNNEL_TOKEN).
   cloudflared:
@@ -46,3 +60,7 @@ services:
 secrets:
   license_key_pepper:
     file: /etc/subliflow-license/pepper
+  admin_password_hash:
+    file: /etc/subliflow-license/admin-password-hash
+  admin_session_secret:
+    file: /etc/subliflow-license/admin-session-secret

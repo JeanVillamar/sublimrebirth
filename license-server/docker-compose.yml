@@ -46,6 +46,35 @@ services:
     read_only: true
     tmpfs: [/tmp]
 
+  # Private admin web UI (Spanish). Loopback only; reach it through Tailscale Serve, never through the public tunnel.
+  # Local dev: put ADMIN_ALLOWED_LOGINS (and optionally ADMIN_PASSWORD_HASH_FILE / ADMIN_SESSION_SECRET_FILE) in
+  # ./.env.admin-web (git-ignored). Not defined under `environment:` on purpose: that would override env_file values.
+  admin-web:
+    build: {context: ., target: runtime}
+    image: subliflow-license:dev
+    restart: unless-stopped
+    command: ["uvicorn", "app.admin_web.main:app", "--host", "0.0.0.0", "--port", "8081", "--no-access-log"]
+    ports: ["127.0.0.1:8081:8081"]
+    env_file:
+      - {path: .env.admin-web, required: false}
+    environment:
+      <<: *env
+      ADMIN_TRUST_TAILSCALE_HEADERS: ${ADMIN_TRUST_TAILSCALE_HEADERS:-false}
+    volumes:
+      - license_data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8081/health',timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+
   test:
     profiles: [test]
     build: {context: ., target: test}
@@ -63,6 +92,7 @@ services:
       - ./.env.example:/srv/.env.example:ro
       - ./docker-compose.yml:/srv/docker-compose.yml:ro
       - ./docker-compose.prod.example.yml:/srv/docker-compose.prod.example.yml:ro
+      - ./docker-compose.srv01.yml:/srv/docker-compose.srv01.yml:ro
     tmpfs: [/tmp]
 
 volumes:

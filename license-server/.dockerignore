@@ -1,4 +1,5 @@
 .env
+.env.admin-web
 *.key
 *.pem
 data/

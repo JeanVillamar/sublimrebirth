@@ -3,6 +3,9 @@
 Status: PROPOSAL. Nothing in this document has been executed on the server. Every step that changes the server
 needs explicit owner approval first. Facts about the server come from a read-only inspection on 2026-11-27.
 
+Optional add-on (not part of the steps below): the private admin web UI `admin-web` on `127.0.0.1:8081` via a second
+Tailscale Serve port. Proposed steps and rollback: [ADMIN-WEB.md](ADMIN-WEB.md). Not executed.
+
 ## Scope
 
 - Run the license API as its own Compose project (`name: subliflow-license`) on the server.
