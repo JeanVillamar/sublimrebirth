@@ -1,17 +1,18 @@
 # Prueba de licencias en el panel de Illustrator
 
-Guía para probar la pestaña **Licencia** del panel SubliFlow contra el servidor de licencias (srv01, por Tailscale).
+Guía para probar la pestaña **Licencia** del panel SubliFlow contra el servidor de licencias público `https://licencias.sublimrebirth.com` (srv01 detrás de un túnel de Cloudflare). El equipo de prueba ya **no** necesita Tailscale.
 Nada de esto se ha probado todavía dentro de Illustrator: esta guía es justamente para hacerlo. Anota qué falla.
 
 ## 1. Configurar la dirección del servidor (una sola vez)
 
 La dirección vive en **un solo archivo**: `panel/license-config.js`.
 
-1. Averigua el nombre MagicDNS de srv01 (`tailscale status` o la consola de Tailscale), por ejemplo `kuskatech-srv01.tuRed.ts.net`.
-2. En `panel/license-config.js` cambia `apiBase` (sin barra final): `https://kuskatech-srv01.<tu-red>.ts.net`.
-3. En `panel/index.html`, en la etiqueta `Content-Security-Policy`, pon **el mismo origen** en `connect-src`.
+Ya viene configurada: `apiBase: 'https://licencias.sublimrebirth.com'`.
+
+1. Si algún día cambia la dirección, edita `apiBase` en `panel/license-config.js` (sin barra final).
+2. En `panel/index.html`, en la etiqueta `Content-Security-Policy`, pon **el mismo origen** en `connect-src`.
    `tests/license-ui.test.cjs` comprueba que ambos coincidan.
-4. Mientras quede el marcador `TAILNET`, la vista Licencia muestra un aviso y la activación dará “servicio no disponible”.
+3. Para pruebas internas por Tailscale sigue disponible `https://kuskatech-srv01.tail7485ba.ts.net` (solo dentro del tailnet).
 
 El panel solo contiene claves **públicas** (clave de firma del servidor `k4374a663`). Nunca pongas secretos en esos archivos.
 
@@ -85,11 +86,11 @@ Pendiente de verificar en Illustrator CC 2017 (CEP 7): el aspecto real (tamaños
 
 ## 5. Lo que NO está verificado (probar y reportar)
 
-- Que CEP 7 / Chromium de Illustrator CC 2017 acepte el certificado TLS de Let's Encrypt de Tailscale.
+- Que CEP 7 / Chromium de Illustrator CC 2017 acepte el certificado TLS de Cloudflare.
 - Si CEP 7 aplica CORS a las llamadas XHR del panel (origen `null` desde `file://`). El servidor responde CORS en `/v1/*` por si acaso (`CORS_ALLOW_ORIGINS`, por defecto `null`).
 - Que `localStorage` del panel persista entre sesiones (si no, habría que reactivar al abrir).
 - La versión real de Chromium en CEP 7 y que `XMLHttpRequest`, `crypto.getRandomValues` y `Uint8Array` funcionen como se espera.
 - Rendimiento de tweetnacl (JavaScript puro) al firmar y verificar; confirmar que no congela el panel.
-- Que Illustrator no muestre diálogos de seguridad al contactar un dominio `.ts.net`.
+- Que Illustrator no muestre diálogos de seguridad al contactar `licencias.sublimrebirth.com`.
 
 Limitación conocida: la clave privada del equipo vive en `localStorage`; quien copie los datos del panel podría reutilizar la licencia.
