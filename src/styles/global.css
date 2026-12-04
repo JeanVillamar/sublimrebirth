@@ -200,3 +200,7 @@
   .page-frame::before { left: -1px; border-top: 1px solid var(--color-bone); border-left: 1px solid var(--color-bone); }
   .page-frame::after { right: -1px; border-top: 1px solid var(--color-bone); border-right: 1px solid var(--color-bone); }
 }
+
+/* Brand mark (inline SVG, colored via currentColor; height set by utility class). */
+.brand-mark { display: inline-flex; flex: none; }
+.brand-mark > svg { height: 100%; width: auto; }

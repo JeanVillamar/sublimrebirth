@@ -1,10 +1,12 @@
 ---
 import { site, mailtoUrl, whatsappUrl } from '../config/site';
+import logoSvg from '../assets/logo.svg?raw';
 const year = new Date().getFullYear();
 ---
 <footer class="border-t border-line bg-ink-2">
   <div class="shell grid gap-10 py-14 md:grid-cols-12">
     <div class="flex flex-col gap-3 md:col-span-4">
+      <span class="brand-mark h-14 text-bone" aria-hidden="true" set:html={logoSvg} />
       <span class="display text-4xl">{site.name}</span>
       <span class="tag">{site.version} · Plugin de automatización para sublimación textil</span>
     </div>
