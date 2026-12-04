@@ -4,6 +4,8 @@
 # APP_ENV is set here explicitly because `environment:` in the base file wins over `env_file:`.
 x-srv01-env: &srv01-env
   APP_ENV: prod
+  # Behind the named Cloudflare tunnel / Tailscale Serve; also must be here because base `environment:` wins.
+  TRUST_PROXY: "true"
   LICENSE_KEY_PEPPER_FILE: /run/secrets/license_key_pepper
 
 services:
