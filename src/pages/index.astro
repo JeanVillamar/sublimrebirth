@@ -11,9 +11,12 @@ import Compatibility from '../components/Compatibility.astro';
 import Finale from '../components/Finale.astro';
 import Footer from '../components/Footer.astro';
 import Lightbox from '../components/Lightbox.astro';
+import Starfield from '../components/Starfield.astro';
 ---
 <Base>
+  <Starfield />
   <Navbar />
+  <div class="page-frame">
   <main id="contenido">
     <Hero />
     <Performance />
@@ -25,6 +28,7 @@ import Lightbox from '../components/Lightbox.astro';
     <Finale />
   </main>
   <Footer />
+  </div>
   <Lightbox />
 </Base>
 

@@ -172,3 +172,31 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Centered page frame: content column with technical borders; gutters reveal the starfield. */
+.page-frame {
+  position: relative;
+  z-index: 1;
+  max-width: 1440px;
+  margin-inline: auto;
+  background: var(--color-ink);
+}
+@media (min-width: 1441px) {
+  .page-frame {
+    border-inline: 1px solid var(--color-line);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4);
+  }
+  /* corner ticks at the frame's top edge */
+  .page-frame::before,
+  .page-frame::after {
+    content: "";
+    position: absolute;
+    top: 4.25rem;
+    width: 14px;
+    height: 14px;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .page-frame::before { left: -1px; border-top: 1px solid var(--color-bone); border-left: 1px solid var(--color-bone); }
+  .page-frame::after { right: -1px; border-top: 1px solid var(--color-bone); border-right: 1px solid var(--color-bone); }
+}

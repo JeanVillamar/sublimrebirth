@@ -13,6 +13,7 @@
 - [x] T4 Animations (GSAP + ScrollTrigger), reduced-motion, lightbox, mode selector
 - [x] T5 Validation: astro check + build + desktop/mobile visual review
 - [x] T6 Docs: README with technical decisions
+- [x] T7 Starfield in side gutters + framed 1440px column (route: inline, 4 small files; QA at 1920px via ego-browser)
 
 ## Facts validated from screenshots (referencia1/2)
 - Product: SubliFlow v0.9.1, panel "SUBLIFLOW · Diseños", tabs Moldes / Plantilla / Vista previa / Pedidos / Licencia.

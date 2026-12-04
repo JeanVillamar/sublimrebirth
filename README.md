@@ -50,6 +50,7 @@ Las imágenes originales (`imagen2.png`, `imagen3.png`, `referencia1.png`, `refe
 - **Marcas:** identificadores tipográficos discretos («Ai», «CDR») en lugar de logotipos oficiales, con aviso de no afiliación.
 - **Animación:** GSAP + ScrollTrigger sin scroll hijacking (revelados one-shot y parallax con `scrub` ligero). Con `prefers-reduced-motion` no se carga ninguna animación y el contenido es visible sin JS (la clase `js-motion` solo se añade si hay movimiento).
 - **Accesibilidad:** HTML semántico, skip link, `aria-labelledby` por sección, `alt` descriptivos, focus visible en naranja, contraste AA del texto secundario (#999 sobre #141517).
+- **Fondo estelar lateral:** `Starfield.astro` genera en build (PRNG con semilla, sin JS en runtime) tres capas SVG de estrellas fijas; solo se ven en los márgenes cuando la ventana supera 1440 px, donde el contenido queda enmarcado en una columna con bordes y marcas de esquina. El parpadeo se desactiva con `prefers-reduced-motion`.
 - **Tipografías:** Anton (titulares), Space Grotesk (texto), IBM Plex Mono (etiquetas), vía Google Fonts con `display=swap`.
 
 ## Validación realizada
