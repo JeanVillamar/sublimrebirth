@@ -3,7 +3,7 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://subliflow.example', // TODO: replace with the production domain (see src/config/site.ts)
+  site: 'https://sublimrebirth.example', // TODO: replace with the production domain (see src/config/site.ts)
   vite: {
     plugins: [tailwindcss()],
   },

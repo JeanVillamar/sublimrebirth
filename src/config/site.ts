@@ -4,12 +4,12 @@
  * render as disabled/"pendiente" states instead of fake URLs.
  */
 export const site = {
-  name: 'SubliFlow',
+  name: 'SublimRebirth',
   version: 'v0.9.1',
   tagline: 'Automatiza lo repetitivo. Domina lo creativo.',
   description:
     'Plugin para Adobe Illustrator que automatiza la generación y distribución de piezas textiles de sublimación: uniformes personalizados y mesas de trabajo listas para producción.',
-  url: 'https://subliflow.example', // TODO: production domain
+  url: 'https://sublimrebirth.example', // TODO: production domain
 
   links: {
     /** TODO: purchase / download URL. While null, CTAs point to #contacto-pendiente state. */
@@ -36,7 +36,7 @@ export const site = {
   },
 
   legal:
-    'Adobe e Illustrator son marcas de Adobe Inc. CorelDRAW es marca de Corel Corporation. SubliFlow es un desarrollo independiente sin afiliación oficial con dichas compañías.',
+    'Adobe e Illustrator son marcas de Adobe Inc. CorelDRAW es marca de Corel Corporation. SublimRebirth es un desarrollo independiente sin afiliación oficial con dichas compañías.',
 } as const;
 
 export type Site = typeof site;

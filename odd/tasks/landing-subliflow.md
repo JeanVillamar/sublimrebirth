@@ -1,4 +1,4 @@
-# Feature: SubliFlow landing page
+# Feature: SublimRebirth landing page (formerly SubliFlow)
 
 **Objective:** Build the landing page defined in `sdd.md` (Neo-Renaissance Industrial Engraving + Digital Brutalism).
 **Scope:** Astro + TS + Tailwind v4 static site, Dockerized. 9 sections, GSAP animations, responsive, a11y, SEO.
@@ -14,9 +14,10 @@
 - [x] T5 Validation: astro check + build + desktop/mobile visual review
 - [x] T6 Docs: README with technical decisions
 - [x] T7 Starfield in side gutters + framed 1440px column (route: inline, 4 small files; QA at 1920px via ego-browser)
+- [x] T8 Rename product SubliFlow → SublimRebirth (copy, config, package, compose). Reference screenshots pending replacement by the user.
 
 ## Facts validated from screenshots (referencia1/2)
-- Product: SubliFlow v0.9.1, panel "SUBLIFLOW · Diseños", tabs Moldes / Plantilla / Vista previa / Pedidos / Licencia.
+- Product: SublimRebirth v0.9.1 (renamed from SubliFlow on 2026-12-04; screenshots still show the old name until replaced), panel "SUBLIFLOW · Diseños", tabs Moldes / Plantilla / Vista previa / Pedidos / Licencia.
 - Plantilla: assign designs per piece (Frente, Espalda, Manga izquierda, Manga derecha, Tira opcional).
 - Pedidos: players (Nombre, Dorsal, Talla, Cant.), "Cargar lista CSV", Ancho útil, Largo por tramo, Margen, Separación, Distribución.
 - Result message: "10 uniformes, 40 piezas y 9 mesas en un solo documento" with mode "Ahorro de material".

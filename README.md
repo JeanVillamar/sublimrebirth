@@ -1,6 +1,6 @@
-# SubliFlow — Landing page
+# SublimRebirth — Landing page
 
-Landing de SubliFlow, plugin de automatización de sublimación textil para Adobe Illustrator (CorelDRAW: próximamente).
+Landing de SublimRebirth, plugin de automatización de sublimación textil para Adobe Illustrator (CorelDRAW: próximamente).
 Especificación de origen: [`sdd.md`](./sdd.md).
 
 ## Desarrollo (Docker)
@@ -20,7 +20,7 @@ Todo texto/enlace comercial pendiente está en **`src/config/site.ts`**:
 - `links.getPlugin` — URL de compra/descarga. Mientras sea `null`, los CTA llevan a la sección final, donde el botón aparece deshabilitado con la nota «Enlace de adquisición disponible próximamente». No hay enlaces ficticios.
 - `links.contact` — opcional; si se define aparece en el footer.
 - `benchmark` — resultado real de la prueba (30 s · 10 uniformes · 40 piezas · 9 mesas, modo «Ahorro de material»).
-- `url` / `site` en `astro.config.mjs` — dominio de producción (hoy placeholder `subliflow.example`).
+- `url` / `site` en `astro.config.mjs` — dominio de producción (hoy placeholder `sublimrebirth.example`).
 
 ## Estructura
 
