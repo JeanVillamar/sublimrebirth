@@ -19,3 +19,12 @@
 - Plantilla: assign designs per piece (Frente, Espalda, Manga izquierda, Manga derecha, Tira opcional).
 - Pedidos: players (Nombre, Dorsal, Talla, Cant.), "Cargar lista CSV", Ancho útil, Largo por tramo, Margen, Separación, Distribución.
 - Result message: "10 uniformes, 40 piezas y 9 mesas en un solo documento" with mode "Ahorro de material".
+
+## Evidence
+- Commit: `a8650d4` on `feat/landing-subliflow`
+- astro check: 0 errors / 0 warnings; astro build OK
+- Visual QA via ego-browser: desktop 1440×900, mobile 390×844; no horizontal overflow; tabs keyboard OK; lightbox open/Esc OK
+- RDD: not enabled (default off) — ordinary checks only
+
+## Next step
+Set `links.getPlugin` and production domain in `src/config/site.ts` / `astro.config.mjs`.
