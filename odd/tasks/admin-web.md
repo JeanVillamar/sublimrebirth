@@ -46,5 +46,10 @@ A1-A4: delegated direct (one writer; trigger: 2+ non-trivial files, preparation 
 - A3 RED: 34 failed (tests/test_admin_web_actions.py before actions existed). GREEN: 203 passed. Key-once covered by DB/caplog/page scans plus replay-token test. Commit 3fd28a3.
 - A4 RED: 4 failed (compose/srv01/docs tests). GREEN: 208 passed. Local smoke (throwaway project admin-smoke, torn down with down -v): no header -> 403, foreign login -> 403, header without session -> 303 /login, security headers present, /health ok, container healthy. Nothing run on the server.
 
+- Parent spot check: `docker compose --profile test run --rm test` -> 208 passed.
+- Parent local walkthrough (throwaway project `admin-walk`, dev, real container, curl with cookies): wrong password 401; login 303 -> dashboard 200;
+  add customer 303; issue license 200 with key shown once (SUBF-H01H-…RPBM); replayed POST 303 `duplicate_issue` with no key; POST without CSRF 403;
+  licenses list shows no full key; container logs contain no key. Payment/suspend/revoke/release covered by TestClient tests only.
+
 ## Next step
 Owner review; deployment to srv01 (docs/ADMIN-WEB.md steps) needs separate approval. Chain strategy for PR still to be asked.
