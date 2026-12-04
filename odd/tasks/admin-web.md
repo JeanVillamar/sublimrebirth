@@ -1,0 +1,47 @@
+# Feature: admin-web (private license administration UI)
+
+Branch: feat/license-server. Local implementation first; deploying to srv01 needs separate owner approval (sudo, Tailscale Serve).
+TDD: enabled (user setting: Strict TDD). Runner: `docker compose --profile test run --rm test` in license-server/ (pytest in container; no host installs).
+Delivery strategy: ask-on-risk. Forecast: ~1200 authored lines across 4 tasks (exceeds 400: chain strategy to be asked before PR; work-unit commits per task meanwhile).
+
+## Objective
+A friendly, Spanish, private web UI so the owner can run the business without SSH/CLI: customers, licenses, verified payments,
+renew/suspend/revoke, release devices (PC change), audit log. Reuses the existing domain layer (app/licenses.py, app/audit.py).
+
+## Problem / why
+Today every operation is `docker compose run --rm admin ...` over SSH with sudo. Error-prone and not usable by a non-technical operator.
+
+## Scope
+In: separate ASGI app `app.admin_web` (own container), server-rendered HTML (Jinja2 autoescape), no external CDN/JS frameworks,
+auth, CSRF, audit attribution, compose service, docs, password-hash CLI helper.
+Out: public exposure (never routed through cloudflared), payment gateway, customer self-service, email sending, multi-admin roles.
+
+## Security constraints (non-negotiable)
+- Never reachable from the internet: container binds 127.0.0.1:8081 only; exposed solely via Tailscale Serve (tailnet). Not in the cloudflared ingress.
+- Layered auth: (1) `Tailscale-User-Login` header must be in `ADMIN_ALLOWED_LOGINS` (Serve sets/strips it); (2) admin password
+  (scrypt hash from `ADMIN_PASSWORD_HASH_FILE`) -> session cookie signed with secret from `ADMIN_SESSION_SECRET_FILE`
+  (HttpOnly, Secure, SameSite=Strict, idle timeout); login rate limit + lockout.
+- CSRF token on every POST; security headers (CSP default-src 'self', frame-ancestors 'none', Cache-Control no-store, Referrer-Policy no-referrer).
+- APP_ENV=prod refuses to start without password hash, session secret (>=32 bytes) and non-empty allowed logins.
+- Full license key shown ONCE at issuance, never stored/logged/re-displayed (only key hint). No secrets in Git, images or examples.
+- Every mutation audited with actor = Tailscale login.
+- The public API container must not import/serve admin routes.
+
+## Tasks
+- [x] A1 Auth foundation: config, identity allowlist, password hash helper CLI, sessions, CSRF, lockout, security headers, prod guard, login/logout pages.
+- [ ] A2 Read views: dashboard (counts, expiring in 14 days, recent audit), customers list/detail, licenses list (filter/search) and detail (devices/activations, payments), audit log, plans.
+- [ ] A3 Actions: add customer, issue license (key shown once), register verified payment, suspend/reactivate/revoke (confirm step), release activation (PC change).
+- [ ] A4 Deploy assets: compose service `admin-web` (127.0.0.1:8081, read-only fs, cap_drop, healthcheck, log rotation, shared volumes), srv01 override, docs (operator guide in Spanish + deploy steps incl. Tailscale Serve port proposal) — NOT executed on the server.
+
+## Route declaration
+A1-A4: delegated direct (one writer; trigger: 2+ non-trivial files, preparation reading of 4+ files).
+
+## Acceptance criteria
+- All existing tests still pass; new tests cover auth layers, CSRF, lockout, key-shown-once, audit actor, prod guard, each action.
+- Manual local run: login and every action work in a browser against a throwaway DB.
+
+## Progress / evidence
+- A1 RED: `docker compose --profile test run --rm test` -> ImportError loading conftest (app.admin_web.passwords missing). GREEN: 156 passed (existing 123 + 33 new auth tests).
+
+## Next step
+A1.

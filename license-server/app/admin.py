@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import getpass
 import json
 import re
 import sys
@@ -81,18 +82,37 @@ def build_parser():
     au = g.add_parser("audit").add_subparsers(dest="cmd", required=True)
     t = au.add_parser("tail"); t.add_argument("-n", type=int, default=20)
 
+    g.add_parser("admin-password-hash", help="read a password twice and print its scrypt hash (nothing else)")
+
     bk = g.add_parser("backup")
     bk.add_argument("--dir", default="/backups")
     return p
 
 
-def main(argv=None, settings=None, now=None, out=None, err=None) -> int:
+def password_hash_command(out, err, getpass_fn=None) -> int:
+    """Prompts go to the terminal (getpass), only the hash line goes to stdout so it can be redirected to a file."""
+    from .admin_web import passwords
+    getpass_fn = getpass_fn or getpass.getpass
+    first = getpass_fn("Contraseña de administrador: ")
+    if len(first) < passwords.MIN_LENGTH:
+        print(f"error: la contraseña debe tener al menos {passwords.MIN_LENGTH} caracteres (min length)", file=err)
+        return 2
+    if first != getpass_fn("Repite la contraseña: "):
+        print("error: las contraseñas no coinciden (passwords do not match)", file=err)
+        return 2
+    print(passwords.hash_password(first), file=out)
+    return 0
+
+
+def main(argv=None, settings=None, now=None, out=None, err=None, getpass_fn=None) -> int:
     out = out or sys.stdout
     err = err or sys.stderr
     try:
         args = build_parser().parse_args(argv)
     except SystemExit as e:  # argparse errors
         return 2 if e.code else 0
+    if args.group == "admin-password-hash":
+        return password_hash_command(out, err, getpass_fn)
     try:
         settings = settings or Settings.from_env()
     except ConfigError as e:

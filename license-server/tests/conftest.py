@@ -75,3 +75,84 @@ def issue(conn, settings, clock):
         return r["key"], r["public_id"]
 
     return _issue
+
+
+# ---- admin web fixtures -------------------------------------------------------------------------------------
+import re as _re
+
+from app.admin_web import passwords as _pw
+from app.admin_web.main import create_app as create_admin_app
+from app.admin_web.settings import AdminSettings
+
+ADMIN_LOGIN = "owner@example.com"
+ADMIN_PASSWORD = "correct horse battery staple"
+
+
+@pytest.fixture
+def web_settings(tmp_path):
+    return Settings(
+        database_path=str(tmp_path / "license.db"),
+        signing_key_dir=str(tmp_path / "keys"),
+        license_key_pepper=PEPPER,
+        rate_limit_fail_max=3,
+        rate_limit_lockout_seconds=900,
+    )
+
+
+@pytest.fixture
+def admin_settings():
+    return AdminSettings(
+        allowed_logins=(ADMIN_LOGIN,),
+        password_hash=_pw.hash_password(ADMIN_PASSWORD, n=2 ** 4),
+        session_secret=b"x" * 32,
+        session_idle_seconds=1800,
+        trust_tailscale_headers=True,
+    )
+
+
+@pytest.fixture
+def web_app(web_settings, admin_settings, clock):
+    a = create_admin_app(web_settings, admin_settings)
+    a.state.clock = clock
+    return a
+
+
+def csrf_from(html: str) -> str:
+    m = _re.search(r'name="csrf_token" value="([^"]+)"', html)
+    assert m, "no csrf token in page"
+    return m.group(1)
+
+
+class WebClient:
+    """TestClient wrapper that sends the Tailscale identity header and knows how to log in."""
+
+    def __init__(self, app, login=ADMIN_LOGIN):
+        self.c = TestClient(app, base_url="https://testserver", follow_redirects=False)
+        self.login_header = login
+
+    def request(self, method, url, headers=None, **kw):
+        h = {} if self.login_header is None else {"Tailscale-User-Login": self.login_header}
+        h.update(headers or {})
+        return self.c.request(method, url, headers=h, **kw)
+
+    def get(self, url, **kw):
+        return self.request("GET", url, **kw)
+
+    def post(self, url, data=None, **kw):
+        return self.request("POST", url, data=data, **kw)
+
+    def login(self, password=ADMIN_PASSWORD):
+        page = self.get("/login")
+        return self.post("/login", data={"password": password, "csrf_token": csrf_from(page.text)})
+
+    def csrf(self, url="/"):
+        return csrf_from(self.get(url).text)
+
+    def post_form(self, url, data, csrf_url):
+        """POST with a valid CSRF token taken from the page at csrf_url."""
+        return self.post(url, data={**data, "csrf_token": self.csrf(csrf_url)})
+
+
+@pytest.fixture
+def web(web_app):
+    return WebClient(web_app)

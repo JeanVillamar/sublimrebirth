@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{% block title %}Panel de licencias{% endblock %} · SubliFlow</title>
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+{% if login %}
+<header class="top">
+  <a class="brand" href="/">SubliFlow · Licencias</a>
+  <nav>
+    <a href="/">Inicio</a>
+    <a href="/customers">Clientes</a>
+    <a href="/licenses">Licencias</a>
+    <a href="/plans">Planes</a>
+    <a href="/audit">Historial</a>
+  </nav>
+  <form method="post" action="/logout" class="logout">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <span class="who">{{ login }}</span>
+    <button type="submit" class="link">Cerrar sesión</button>
+  </form>
+</header>
+{% endif %}
+<main>
+{% block body %}{% endblock %}
+</main>
+<script src="/static/admin.js" defer></script>
+</body>
+</html>
