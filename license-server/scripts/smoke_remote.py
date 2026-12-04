@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remote smoke test for the SubliFlow license server (stdlib + `cryptography` only).
+"""Remote smoke test for the SublimRebirth license server (stdlib + `cryptography` only).
 
 Run it inside the runtime image, so nothing is installed on the host:
 
@@ -231,7 +231,7 @@ def _lease_detail(state, dev):
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="Smoke test a remote SubliFlow license server")
+    p = argparse.ArgumentParser(description="Smoke test a remote SublimRebirth license server")
     p.add_argument("--base-url", required=True)
     p.add_argument("--license-key", default=None, help="or set SMOKE_LICENSE_KEY")
     p.add_argument("--timeout", type=float, default=10.0)

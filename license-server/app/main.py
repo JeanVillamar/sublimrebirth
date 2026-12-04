@@ -23,7 +23,7 @@ log = logging.getLogger("license")
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     logging.basicConfig(level=settings.log_level)
-    app = FastAPI(title="SubliFlow license server", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="SublimRebirth license server", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.clock = lambda: int(time.time())
     app.state.limiter = RateLimiter(settings)

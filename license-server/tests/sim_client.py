@@ -1,4 +1,4 @@
-"""Simulated SubliFlow client: reference implementation of the client-side licensing rules.
+"""Simulated SublimRebirth client: reference implementation of the client-side licensing rules.
 
 It owns a device Ed25519 keypair, signs requests (proof of possession), verifies leases against the
 published key set, and runs the offline/online state machine:

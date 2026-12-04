@@ -1,4 +1,4 @@
-/* SubliFlow license client (ES5, UMD). Talks to license-server (see license-server/docs/API.md).
+/* SublimRebirth license client (ES5, UMD). Talks to license-server (see license-server/docs/API.md).
  * Pure functions + createClient() with injectable transport, storage and clock so it is testable without a browser.
  * Never sends designs, player names or orders: only the fields documented in API.md.
  * The license key is used for one request and never stored (only its last 4 characters). */

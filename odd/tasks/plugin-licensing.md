@@ -1,4 +1,4 @@
-# Feature: plugin-licensing (license activation inside the SubliFlow CEP panel)
+# Feature: plugin-licensing (license activation inside the SublimRebirth CEP panel)
 
 Branch: feat/license-server (same branch as the server; user asked to push it to update the other machine).
 TDD: enabled (Strict TDD). Runners: panel/core `node --test tests/*.test.cjs` inside Docker (node:20 image; never on host);

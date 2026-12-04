@@ -1,4 +1,4 @@
-# Feature: license-server (SubliFlow commercial licensing service)
+# Feature: license-server (SublimRebirth commercial licensing service)
 
 Branch: feat/license-server. Local-only first delivery; no remote deploy, plugin untouched.
 TDD: enabled (user setting: Strict TDD). Runner: `docker compose run --rm test` (pytest inside container; no host installs).

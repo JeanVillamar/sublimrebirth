@@ -1,4 +1,4 @@
-# SubliFlow license server - API contract (v1)
+# SublimRebirth license server - API contract (v1)
 
 JSON over HTTP. Base path `/v1`. All timestamps are Unix epoch seconds (UTC). The server is **local-only for now**
 (no domain, no HTTPS configured; see DEPLOY.md). Never send AI designs, player names or order lists: the API only

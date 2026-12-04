@@ -1,6 +1,6 @@
 # Panel de administración (web privada)
 
-Esta guía es para quien administra las licencias de SubliFlow, sin necesidad de saber programar.
+Esta guía es para quien administra las licencias de SublimRebirth, sin necesidad de saber programar.
 La segunda parte (**Despliegue**) es para quien instale el panel en el servidor.
 
 > Estado: el panel está construido y probado en local. **NO ejecutado en el servidor**: nada de lo que dice la sección

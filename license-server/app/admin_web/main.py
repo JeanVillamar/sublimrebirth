@@ -35,7 +35,7 @@ SECURITY_HEADERS = {
 def create_app(settings: Settings | None = None, admin: AdminSettings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     admin = admin or AdminSettings.from_env()
-    app = FastAPI(title="SubliFlow license admin", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="SublimRebirth license admin", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.admin = admin
     app.state.clock = lambda: int(time.time())

@@ -1,4 +1,6 @@
-# SubliFlow
+# SublimRebirth
+
+> Nota: los identificadores técnicos (`subliflow-license`, `com.subliflow.designer`, claves `subliflow.*`, marcadores `SUBLIFLOW_*`, prefijo de licencia `SUBF-`, rutas de despliegue) conservan a propósito el nombre histórico `subliflow` por compatibilidad con instalaciones, archivos .ai y activaciones existentes. El nombre visible del producto es SublimRebirth.
 
 Extensión CEP para preparar uniformes deportivos en Adobe Illustrator. Versión **0.9.1**, desarrollada y comprobada en **Windows con Illustrator CC 2017 / CEP 7**. No se anuncia compatibilidad con otras versiones sin probarlas.
 

@@ -14,7 +14,7 @@ var SFJobs=(function(){
  }
  function restore(saved,matches,registry,encode){
   var roots=[],i;for(i=0;i<saved.groupItems.length;i++)try{if(saved.groupItems[i].tags.getByName(marker).value==='1')roots.push(saved.groupItems[i]);}catch(e){}
-  if(roots.length!==1)throw new Error('Este AI no contiene un pedido recuperable de SubliFlow, o sus datos están duplicados. Usa un pedido generado con esta versión.');
+  if(roots.length!==1)throw new Error('Este AI no contiene un pedido recuperable de SublimRebirth, o sus datos están duplicados. Usa un pedido generado con esta versión.');
   var root=roots[0],frames=[];for(i=0;i<root.textFrames.length;i++)if(root.textFrames[i].name===dataName&&root.textFrames[i].parent===root)frames.push(root.textFrames[i]);
   if(frames.length!==1)throw new Error('Faltan los datos del pedido.');
   var job=$.global.SFJob.decode(frames[0].contents.replace(/[\r\n]/g,'')),working=null;

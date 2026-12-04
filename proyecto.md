@@ -1,8 +1,8 @@
-# SubliFlow: alcance del proyecto
+# SublimRebirth: alcance del proyecto
 
 ## Objetivo
 
-Preparar pedidos de uniformes deportivos en Illustrator usando moldes reales del negocio, diseños originales y datos de jugadores. La identidad, interfaz y código de SubliFlow son propios. Las herramientas de terceros son referencias funcionales, sin copiar código ni recursos.
+Preparar pedidos de uniformes deportivos en Illustrator usando moldes reales del negocio, diseños originales y datos de jugadores. La identidad, interfaz y código de SublimRebirth son propios. Las herramientas de terceros son referencias funcionales, sin copiar código ni recursos.
 
 ## Estado actual
 

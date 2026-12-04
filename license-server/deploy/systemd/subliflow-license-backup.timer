@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily SubliFlow license DB backup
+Description=Daily SublimRebirth license DB backup
 
 [Timer]
 OnCalendar=*-*-* 03:30:00

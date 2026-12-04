@@ -1,6 +1,8 @@
-# SubliFlow license server
+# SublimRebirth license server
 
-Small licensing service for the SubliFlow Illustrator panel: signed offline leases (Ed25519), device-bound activations,
+> Note: technical identifiers (`subliflow-license` compose project, image and paths, `SUBF-` key prefix, systemd units) keep the historical `subliflow` name on purpose for compatibility with existing deployments and activations. The visible product name is SublimRebirth.
+
+Small licensing service for the SublimRebirth Illustrator panel: signed offline leases (Ed25519), device-bound activations,
 SQLite (WAL), a private admin CLI. Everything runs in Docker; the host needs nothing but Docker.
 
 ```bash

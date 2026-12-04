@@ -1,6 +1,6 @@
 # Prueba de licencias en el panel de Illustrator
 
-Guía para probar la pestaña **Licencia** del panel SubliFlow contra el servidor de licencias público `https://licencias.sublimrebirth.com` (srv01 detrás de un túnel de Cloudflare). El equipo de prueba ya **no** necesita Tailscale.
+Guía para probar la pestaña **Licencia** del panel SublimRebirth contra el servidor de licencias público `https://licencias.sublimrebirth.com` (srv01 detrás de un túnel de Cloudflare). El equipo de prueba ya **no** necesita Tailscale.
 Nada de esto se ha probado todavía dentro de Illustrator: esta guía es justamente para hacerlo. Anota qué falla.
 
 ## 1. Configurar la dirección del servidor (una sola vez)
@@ -24,7 +24,7 @@ En Windows, con Illustrator cerrado y tus documentos guardados:
 powershell -ExecutionPolicy Bypass -File tools/install-panel.ps1
 ```
 
-Copia todo `panel/` (incluida la carpeta `vendor/`). Abre Illustrator y ve a Ventana > Extensiones > SubliFlow.
+Copia todo `panel/` (incluida la carpeta `vendor/`). Abre Illustrator y ve a Ventana > Extensiones > SublimRebirth.
 La máquina debe tener Tailscale conectado y con acceso a srv01.
 
 ## 3. Emitir una licencia de prueba (la hace el administrador, en el servidor)

@@ -1,5 +1,5 @@
 [Unit]
-Description=SubliFlow license DB backup (online, integrity-checked, 14-day retention)
+Description=SublimRebirth license DB backup (online, integrity-checked, 14-day retention)
 After=docker.service
 Requires=docker.service
 

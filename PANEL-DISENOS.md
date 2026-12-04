@@ -1,6 +1,6 @@
-# Guía del panel SubliFlow · 0.9.1
+# Guía del panel SublimRebirth · 0.9.1
 
-Abre **Window / Ventana → Extensions / Extensiones → SUBLIFLOW · Diseños**. Tras instalar una actualización, guarda tus documentos y reinicia Illustrator. La versión aparece en la esquina superior del panel.
+Abre **Window / Ventana → Extensions / Extensiones → SUBLIMREBIRTH · Diseños**. Tras instalar una actualización, guarda tus documentos y reinicia Illustrator. La versión aparece en la esquina superior del panel.
 
 ## 1. Moldes
 

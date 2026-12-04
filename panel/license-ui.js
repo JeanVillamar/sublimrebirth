@@ -64,7 +64,7 @@
  function friendlyError(r){
   var c=r&&r.code,names=[],i,m;
   if(c==='device_limit_reached'){
-   m='Se alcanzó el límite de equipos de esta licencia'+(r.maxDevices?' ('+r.maxDevices+')':'')+'. Para usarla aquí, abre SubliFlow en el otro equipo y pulsa “Desactivar este equipo”, o escribe a soporte.';
+   m='Se alcanzó el límite de equipos de esta licencia'+(r.maxDevices?' ('+r.maxDevices+')':'')+'. Para usarla aquí, abre SublimRebirth en el otro equipo y pulsa “Desactivar este equipo”, o escribe a soporte.';
    if(r.devices&&r.devices.length){for(i=0;i<r.devices.length;i++)names.push(r.devices[i].label||'otro equipo');m+=' Equipos en uso: '+names.join(', ')+'.';}
    return m;
   }
