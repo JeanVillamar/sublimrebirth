@@ -32,9 +32,10 @@ Out: public exposure (never routed through cloudflared), payment gateway, custom
 - [x] A2 Read views: dashboard (counts, expiring in 14 days, recent audit), customers list/detail, licenses list (filter/search) and detail (devices/activations, payments), audit log, plans.
 - [x] A3 Actions: add customer, issue license (key shown once), register verified payment, suspend/reactivate/revoke (confirm step), release activation (PC change).
 - [x] A4 Deploy assets: compose service `admin-web` (127.0.0.1:8081, read-only fs, cap_drop, healthcheck, log rotation, shared volumes), srv01 override, docs (operator guide in Spanish + deploy steps incl. Tailscale Serve port proposal) — NOT executed on the server.
+- [x] A5 Regenerate key: rotate the key of an existing license (same license, plan, expiry, payments, activations); new key shown once; old key stops working immediately; audited; available in admin web (confirm step) and admin CLI. Added 2026-12-04 at owner request (lost keys cannot be recovered by design).
 
 ## Route declaration
-A1-A4: delegated direct (one writer; trigger: 2+ non-trivial files, preparation reading of 4+ files).
+A1-A5: delegated direct (one writer; trigger: 2+ non-trivial files, preparation reading of 4+ files).
 
 ## Acceptance criteria
 - All existing tests still pass; new tests cover auth layers, CSRF, lockout, key-shown-once, audit actor, prod guard, each action.
@@ -56,6 +57,9 @@ A1-A4: delegated direct (one writer; trigger: 2+ non-trivial files, preparation 
   `up -d --no-deps admin-web` (api/cloudflared not recreated); `tailscale serve --bg --https=8443 http://127.0.0.1:8081` (tailnet only).
   Checks: on-server /health ok, no Tailscale header 403; from owner Mac via tailnet /login 200, / 303 -> /login; public licencias.sublimrebirth.com/login and /customers 404.
   Pending: owner browser login + first real action.
+
+- A5 RED: 7 failed, 210 passed (new regenerate-key tests in tests/test_admin.py and tests/test_admin_web_actions.py before implementation). GREEN: 217 passed (208 + 9 new incl. 1 parametrized CSRF case). Commit 58c62b2.
+  Activations survive rotation: renew/status/deactivate authenticate by device proof + activation id (service._own_activation), never the license key; only activate uses the key. Not deployed to srv01.
 
 ## Next step
 Owner logs in at :8443 and confirms. Chain strategy for PR still to be asked.
