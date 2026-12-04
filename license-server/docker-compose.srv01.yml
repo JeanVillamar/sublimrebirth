@@ -25,6 +25,21 @@ services:
       - license_data:/data
       - license_keys:/keys
       - /opt/kuskatech/backups/subliflow-license:/backups
+  # Named Cloudflare tunnel for the public API (licencias.sublimrebirth.com -> http://api:8080).
+  # Outbound-only: no published ports. Token lives in /etc/subliflow-license/cloudflared.env (TUNNEL_TOKEN).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    command: tunnel --no-autoupdate run
+    env_file: [/etc/subliflow-license/cloudflared.env]
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
 
 secrets:
   license_key_pepper:
