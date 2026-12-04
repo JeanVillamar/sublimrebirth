@@ -3,19 +3,33 @@
  * Every commercial link or pending text lives here. Links set to `null`
  * render as disabled/"pendiente" states instead of fake URLs.
  */
+/** Public contact channels. Shown in the footer; WhatsApp is also the purchase channel (payment is verified manually). */
+const contact = {
+  email: 'contacto@sublimrebirth.com',
+  whatsappDisplay: '+593 98 170 0234',
+  /** International number, digits only, for wa.me links. */
+  whatsappNumber: '593981700234',
+  whatsappMessage: 'Hola, quiero información sobre el plugin SublimRebirth.',
+} as const;
+
+export const whatsappUrl = `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(contact.whatsappMessage)}`;
+export const mailtoUrl = `mailto:${contact.email}`;
+
 export const site = {
   name: 'SublimRebirth',
   version: 'v0.9.1',
   tagline: 'Automatiza lo repetitivo. Domina lo creativo.',
   description:
     'Plugin para Adobe Illustrator que automatiza la generación y distribución de piezas textiles de sublimación: uniformes personalizados y mesas de trabajo listas para producción.',
-  url: 'https://sublimrebirth.example', // TODO: production domain
+  url: 'https://sublimrebirth.com',
+
+  contact,
 
   links: {
-    /** TODO: purchase / download URL. While null, CTAs point to #contacto-pendiente state. */
-    getPlugin: null as string | null,
-    /** Optional contact (email, WhatsApp, form). null = hidden. */
-    contact: null as string | null,
+    /** Purchase URL. While null, CTAs point to the disabled "pendiente" state. Now: WhatsApp chat with a prefilled message. */
+    getPlugin: whatsappUrl as string | null,
+    /** Footer contact link. null = hidden. */
+    contact: mailtoUrl as string | null,
   },
 
   ctaLabel: 'Obtener el plugin',

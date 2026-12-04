@@ -1,10 +1,10 @@
 ---
-import { site } from '../config/site';
+import { site, mailtoUrl, whatsappUrl } from '../config/site';
 const year = new Date().getFullYear();
 ---
 <footer class="border-t border-line bg-ink-2">
   <div class="shell grid gap-10 py-14 md:grid-cols-12">
-    <div class="flex flex-col gap-3 md:col-span-5">
+    <div class="flex flex-col gap-3 md:col-span-4">
       <span class="display text-4xl">{site.name}</span>
       <span class="tag">{site.version} · Plugin de automatización para sublimación textil</span>
     </div>
@@ -13,13 +13,17 @@ const year = new Date().getFullYear();
       <dd class="text-sm text-ash">{site.platforms.illustrator.name} — {site.platforms.illustrator.status}</dd>
       <dd class="text-sm text-ash">{site.platforms.coreldraw.name} — {site.platforms.coreldraw.status}</dd>
     </dl>
-    <nav class="flex flex-col gap-3 md:col-span-4" aria-label="Pie de página">
+    <nav class="flex flex-col gap-3 md:col-span-2" aria-label="Pie de página">
       <span class="tag text-bone">Navegación</span>
       <a href="#funcionalidades" class="text-sm text-ash hover:text-bone">Funcionalidades</a>
       <a href="#rendimiento" class="text-sm text-ash hover:text-bone">Rendimiento</a>
       <a href="#como-funciona" class="text-sm text-ash hover:text-bone">Cómo funciona</a>
-      {site.links.contact && <a href={site.links.contact} class="text-sm text-ash hover:text-bone">Contacto</a>}
     </nav>
+    <address class="flex flex-col gap-3 not-italic md:col-span-3" aria-label="Contacto">
+      <span class="tag text-bone">Contacto</span>
+      <a href={mailtoUrl} class="text-sm text-ash hover:text-bone">{site.contact.email}</a>
+      <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" class="text-sm text-ash hover:text-bone">WhatsApp {site.contact.whatsappDisplay}</a>
+    </address>
   </div>
   <div class="shell flex flex-col justify-between gap-3 border-t border-line py-6 md:flex-row">
     <span class="tag">© {year} {site.name}</span>

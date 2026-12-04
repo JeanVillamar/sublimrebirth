@@ -17,10 +17,11 @@ docker compose run --rm app npm run build    # check + build (no comparte la cac
 
 Todo texto/enlace comercial pendiente está en **`src/config/site.ts`**:
 
-- `links.getPlugin` — URL de compra/descarga. Mientras sea `null`, los CTA llevan a la sección final, donde el botón aparece deshabilitado con la nota «Enlace de adquisición disponible próximamente». No hay enlaces ficticios.
-- `links.contact` — opcional; si se define aparece en el footer.
+- `contact` — correo (`contacto@sublimrebirth.com`) y WhatsApp (`+593 98 170 0234`) que se muestran en el footer, más el mensaje que llega prellenado por WhatsApp.
+- `links.getPlugin` — URL de compra. Hoy abre WhatsApp con el mensaje prellenado (el pago se verifica a mano). Si se pone en `null`, el botón vuelve al estado deshabilitado «Enlace de adquisición disponible próximamente».
+- `links.contact` — enlace `mailto:` del contacto.
 - `benchmark` — resultado real de la prueba (30 s · 10 uniformes · 40 piezas · 9 mesas, modo «Ahorro de material»).
-- `url` / `site` en `astro.config.mjs` — dominio de producción (hoy placeholder `sublimrebirth.example`).
+- `url` / `site` en `astro.config.mjs` — dominio de producción `https://sublimrebirth.com` (mantener ambos iguales).
 
 ## Estructura
 
@@ -61,5 +62,4 @@ Las imágenes originales (`imagen2.png`, `imagen3.png`, `referencia1.png`, `refe
 
 ## Pendiente
 
-- Definir `links.getPlugin` y dominio de producción.
 - Self-hosting de fuentes si se quiere eliminar la dependencia de Google Fonts.

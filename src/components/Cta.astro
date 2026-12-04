@@ -11,7 +11,7 @@ const { variant = 'primary', fallbackHref = '#obtener', class: cls = '' } = Astr
 const href = site.links.getPlugin;
 ---
 {href ? (
-  <a href={href} class:list={['btn', `btn-${variant}`, cls]} rel="noopener">
+  <a href={href} class:list={['btn', `btn-${variant}`, cls]} target="_blank" rel="noopener noreferrer">
     <span>{site.ctaLabel}</span><span class="arrow" aria-hidden="true">→</span>
   </a>
 ) : (
