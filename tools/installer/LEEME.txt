@@ -1,0 +1,26 @@
+SUBLIMREBIRTH · INSTALADOR DE PRUEBAS
+
+Requisitos: Windows 10/11 con .NET Framework 4.8 e Illustrator CC 2017 (21.x).
+No necesita Node, Python ni PowerShell 7 en la computadora de destino.
+
+1. Copia SublimRebirth-<version>-Instalador.exe a la otra computadora.
+2. Guarda tu trabajo y cierra Illustrator. Ejecuta el instalador y pulsa Instalar.
+3. Abre Illustrator > Ventana > Extensiones > SUBLIMREBIRTH · Diseños.
+4. Activa tu licencia y abre tu plantilla AI. Para trasladar un modelo puedes
+   exportarlo e importarlo desde Moldes > Más opciones.
+
+El paquete no incluye tus diseños, pedidos ni la activación de otro equipo.
+No requiere permisos de administrador. Instala para el usuario de Windows actual.
+La copia anterior del panel y el valor previo del modo de pruebas se conservan en:
+%APPDATA%\SublimRebirth\installer\backups
+
+Este instalador es para pruebas y todavía no tiene firma digital comercial.
+Habilita PlayerDebugMode=1 para CEP 7 en el usuario actual, igual que la instalación
+de desarrollo. Solo se declara compatibilidad con Illustrator CC 2017.
+
+Para retirar esta versión: cierra Illustrator y elimina únicamente la carpeta
+%APPDATA%\Adobe\CEP\extensions\com.subliflow.designer
+Los modelos de la biblioteca y las activaciones del panel no se eliminan.
+Si necesitas liberar una licencia, hazlo desde Licencia antes de retirar el panel.
+El modo CEP se comparte con otras extensiones de desarrollo: no lo desactives
+si otras lo utilizan; su valor anterior está guardado junto al respaldo.

@@ -1,0 +1,24 @@
+SUBLIMREBIRTH · PILOTO PARA ILLUSTRATOR 2023
+
+Requisitos: Windows 10/11 con .NET Framework 4.8 e Illustrator 2023 (27.x, CEP 11).
+Este paquete es para validar el panel, no una certificación de compatibilidad.
+No necesita Node, Python ni PowerShell 7 en el equipo de prueba.
+
+1. Comprueba que el SHA-256 del ejecutable coincida con el archivo .sha256 adjunto.
+2. Guarda tu trabajo y cierra todas las ventanas de Illustrator.
+3. Abre SublimRebirth-<versión>-Illustrator-2023-Piloto.exe y pulsa Instalar.
+4. Cuando diga «Instalación completada», cierra el instalador y abre Illustrator 2023.
+5. Busca y abre SUBLIMREBIRTH · Diseños en Ventana > Extensiones.
+6. Activa tu licencia en este equipo y prueba una operación básica del panel sobre
+   una copia de una plantilla AI. El paquete no incluye diseños ni activaciones.
+
+El piloto no tiene firma digital comercial. Al instalar, habilita PlayerDebugMode
+solo en HKEY_CURRENT_USER\Software\Adobe\CSXS.11, sin permisos de administrador.
+El ajuste es compartido con otras extensiones CEP 11 de este usuario.
+
+El piloto comparte la carpeta de extensión con los instaladores de CC 2017 y 2026:
+no se pueden mantener ambos manifiestos activos para un mismo usuario. La copia
+anterior y el registro del ajuste CEP previo quedan en:
+%APPDATA%\SublimRebirth\installer\backups
+Para volver a otro destino, cierra Illustrator y ejecuta su instalador de la
+misma versión de SublimRebirth que el piloto o de una versión más reciente.

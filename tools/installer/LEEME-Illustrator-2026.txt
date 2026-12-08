@@ -1,0 +1,24 @@
+SUBLIMREBIRTH · PILOTO PARA ILLUSTRATOR 2026
+
+Requisitos: Windows 10/11 con .NET Framework 4.8 e Illustrator 2026 (30.x).
+El piloto no declara soporte para 2023–2025 ni reemplaza el instalador de CC 2017.
+No necesita Node, Python ni PowerShell 7 en el equipo de prueba.
+
+1. Guarda tu trabajo y cierra todas las ventanas de Illustrator.
+2. Abre SublimRebirth-<versión>-Illustrator-2026-Piloto.exe y pulsa Instalar.
+3. Cuando diga «Instalación completada», cierra el instalador y abre Illustrator 2026.
+4. En Ventana > Extensiones, busca y abre SUBLIMREBIRTH · Diseños.
+5. Tras activar tu licencia si corresponde, abre una copia de una plantilla AI y
+   comprueba que una operación básica del panel funciona.
+
+El piloto no tiene firma digital comercial. Instala para tu usuario, sin pedir
+permisos de administrador, y habilita PlayerDebugMode solo para CEP 12. Ese ajuste
+es compartido con otras extensiones de desarrollo CEP 12 del usuario.
+
+El piloto usa la misma carpeta de extensión que el instalador de CC 2017, pero
+su manifiesto solo admite Illustrator 2026. Si ya tenías el panel instalado para
+CC 2017 con este usuario, se guarda una copia previa en:
+%APPDATA%\SublimRebirth\installer\backups
+Para volver a CC 2017 con ese usuario, cierra Illustrator y ejecuta el instalador
+para CC 2017 de la misma versión de SublimRebirth que el piloto o de una versión
+más reciente. No se reinstalan diseños ni activaciones de otro equipo.
