@@ -135,7 +135,8 @@ test('pantalones tienen vínculos independientes y tallas numéricas con cero in
 
 test('interfaz compacta oculta confirmaciones rutinarias pero conserva errores y advertencias visibles',()=>{
  const p=panel();p.reply({ok:true,message:'Documento actualizado'});assert.equal(p.ids.feedback.hidden,true);
- const assign=p.ids.fields.children[0].children[0].children[1];assign.onclick();p.reply({ok:true,message:'Selección asignada'});assert.equal(p.ids.feedback.hidden,true);assert.equal(p.ids['message-name'].className,'notice success');
+ assert.equal(p.ids['module-template'].hidden,false);
+ const assign=p.ids.fields.children[0].children[0].children[1];assign.onclick();p.reply({ok:true,message:'Selección asignada'});assert.equal(p.ids.feedback.hidden,true);assert.equal(p.ids['message-name'].className,'notice success');assert.equal(p.ids['message-name'].textContent,'Correcto\nVinculado correctamente.');
  assign.onclick();p.reply({ok:false,message:'Selecciona un texto editable'});assert.equal(p.ids.feedback.hidden,false);assert.equal(p.ids['message-name'].className,'notice error');
  p.ids.validate.onclick();p.reply({ok:true,validation:{errors:[],warnings:['Revisa las mangas']},message:'Revisa las mangas'});assert.equal(p.ids.feedback.hidden,false);assert.equal(p.ids.feedback.className,'notice warning');
 });

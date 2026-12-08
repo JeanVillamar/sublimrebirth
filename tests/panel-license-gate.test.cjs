@@ -7,10 +7,19 @@ const workTabs=['models','template','preview','order'];
 function panel(stateRef){
  const nodes=[],ids={},requests=[],windowEvents={};
  class Element{constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';this.hidden=false;nodes.push(this);}
-  set id(v){this._id=v;ids[v]=this;}get id(){return this._id;}appendChild(n){this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
+  set id(v){this._id=v;ids[v]=this;}get id(){return this._id;}appendChild(n){n.parentElement=this;this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
   addEventListener(n,f){this.events[n]=f;}setAttribute(n,v){this[n]=v;}getElementsByTagName(t){return this.children.filter(n=>n.tagName===t);}select(){}}
- const html=fs.readFileSync('panel/index.html','utf8');for(const m of html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)){const n=new Element(m[1]);n.id=m[2];}
- ids.orderTable.appendChild(new Element('tbody'));ids.mode.value='material';ids.size.value='S,M,L';
+ const html=fs.readFileSync('panel/index.html','utf8'),stack=[];
+ for(const [,closing,tag,attrs,content] of html.matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)){
+  if(!tag){if(stack.length)stack.at(-1).textContent+=content;continue;}
+  if(closing){assert.equal(stack.pop().tagName,tag);continue;}
+  const n=new Element(tag),id=attrs.match(/\sid="([^"]+)"/);
+  if(id)n.id=id[1];
+  n.hidden=/\shidden(?:\s|$)/.test(attrs);n.open=/\sopen(?:\s|$)/.test(attrs);
+  if(stack.length)stack.at(-1).appendChild(n);
+  if(!['meta','link','img','input'].includes(tag))stack.push(n);
+ }
+ ids.mode.value='material';ids.size.value='S,M,L';
  const document={getElementById:id=>ids[id],createElement:t=>new Element(t),querySelectorAll:s=>nodes.filter(n=>s.split(',').includes(n.tagName))};
  const bridge={getSystemPath:()=> 'file:///C:/extension',registerKeyEventsInterest(){},evalScript:(code,cb)=>{requests.push({code,cb});}};
  let blockedCount=0,renewCallback;
@@ -82,10 +91,54 @@ test('without a license, gated actions never reach Illustrator, show the message
  assert.equal(p.requests.length,before);assert.equal(p.blocked(),1);assert.equal(p.ids['module-license'].hidden,false);assert.equal(p.ids['module-template'].hidden,true);
  assert.match(p.ids.feedback.textContent,/licencia activa/);
 });
-test('free actions (status, validate, save, open) still run without a license',()=>{
+function visible(node){
+ for(let child=node;child;child=child.parentElement){
+  if(child.hidden)return false;
+  const parent=child.parentElement;
+  if(parent?.tagName==='details'&&!parent.open&&child.tagName!=='summary')return false;
+ }
+ return true;
+}
+test('Licencia ofrece abrir, guardar y revisar sin desbloquear Plantilla',()=>{
  const s={state:'expired'};const p=panel(s);p.reply({ok:true});
- for(const id of ['validate','save','open']){const n=p.requests.length;p.ids[id].onclick();assert.equal(p.requests.length,n+1,id);p.reply({ok:true});}
- const n=p.requests.length;p.ids.refresh.onclick();assert.equal(p.requests.length,n+1);
+ const group=p.ids.freeTemplateActions;
+ assert.equal(group?.tagName,'details');assert.equal(group.open,false);
+ const summary=group.firstChild;
+ assert.equal(summary.tagName,'summary');assert.equal(summary.textContent,'Acciones de plantilla sin licencia');
+ assert.equal(summary.parentElement.parentElement.parentElement,p.ids['module-license']);assert.ok(visible(summary));
+ const actions=[['open','Abrir una plantilla…'],['save','Guardar copia de plantilla…'],['validate','Revisar plantilla']];
+ const buttons=actions.map(([action,label])=>{
+  const button=p.ids['free-'+action];assert.equal(button.textContent,label);
+  assert.equal(button.parentElement.parentElement,group);assert.equal(visible(button),false);
+  return button;
+ });
+ group.open=true;
+ actions.forEach(([action],i)=>{
+  const button=buttons[i],n=p.requests.length;
+  assert.ok(visible(button));assert.equal(button.disabled,false);assert.equal(visible(p.ids[action]),false);
+  button.onclick();assert.equal(p.requests.length,n+1);assert.ok(p.requests.at(-1).code.startsWith(`SFPanel.dispatch("${action}",`));
+  assert.ok(buttons.every(b=>b.disabled));p.reply({ok:true});assert.ok(buttons.every(b=>!b.disabled));
+ });
+ const n=p.requests.length;assert.ok(visible(p.ids.refresh));p.ids.refresh.onclick();
+ assert.equal(p.requests.length,n+1);assert.match(p.requests.at(-1).code,/^SFPanel\.dispatch\("status",/);p.reply({ok:true});
+ for(const state of ['valid','valid_offline']){
+  s.state=state;p.windowEvents.focus();assert.ok(visible(p.ids['module-license']));
+  assert.equal(visible(summary),false);assert.ok(buttons.every(b=>!visible(b)));
+ }
+});
+for(const [transition,tab] of [['switch','preview'],['expire','license']])test(`binding completion stays visible after ${transition} during the request`,()=>{
+ const s={state:'valid_offline'},p=panel(s);p.reply({ok:true});
+ const assign=p.ids.fields.children[0].children[0].children[1];
+ assert.ok(visible(assign));assert.equal(assign.disabled,false);assign.onclick();
+ assert.match(p.requests.at(-1).code,/^SFPanel\.dispatch\("assign","name",/);
+ const n=p.requests.length;
+ if(transition==='switch')p.ids['nav-preview'].onclick();else{s.state='expired';p.windowEvents.focus();}
+ assert.ok(visible(p.ids['module-'+tab]));assert.equal(visible(assign),false);assert.equal(p.requests.length,n);
+ p.reply({ok:true,message:'Selección asignada'});
+ assert.equal(p.requests.length,n);assert.equal(assign.disabled,false);
+ assert.equal(p.ids['message-name'].textContent,'Correcto\nVinculado correctamente.');
+ assert.equal(visible(p.ids['message-name']),false);
+ assert.equal(p.ids.feedback.textContent,'Correcto\nSelección asignada');assert.ok(visible(p.ids.feedback));
 });
 test('with a valid license gated actions run; an in-flight call is never interrupted by a state change',()=>{
  const s={state:'valid'};const p=panel(s);p.reply({ok:true});

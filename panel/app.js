@@ -9,7 +9,10 @@
  var modules=['models','template','preview','order','license'],licenseLocked=false,activeModule=null;
  var license=window.SFLicenseUI&&window.SFLicense&&window.SFLicenseConfig?window.SFLicenseUI.create({document:document,window:window,license:window.SFLicense,config:window.SFLicenseConfig,showModule:function(){showModule('license');},onStatus:updateLicenseNavigation}):null;
  function notice(id,message,kind,title){var node=el(id);if(!message){node.textContent='';node.className='';return;}kind=kind||'info';node.className='notice '+kind;node.textContent=(title||{info:'Información',success:'Correcto',warning:'Atención',error:'Error'}[kind])+'\n'+message;}
- function feedback(message,kind){kind=typeof kind==='boolean'?(kind?'error':'info'):kind;var shortSuccess={useModel:'Modelo aplicado. Guarda tu AI para conservarlo.',saveModel:'Modelo guardado y aplicado.',captureModel:'Contorno registrado.'};if(kind==='success'&&shortSuccess[activeAction])message=shortSuccess[activeAction];notice('feedback',message,kind);el('feedback').hidden=kind==='success'&&(!!activeRole||['status','modelStatus','orderStatus'].indexOf(activeAction)>=0);if(activeRole){var inline=kind==='success'&&activeAction==='assign'?'Vinculado correctamente.':kind==='success'&&activeAction==='clear'?'Vínculo retirado.':message;notice('message-'+activeRole,inline,kind);var node=el('message-'+activeRole);if(node.getBoundingClientRect&&node.scrollIntoView){var box=node.getBoundingClientRect();if(box.bottom>window.innerHeight||box.top<0)node.scrollIntoView(false);}}}
+ function feedback(message,kind){kind=typeof kind==='boolean'?(kind?'error':'info'):kind;var shortSuccess={useModel:'Modelo aplicado. Guarda tu AI para conservarlo.',saveModel:'Modelo guardado y aplicado.',captureModel:'Contorno registrado.'};if(kind==='success'&&shortSuccess[activeAction])message=shortSuccess[activeAction];notice('feedback',message,kind);
+  var inlineVisible=activeRole&&!el('module-template').hidden;
+  el('feedback').hidden=kind==='success'&&(inlineVisible||['status','modelStatus','orderStatus'].indexOf(activeAction)>=0);
+  if(activeRole){var inline=kind==='success'&&activeAction==='assign'?'Vinculado correctamente.':kind==='success'&&activeAction==='clear'?'Vínculo retirado.':message;notice('message-'+activeRole,inline,kind);var node=el('message-'+activeRole);if(node.getBoundingClientRect&&node.scrollIntoView){var box=node.getBoundingClientRect();if(box.bottom>window.innerHeight||box.top<0)node.scrollIntoView(false);}}}
  function resultKind(result){if(!result.ok)return 'error';var checks=[result.preflight,result.validation,result.order,result.previewReport];for(var i=0;i<checks.length;i++)if(checks[i]&&checks[i].warnings&&checks[i].warnings.length)return 'warning';return 'success';}
  function quantity(n,one,many){return n+' '+(n===1?one:many);}
  function controls(){Array.prototype.forEach.call(document.querySelectorAll('button'),function(b){if(b.id&&(b.id.indexOf('nav-')===0||b.id.indexOf('lic')===0))return;if(b.disabled!==busy)b.disabled=busy;});Array.prototype.forEach.call(document.querySelectorAll('input,select'),function(b){b.disabled=busy&&b.className==='player-field';});el('saveModel').disabled=busy||!hasModelDraft;el('cancelModelEdit').disabled=busy||!hasModelDraft;el('generateOrder').disabled=busy||!reviewed||!el('confirmOrder').checked;el('generateOrder').textContent=busy&&activeAction==='generateOrder'?'Generando uniformes…':'Generar uniformes con diseño';el('reviewOrder').textContent=busy&&activeAction==='reviewOrder'?'Revisando datos…':'Revisar datos y distribución';el('preview').textContent=busy&&activeAction==='preview'?'Creando vista previa…':'Aplicar diseño y previsualizar';}
@@ -24,6 +27,7 @@
  function updateLicenseNavigation(st){
   licenseLocked=st.state!=='valid'&&st.state!=='valid_offline';
   el('licenseRequired').hidden=!licenseLocked;
+  el('freeTemplateActions').hidden=!licenseLocked;
   el('licenseRequiredMessage').textContent=st.state==='not_activated'?'Este equipo no está activado. Ingresa tu clave y pulsa Activar licencia.':'Revisa el estado de tu licencia para desbloquear las demás pestañas.';
   modules.forEach(function(id){el('nav-'+id).disabled=licenseLocked&&id!=='license';});
   if(licenseLocked)showModule('license');
@@ -120,7 +124,8 @@
  if(license&&window.addEventListener)window.addEventListener('focus',function(){license.refresh();});
  showModule('template');
  ['newModel','captureModel','saveModel','cancelModelEdit','importModel','exportModel','defaultModel'].forEach(function(id){el(id).onclick=function(){call(id);};});el('useModel').onclick=function(){call('useModel',el('modelLibrary').value);};el('editModel').onclick=function(){call('editModel',el('modelLibrary').value);};
- ['refresh','validate','save','open'].forEach(function(id){el(id).onclick=function(){call(id==='refresh'?'status':id);};});
+ el('refresh').onclick=function(){call('status');};
+ ['validate','save','open'].forEach(function(id){el(id).onclick=el('free-'+id).onclick=function(){call(id);};});
  ['protect','unprotect'].forEach(function(id){el(id).onclick=function(){call(id);};});
  el('preview').onclick=function(){call('preview',el('size').value);};el('return').onclick=function(){call('return');};
  el('addPlayer').onclick=function(){if(busy)return;if(!orderSizes.length){pendingAdd=true;call('orderStatus');}else addPlayer();};
