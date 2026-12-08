@@ -15,6 +15,7 @@ function fakeClient(init){
   const c={st:init||{state:'not_activated',message:'Este equipo no está activado.'},calls:[],due:false,
     status(){return c.st;},shouldRenew(){return c.due;},
     activate(k,l,cb){c.calls.push(['activate',k,l]);c.pending=cb;},
+    probeConnection(cb){c.calls.push(['probeConnection']);c.probePending=cb;},
     renew(cb){c.calls.push(['renew']);c.pending=cb;},
     renewIfDue(f,cb){c.calls.push(['renewIfDue',f]);c.pending=cb;},
     deactivate(cb){c.calls.push(['deactivate']);c.pending=cb;}};
@@ -138,6 +139,58 @@ test('Activar failure shows a friendly error with the next step and keeps the ty
   assert.match(i.licMessage.textContent,/límite de equipos/);assert.equal(i.licKey.value,'SUBF-AAAA-BBBB-CCCC-DDDD');assert.match(i.licMessage.className,/error/);
   assert.equal(i.licActivate.disabled,false);assert.match(i.licSupportText.textContent,/device_limit_reached/);
 });
+test('Probar conexión is manual, sends no field values and shows a safe GET-only result',()=>{
+  const c=fakeClient();const t=mk2(c);const i=t.d.ids;
+  assert.deepEqual(c.calls,[]);
+  assert.equal(i.licConnectionResult.textContent,'');
+  i.licKey.value='SUBF-AAAA-BBBB-CCCC-DDDD';i.licKey.oninput();i.licLabel.value='Taller';
+  for(const [out,text] of [
+    [{status:200},'Conexión: HTTP 200 (solo GET; no comprueba la activación).'],
+    [{status:403},'Conexión: HTTP 403.'],
+    [{status:502},'Conexión: HTTP 502.'],
+    [{reason:'network'},'Conexión: sin respuesta legible.'],
+    [{reason:'timeout'},'Conexión: tiempo de espera agotado.']
+  ]){
+    const before=c.calls.length;
+    i.licProbe.onclick();i.licProbe.onclick();
+    assert.deepEqual(c.calls.slice(before),[['probeConnection']]);
+    assert.equal(i.licProbe.disabled,true);
+    assert.equal(i.licConnectionResult.textContent,'Probando conexión…');
+    c.probePending({...out,body:'private response',message:'raw error text'});
+    assert.equal(i.licProbe.disabled,false);
+    assert.equal(i.licConnectionResult.textContent,text);
+    assert.equal(i.licMessage.textContent,'');
+    assert.equal(i.licKey.value,'SUBF-AAAA-BBBB-CCCC-DDDD');
+    assert.equal(i.licLabel.value,'Taller');
+  }
+});
+
+test('Activar keeps its message and shows only safe POST transport data alongside a successful GET',()=>{
+  const c=fakeClient();const t=mk2(c);const i=t.d.ids;
+  i.licKey.value='SUBF-AAAA-BBBB-CCCC-DDDD';i.licKey.oninput();
+  for(const [transport,text] of [
+    [{status:502},'Activación (POST): HTTP 502.'],
+    [{reason:'network'},'Activación (POST): sin respuesta legible.'],
+    [{reason:'timeout'},'Activación (POST): tiempo de espera agotado.'],
+    [{status:'403 con datos',reason:'raw error text'},'']
+  ]){
+    i.licActivate.onclick();
+    assert.equal(i.licActivationTransport.textContent,'');
+    c.pending({ok:false,code:'service_unavailable',transport:{...transport,body:'private response'}});
+    assert.equal(i.licMessage.textContent,'No hay conexión con el servicio de licencias. Revisa tu conexión a internet e inténtalo de nuevo.');
+    assert.equal(i.licActivationTransport.textContent,text);
+    assert.equal(i.licKey.value,'SUBF-AAAA-BBBB-CCCC-DDDD');
+    i.licProbe.onclick();c.probePending({status:200});
+    assert.equal(i.licConnectionResult.textContent,'Conexión: HTTP 200 (solo GET; no comprueba la activación).');
+    assert.equal(i.licActivationTransport.textContent,text);
+  }
+  i.licActivate.onclick();c.pending({ok:false,code:'service_unavailable',transport:{status:403}});
+  i.licActivate.onclick();assert.equal(i.licActivationTransport.textContent,'');
+  c.st=VALID;c.pending({ok:true,status:c.st});
+  assert.equal(i.licActivationTransport.textContent,'');
+  assert.equal(i.licKey.value,'');
+});
+
 test('Comprobar ahora shows busy text and forces a renew',()=>{
   const c=fakeClient(VALID);const t=mk2(c);const i=t.d.ids;c.pending({ok:true});
   i.licCheck.onclick();assert.deepEqual(c.calls.at(-1),['renew']);assert.equal(i.licCheck.textContent,'Comprobando…');assert.equal(i.licCheck.disabled,true);
@@ -178,6 +231,8 @@ test('Licencia markup: labelled inputs, live region, reassurance, 3-step guide, 
   const sec=html.slice(html.indexOf('id="module-license"'),html.indexOf('</main>'));
   assert.match(sec,/<label[^>]*for="licKey"/);assert.match(sec,/<label[^>]*for="licLabel"/);
   assert.match(sec,/id="licMessage"[^>]*aria-live="polite"/);
+  assert.match(sec,/<button id="licProbe" type="button">Probar conexión<\/button>/);
+  assert.match(sec,/id="licConnectionResult"[^>]*role="status"/);
   assert.match(sec,/Tus archivos y diseños nunca se envían\. Sin licencia puedes abrir, guardar y exportar tu trabajo\./);
   assert.equal((sec.match(/<ol class="lic-steps">[\s\S]*?<\/ol>/)[0].match(/<li>/g)||[]).length,3);
   assert.match(sec,/<details[^>]*id="licSupport"[^>]*>\s*<summary>Detalles para soporte<\/summary>/);

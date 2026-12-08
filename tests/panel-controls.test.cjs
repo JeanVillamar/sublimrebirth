@@ -31,6 +31,21 @@ test('jugadores manuales y CSV comparten tabla; editar conserva 07 e invalida la
  p.ids.loadCsv.onclick();p.reply({ok:false,orderSizes:['12'],csvName:'jugadores.csv',order:{rows:[],editableRows:[{nombre:'LOPEZ',numero:'07',talla:'NO',cantidad:'0'}],errors:[{row:2,message:'Talla sin registrar'}],warnings:[]}});assert.equal(p.ids['player-numero-0'].value,'07');assert.equal(p.ids['player-cantidad-0'].value,'0');assert.match(p.ids['player-talla-0'].children.at(-1).textContent,/sin molde/);
 });
 
+test('al cambiar de módulo, el contenido vuelve arriba',()=>{
+ const p=panel();p.reply({ok:true});const content=p.ids['panel-content'];
+ content.scrollTop=180;p.ids['nav-order'].onclick();
+ assert.equal(p.ids['module-order'].hidden,false);assert.equal(content.scrollTop,0);
+ p.reply({ok:true});content.scrollTop=90;p.ids['nav-template'].onclick();
+ assert.equal(p.ids['module-template'].hidden,false);assert.equal(content.scrollTop,0);
+});
+
+test('al pulsar el módulo activo se conserva el desplazamiento y se actualiza su estado',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();p.reply({ok:true});
+ const content=p.ids['panel-content'];content.scrollTop=110;const previous=p.requests.length;
+ p.ids['nav-order'].onclick();assert.equal(p.ids['module-order'].hidden,false);assert.equal(content.scrollTop,110);
+ assert.equal(p.requests.length,previous+1);assert.match(p.requests.at(-1).code,/orderStatus/);
+});
+
 test('cancelar o fallar una importación conserva los jugadores escritos',()=>{const p=panel();p.reply({ok:true});p.ids.addPlayer.onclick();p.reply({ok:true,orderSizes:['M']});p.ids['player-nombre-0'].value='PEREZ';p.ids['player-nombre-0'].events.input();p.ids.loadCsv.onclick();p.reply({ok:false,message:'Carga cancelada'});assert.equal(p.ids['player-nombre-0'].value,'PEREZ');p.ids.loadCsv.onclick();p.reply({ok:false,message:'CSV mal formado'});assert.equal(p.ids['player-nombre-0'].value,'PEREZ');});
 
 test('módulo de moldes muestra biblioteca y tallas propias; aplicar invalida pedido y captura recibe talla y orientación',()=>{
@@ -112,10 +127,17 @@ test('asignar muestra el resultado junto al campo aunque el aviso general quede 
 });
 
 test('pantalones tienen vínculos independientes y tallas numéricas con cero inicial aparecen en Pedidos',()=>{
- const p=panel();p.reply({ok:true});assert.equal(p.ids.sections.children.length,7);
- p.ids.sections.children[5].children[0].children[1].onclick();assert.match(p.requests.at(-1).code,/"assign","pantsLeft"/);p.reply({ok:true});
- p.ids.sections.children[6].children[0].children[1].onclick();assert.match(p.requests.at(-1).code,/"assign","pantsRight"/);p.reply({ok:true});
+ const p=panel();p.reply({ok:true});assert.equal(p.ids.sections.children.length,4);assert.equal(p.ids.optionalSections.children.length,3);
+ p.ids.optionalSections.children[1].children[0].children[1].onclick();assert.match(p.requests.at(-1).code,/"assign","pantsLeft"/);p.reply({ok:true});
+ p.ids.optionalSections.children[2].children[0].children[1].onclick();assert.match(p.requests.at(-1).code,/"assign","pantsRight"/);p.reply({ok:true});
  p.ids['nav-order'].onclick();p.reply({ok:true,orderSizes:['08','10']});p.ids.addPlayer.onclick();assert.deepEqual(p.ids['player-talla-0'].children.map(c=>c.value),['','08','10']);
+});
+
+test('interfaz compacta oculta confirmaciones rutinarias pero conserva errores y advertencias visibles',()=>{
+ const p=panel();p.reply({ok:true,message:'Documento actualizado'});assert.equal(p.ids.feedback.hidden,true);
+ const assign=p.ids.fields.children[0].children[0].children[1];assign.onclick();p.reply({ok:true,message:'Selección asignada'});assert.equal(p.ids.feedback.hidden,true);assert.equal(p.ids['message-name'].className,'notice success');
+ assign.onclick();p.reply({ok:false,message:'Selecciona un texto editable'});assert.equal(p.ids.feedback.hidden,false);assert.equal(p.ids['message-name'].className,'notice error');
+ p.ids.validate.onclick();p.reply({ok:true,validation:{errors:[],warnings:['Revisa las mangas']},message:'Revisa las mangas'});assert.equal(p.ids.feedback.hidden,false);assert.equal(p.ids.feedback.className,'notice warning');
 });
 
 test('editar abre el modelo guardado y permite seleccionar, quitar y guardar piezas sin crear otra entrada',()=>{

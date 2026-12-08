@@ -38,3 +38,6 @@ codex-clipboard-*
 *.log
 Thumbs.db
 .DS_Store
+
+# Local interface fonts (SIL Open Font License, licenses alongside).
+!panel/assets/fonts/*.ttf

@@ -163,6 +163,12 @@
   return {kind:'unavailable'};
  }
 
+ function transportOutcome(err,res){
+  var status=!err&&res&&res.status;
+  if(typeof status==='number'&&status>=100&&status<=599&&status%1===0)return {status:status};
+  return {reason:err&&err.kind==='timeout'?'timeout':'network'};
+ }
+
  /* ---- client ---- */
  function createClient(opts){
   var storage=opts.storage,transport=opts.transport,clock=opts.clock,pinned=opts.pinnedKeys,appVersion=opts.appVersion||'',
@@ -171,10 +177,14 @@
   function save(r){r.device={pub:device.pub,secret:b64uEncode(device.secretKey)};writeRecord(storage,r);}
   function now(){return Math.floor(clock());}
   function clearLease(r,denied){delete r.lease;delete r.activation_id;delete r.license;delete r.key_last4;delete r.last_renew_ok_at;r.denied=denied||null;}
-  function send(method,path,payload,cb){
+  function send(method,path,payload,cb,reportTransport){
    var body=payload===null?'':JSON.stringify(payload),ts=now(),headers=signRequest(device,method,path,body,ts,hex(random(16)));
    headers['Content-Type']='application/json';
-   transport.send({method:method,path:path,headers:headers,body:body},function(err,res){cb(classify(err,res));});
+   transport.send({method:method,path:path,headers:headers,body:body},function(err,res){
+    var out=classify(err,res);
+    if(reportTransport&&out.kind!=='ok')cb(out,transportOutcome(err,res));
+    else cb(out);
+   });
   }
   function accept(r,out,activationFallback){
    var d=out.data,v;
@@ -205,20 +215,24 @@
     if(!r.lease||!r.activation_id)return false;
     return now()-(r.last_renew_ok_at||0)>=RENEW_INTERVAL||r.last_attempt==='unavailable'||evaluateState(r,now(),pinned).state==='clock_rollback';
    },
+   probeConnection:function(cb){
+    transport.send({method:'GET',path:'/v1/keys',headers:{},statusOnly:true},function(err,res){cb(transportOutcome(err,res));});
+   },
    activate:function(licenseKey,label,cb){
     var key=String(licenseKey||'').replace(/^\s+|\s+$/g,''),r=rec(),fp=sha256(key.toUpperCase()).substr(0,16),
      label2=String(label||'').replace(/^\s+|\s+$/g,'').substr(0,64)||'Illustrator';
     if(!key){cb({ok:false,code:'invalid_license',message:MESSAGES.invalid_license});return;}
     if(!r.pending||r.pending.fp!==fp){r.pending={fp:fp,request_id:hex(random(16))};save(r);}
-    send('POST','/v1/activate',{license_key:key,device_pub:device.pub,device_label:label2,app_version:appVersion,request_id:r.pending.request_id},function(out){
-     var r2=rec();
+    send('POST','/v1/activate',{license_key:key,device_pub:device.pub,device_label:label2,app_version:appVersion,request_id:r.pending.request_id},function(out,diagnostic){
+     var r2=rec(),result;
      if(out.kind==='ok'){
       if(!accept(r2,out)){cb({ok:false,code:'lease_rejected',message:MESSAGES.lease_rejected});return;}
       r2.key_last4=key.toUpperCase().substr(-4);r2.label=label2;delete r2.pending;save(r2);
       cb({ok:true,status:client.status()});return;
      }
-     cb(failResult(out));
-    });
+     result=failResult(out);result.transport=diagnostic;
+     cb(result);
+    },true);
    },
    renew:function(cb){
     var r=rec();
@@ -260,7 +274,10 @@
    try{
     xhr.open(req.method,baseUrl+req.path,true);xhr.timeout=timeoutMs||15000;
     for(k in req.headers)if(Object.prototype.hasOwnProperty.call(req.headers,k))xhr.setRequestHeader(k,req.headers[k]);
-    xhr.onload=function(){finish(null,{status:xhr.status,body:xhr.responseText});};
+    xhr.onload=function(){
+     if(req.statusOnly)finish(null,{status:xhr.status});
+     else finish(null,{status:xhr.status,body:xhr.responseText});
+    };
     xhr.onerror=function(){finish({kind:'network'});};
     xhr.ontimeout=function(){finish({kind:'timeout'});};
     xhr.onabort=function(){finish({kind:'network'});};

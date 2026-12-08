@@ -74,6 +74,15 @@
   if(c==='rate_limited')return 'Demasiados intentos seguidos. Espera unos minutos e inténtalo de nuevo.';
   return r&&r.message?r.message:'No se pudo completar la operación. Inténtalo de nuevo.';
  }
+ function transportText(out,getOnly){
+  var status=out&&out.status;
+  if(typeof status==='number'&&status>=100&&status<=599&&status%1===0){
+   return 'HTTP '+status+(getOnly&&status===200?' (solo GET; no comprueba la activación)':'')+'.';
+  }
+  if(out&&out.reason==='timeout')return 'tiempo de espera agotado.';
+  if(out&&out.reason==='network')return 'sin respuesta legible.';
+  return '';
+ }
  function gateMessage(st,now){
   var v=describe(st,now),why=st.state==='not_activated'?'Este equipo todavía no está activado.':v.badge?v.badge+'.':'';
   return 'Esta función necesita una licencia activa. '+why+' Abre la pestaña Licencia para activarla o comprobarla. Puedes seguir abriendo, guardando y exportando tu trabajo.';
@@ -81,7 +90,7 @@
 
  /* ---- view ---- */
  function create(opts){
-  var doc=opts.document,lic=opts.license,cfg=opts.config,pending=false,client=opts.client,lastError='',confirming=false,
+  var doc=opts.document,lic=opts.license,cfg=opts.config,pending=false,client=opts.client,lastError='',confirming=false,renderedState,
    clock=opts.now||function(){return new Date().getTime()/1000;};
   function el(id){return doc.getElementById(id);}
   function now(){return Math.floor(clock());}
@@ -105,8 +114,9 @@
    return ['Clave: '+(maskKey(st.keyLast4)||'(sin activar)'),'Equipo: '+id,'Versión del panel: '+(cfg.appVersion||'?'),'Estado: '+st.state+(st.reason?' / '+st.reason:''),
     'Último error: '+(lastError||'ninguno')].join('\n');
   }
-  function render(message,kind){
-   var st=client.status(),v=describe(st,now()),b=el('licBadge');
+  function render(message,kind,status){
+   var st=status||client.status(),v=describe(st,now()),b=el('licBadge');
+   renderedState=st.state;
    el('licActivateCard').hidden=!v.showActivate;el('licStatusCard').hidden=!v.showStatus;
    el('licWelcome').textContent=v.welcome;
    b.className='lic-badge lic-'+v.tone;el('licIcon').textContent=v.icon;el('licBadgeText').textContent=v.badge;
@@ -118,6 +128,7 @@
    el('licSupportText').textContent=supportText(st);
    syncKey();
    if(message!==undefined)setNotice(message,kind||'info');
+   if(opts.onStatus)opts.onStatus(st);
    return st;
   }
   var LABELS={licActivate:'Activar licencia',licCheck:'Comprobar ahora',licConfirmYes:'Confirmar'};
@@ -139,16 +150,32 @@
   function activate(){
    var k=keyState();
    if(pending||!k.valid)return;
+   el('licActivationTransport').textContent='';
    busy(true,'licActivate','Activando…');
    client.activate(k.formatted,el('licLabel').value,function(result){
+    var detail;
     busy(false,'licActivate');
     if(result&&result.ok){lastError='';el('licKey').value='';render('Licencia activada en este equipo.','success');}
-    else{lastError=result&&result.code||'desconocido';render(friendlyError(result),'error');}
+    else{
+     detail=transportText(result&&result.transport,false);
+     el('licActivationTransport').textContent=detail?'Activación (POST): '+detail:'';
+     lastError=result&&result.code||'desconocido';render(friendlyError(result),'error');
+    }
    });
   }
   el('licKey').oninput=syncKey;
   el('licKey').onkeydown=function(e){if(e&&(e.keyCode===13||e.key==='Enter')){if(e.preventDefault)e.preventDefault();activate();}};
   el('licActivate').onclick=activate;
+  el('licProbe').onclick=function(){
+   var button=el('licProbe'),output=el('licConnectionResult');
+   if(button.disabled)return;
+   button.disabled=true;
+   output.textContent='Probando conexión…';
+   client.probeConnection(function(result){
+    button.disabled=false;
+    output.textContent='Conexión: '+(transportText(result,true)||'sin respuesta legible.');
+   });
+  };
   el('licCheck').onclick=function(){run('licCheck','Comprobando…',function(cb){client.renew(cb);},'Licencia comprobada correctamente.');};
   el('licDeactivate').onclick=function(){
    if(pending)return;
@@ -178,7 +205,11 @@
   var first=render();
   if(first.state!=='not_activated')client.renewIfDue(true,function(){render();});
   return {
-   allow:function(action){return lic.isActionAllowed(action,client.status());},
+   allow:function(action){
+    var st=client.status();
+    if(st.state!==renderedState)render(undefined,undefined,st);
+    return lic.isActionAllowed(action,st);
+   },
    blocked:function(){var st=render();if(opts.showModule)opts.showModule();return gateMessage(st,now());},
    refresh:function(){render();},
    client:client

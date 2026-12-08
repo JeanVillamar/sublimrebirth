@@ -34,6 +34,119 @@ function mkEnv(opts){
   return env;
 }
 
+function xhrFixture(run){
+  const original=global.XMLHttpRequest;
+  const requests=[];
+  global.XMLHttpRequest=class {
+    constructor(){this.headers={};this.status=0;requests.push(this);}
+    open(method,url,async){Object.assign(this,{method,url,async});}
+    setRequestHeader(name,value){this.headers[name]=value;}
+    send(body){this.body=body;}
+  };
+  try{
+    const storage=memStorage();
+    const client=L.createClient({storage,transport:L.createXhrTransport('https://example.invalid',1234),clock:()=>T0,pinnedKeys:pinned});
+    run(client,requests,storage);
+  }finally{
+    if(original===undefined)delete global.XMLHttpRequest;else global.XMLHttpRequest=original;
+  }
+}
+
+test('manual probe sends only an unsigned, bodyless GET and reports status, network or timeout without reading bodies',()=>{
+  xhrFixture((client,requests,storage)=>{
+    const before=JSON.stringify(storage._m);
+    assert.equal(requests.length,0);
+    const results=[];
+    const cases=[
+      ['onload',200,{status:200}],['onload',403,{status:403}],['onload',502,{status:502}],
+      ['onload',0,{reason:'network'}],['onerror',0,{reason:'network'}],['ontimeout',0,{reason:'timeout'}]
+    ];
+    for(const [event,status,expected] of cases){
+      const count=requests.length;
+      client.probeConnection(r=>results.push(r));
+      assert.equal(requests.length,count+1);
+      assert.equal(results.length,count);
+      const xhr=requests[count];
+      assert.deepEqual([xhr.method,xhr.url,xhr.async,xhr.timeout,xhr.headers,xhr.body],
+        ['GET','https://example.invalid/v1/keys',true,1234,{},null]);
+      assert.notEqual(xhr.withCredentials,true);
+      Object.defineProperty(xhr,'responseText',{get(){assert.fail('diagnostic read the response body');}});
+      xhr.status=status;
+      xhr[event]({message:'raw error text'});
+      xhr.onerror();
+      assert.equal(results.length,count+1);
+      assert.deepEqual(results[count],expected);
+      assert.equal(requests.length,count+1);
+      assert.equal(JSON.stringify(storage._m),before);
+    }
+  });
+});
+
+test('failed POST activation exposes only safe transport data without changing the activation result',()=>{
+  xhrFixture((client,requests)=>{
+    const unavailable={ok:false,code:'service_unavailable',message:L.messageFor('service_unavailable')};
+    const cases=[
+      ['onload',403,'unreadable response',{status:403},unavailable],
+      ['onload',502,'private response',{status:502},unavailable],
+      ['onload',0,'',{reason:'network'},unavailable],
+      ['onerror',0,'',{reason:'network'},unavailable],
+      ['ontimeout',0,'',{reason:'timeout'},unavailable],
+      ['onload',403,'{"error":{"code":"invalid_license"}}',{status:403},
+        {ok:false,code:'invalid_license',message:L.messageFor('invalid_license')}]
+    ];
+    for(const [event,status,body,diagnostic,result] of cases){
+      const count=requests.length;
+      let out;
+      client.activate(KEY,'Prueba',r=>{out=r;});
+      assert.equal(requests.length,count+1);
+      const xhr=requests[count];
+      assert.equal(xhr.method,'POST');
+      assert.equal(xhr.url,'https://example.invalid/v1/activate');
+      assert.equal(JSON.parse(xhr.body).license_key,KEY);
+      assert.ok(xhr.headers['X-Device-Id']);
+      assert.ok(xhr.headers['X-Signature']);
+      Object.assign(xhr,{status,responseText:body});
+      xhr[event]({message:'raw error text'});
+      assert.deepEqual(out,{...result,transport:diagnostic});
+      assert.equal(client.status().state,'not_activated');
+      assert.equal(requests.length,count+1);
+    }
+  });
+});
+
+test('normal signed renewal and deactivation still read response bodies and keep their previous results',()=>{
+  xhrFixture((client,requests)=>{
+    const lease=mkLease({device_id:client.getDevice().deviceId});
+    let out;
+    const receive=r=>{out=r;};
+    const reply=(status,body)=>{
+      const xhr=requests.at(-1);
+      Object.assign(xhr,{status,responseText:body});
+      xhr.onload();
+      return xhr;
+    };
+    client.activate(KEY,'Prueba',receive);
+    reply(200,JSON.stringify({lease,activation_id:'act_1'}));
+    assert.deepEqual(out,{ok:true,status:client.status()});
+    assert.equal(out.status.state,'valid');
+    client.renew(receive);
+    const renew=reply(429,'{"error":{"code":"rate_limited"}}');
+    assert.deepEqual(out,{ok:false,code:'rate_limited',message:L.messageFor('rate_limited')});
+    assert.equal(client.status().state,'valid');
+    client.deactivate(receive);
+    const deactivate=reply(404,'{"error":{"code":"activation_not_found"}}');
+    assert.deepEqual(out,{ok:true,status:client.status()});
+    assert.equal(out.status.state,'not_activated');
+    assert.deepEqual(requests.map(xhr=>[xhr.method,xhr.url]),[
+      ['POST','https://example.invalid/v1/activate'],['POST','https://example.invalid/v1/renew'],['POST','https://example.invalid/v1/deactivate']
+    ]);
+    for(const xhr of [renew,deactivate]){
+      assert.deepEqual(JSON.parse(xhr.body),{activation_id:'act_1'});
+      assert.ok(xhr.headers['X-Signature']);
+    }
+  });
+});
+
 test('canonical string matches the server (known vector computed by license-server/app/security.py)',()=>{
   const body='{"activation_id":"act_1"}';
   const msg=L.canonicalString('POST','/v1/renew',body,'1800000000','abcdefgh12345678');

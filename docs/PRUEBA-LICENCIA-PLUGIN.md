@@ -40,18 +40,29 @@ La clave `SUBF-XXXX-XXXX-XXXX-XXXX` se muestra una sola vez. El plan `individual
 
 | # | Qué hacer | Resultado esperado |
 |---|---|---|
-| 1 | Abrir la pestaña **Licencia** sin activar | “Este equipo no está activado.” Las funciones de producción (Revisar pedido, Generar, Vista previa, asignar) abren esta pestaña con un aviso. Abrir, guardar y exportar siguen funcionando. |
+| 1 | Abrir el panel en un equipo sin activar | Abre en **Licencia**, con el aviso “Este equipo no está activado”. Moldes, Plantilla, Vista previa y Pedidos se ven pero no se pueden abrir. Los menús de Illustrator siguen disponibles para abrir, guardar y exportar. |
 | 2 | Escribir una clave inválida y pulsar **Activar** | “La clave de licencia no es válida…” |
-| 3 | Escribir la clave real (y opcionalmente un nombre del equipo) y **Activar** | “Licencia activada…”; se ven plan, vencimiento y “Funciona sin conexión hasta”. La clave se borra del campo. |
+| 3 | Escribir la clave real (y opcionalmente un nombre del equipo) y **Activar** | “Licencia activada…”; se habilitan las demás pestañas sin salir de **Licencia**. Se ven los datos de activación y se borra la clave del campo. |
 | 4 | Cerrar y reabrir el panel | Sigue activo; se comprueba en segundo plano al abrir. |
 | 5 | **Comprobar ahora** | “Licencia comprobada correctamente.” |
 | 6 | Desconectar Tailscale y pulsar **Comprobar ahora** | “Sin conexión…: puedes seguir trabajando hasta <fecha>”. Todo sigue funcionando. Reconecta y comprueba: vuelve a “Licencia activa”. |
-| 7 | **Desactivar este equipo** | “Equipo desactivado”; las funciones de producción se bloquean. |
+| 7 | **Desactivar este equipo** | “Equipo desactivado”; solo queda disponible **Licencia**. |
 | 8 | Límite: activar el mismo plan en una segunda máquina sin desactivar la primera | “Se alcanzó el límite de equipos… Libera otro equipo…” (con las etiquetas). Desactiva en la primera y reintenta. |
 | 9 | Cambiar la hora de Windows a un día anterior | “El reloj de este equipo es incorrecto…”; corrige la hora y pulsa Comprobar. |
-| 10 | El administrador suspende o revoca la licencia y pulsas **Comprobar ahora** | Mensaje de licencia suspendida/revocada; producción bloqueada. |
+| 10 | El administrador suspende o revoca la licencia y pulsas **Comprobar ahora** | Se indica si fue suspendida o revocada y qué hacer; solo queda disponible **Licencia**. |
 
-Una operación que ya está en curso nunca se interrumpe; el bloqueo solo aplica a operaciones nuevas.
+Una operación que ya está en curso no se interrumpe. Comprueba también que a 330 y 380 px se puedan leer los avisos y los campos, y que la tabla se pueda desplazar dentro de su propio contenedor.
+
+## Diagnóstico de conexión desde Illustrator
+
+Si **Activar licencia** muestra el aviso de conexión, pulsa **Probar conexión** en la misma pestaña. No hace falta escribir una clave: el botón hace un solo `GET /v1/keys` desde el panel CEP, sin cuerpo, firma ni datos de licencia o del equipo. No activa ni renueva la licencia.
+
+- **HTTP 200 (solo GET)**: el panel pudo leer la respuesta al GET. No confirma que el POST de activación ni su comprobación previa de CORS funcionen.
+- **Otro HTTP** (por ejemplo, 403 o 502): el panel pudo leer ese estado.
+- **Sin respuesta legible**: el panel no recibió un estado HTTP visible. El mensaje no distingue entre bloqueo de CORS, TLS u otro problema de red.
+- **Tiempo de espera agotado**: el panel no obtuvo una respuesta a tiempo. No reintenta automáticamente.
+
+Si también aparece una línea **Activación (POST)**, comparte con soporte solo esa línea y el resultado de **Probar conexión**. La línea del POST corresponde al último intento de activación y se borra al iniciar otro. No compartas la clave, identificadores del equipo, cabeceras ni cuerpos. Si Uvicorn tiene desactivado el registro de acceso, que no aparezca una línea nueva en sus logs no demuestra que la petición no haya llegado.
 
 ## 4b. Cómo se ve la pestaña Licencia (diseño amigable)
 
