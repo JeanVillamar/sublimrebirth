@@ -1,0 +1,50 @@
+---
+import Legal from "../layouts/Legal.astro";
+import { site } from "../config/site";
+const l = site.legal;
+---
+<Legal title="Reembolsos y cancelación" description="Política de reembolsos y cancelación de suscripciones de SublimRebirth.">
+  <h2>1. Resumen</h2>
+  <ul>
+    <li>Puedes cancelar tu suscripción cuando quieras.</li>
+    <li>El <strong>primer pago</strong> de un plan se reembolsa si lo pides dentro de los <strong>7 días</strong> siguientes al pago.</li>
+    <li>Las renovaciones no se reembolsan, pero cancelar evita las siguientes.</li>
+    <li>Cobros duplicados o fallas sin solución: reembolso en cualquier momento.</li>
+  </ul>
+
+  <h2>2. Cancelación</h2>
+  <p>Puedes cancelar en cualquier momento, sin penalidad. La licencia sigue activa hasta el final del período que ya pagaste y no se hacen más cobros. Cancelar no genera por sí solo un reembolso del período en curso. Para cancelar, usa el enlace de gestión de tu suscripción en Polar o escríbenos por correo o WhatsApp.</p>
+
+  <h2>3. Primer pago: 7 días</h2>
+  <p>Como ofrecemos una prueba gratis de 7 días, te invitamos a probar antes de comprar. Aun así, si pagaste por primera vez un plan (mensual o anual) y no estás conforme, puedes pedir el reembolso completo dentro de los 7 días siguientes a la fecha de pago, sin necesidad de justificar el motivo. Aplica al primer pago de cada plan.</p>
+
+  <h2>4. Renovaciones</h2>
+  <p>Las renovaciones automáticas no son reembolsables, salvo cobros duplicados, cobros posteriores a una cancelación que hiciste a tiempo, o los casos de la sección siguiente. Para evitar una renovación, cancela antes de la fecha de cobro.</p>
+
+  <h2>5. Cobros duplicados y fallas del producto</h2>
+  <p>Reembolsamos cuando:</p>
+  <ul>
+    <li>se te cobró dos veces el mismo período;</li>
+    <li>se te cobró después de cancelar a tiempo;</li>
+    <li>el producto no funciona como se describe y soporte no logró resolverlo en un plazo razonable.</li>
+  </ul>
+
+  <h2>6. Cómo solicitarlo</h2>
+  <p>Escríbenos a <a href={`mailto:${l.email}`}>{l.email}</a> o por WhatsApp al {l.whatsapp}, indicando el correo de la compra, la fecha, el plan, el medio de pago y la referencia del pedido. Respondemos normalmente en pocos días hábiles.</p>
+
+  <h2>7. Cómo se paga el reembolso</h2>
+  <ul>
+    <li><strong>Pagos con tarjeta (Polar):</strong> el reembolso lo ejecuta Polar a la tarjeta original. El tiempo en que aparece en tu estado de cuenta depende de Polar y de tu banco.</li>
+    <li><strong>PayPal:</strong> se devuelve a tu cuenta de PayPal.</li>
+    <li><strong>Transferencia bancaria:</strong> se devuelve por transferencia a la cuenta de origen.</li>
+  </ul>
+  <p>Si el proveedor de pago retiene comisiones no recuperables, te lo indicaremos antes de procesar el reembolso.</p>
+
+  <h2>8. Efecto sobre la licencia</h2>
+  <p>Un reembolso aprobado revoca la licencia asociada al pago. Deberás dejar de usar el software; tus archivos no se afectan.</p>
+
+  <h2>9. Tus derechos como consumidor</h2>
+  <p>Esta política es adicional a los derechos que la ley ecuatoriana te reconoce como consumidor, y no los limita.</p>
+
+  <p>Ver también: <a href="/terminos">Términos y condiciones</a> · <a href="/licencia">Licencia de software</a> · <a href="/privacidad">Privacidad</a>.</p>
+</Legal>

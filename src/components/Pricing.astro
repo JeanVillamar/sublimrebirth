@@ -85,6 +85,7 @@ const helpHref = whatsappLink(pricing.helpMessage);
       <div class="flex flex-col gap-2">
         <p class="tag text-bone">{pricing.payments.methods.join(' · ')}</p>
         <p class="text-sm text-ash">{pricing.payments.note}</p>
+        <p class="text-sm text-ash">Al comprar aceptas los <a href="/terminos" class="underline decoration-ember underline-offset-4 hover:text-bone">Términos</a> y la <a href="/reembolsos" class="underline decoration-ember underline-offset-4 hover:text-bone">Política de reembolsos</a>.</p>
       </div>
       <a href={helpHref} target="_blank" rel="noopener noreferrer" class="tag w-fit text-bone underline decoration-ember underline-offset-4 hover:text-ember">{pricing.helpLabel} →</a>
     </div>

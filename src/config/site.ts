@@ -52,9 +52,26 @@ export const site = {
     mode: 'Ahorro de material',
   },
 
-  legal:
+  /** Short trademark disclaimer shown in the Compatibility section. */
+  disclaimer:
     'Adobe e Illustrator son marcas de Adobe Inc. CorelDRAW es marca de Corel Corporation. SublimRebirth es un desarrollo independiente sin afiliación oficial con dichas compañías.',
+  /**
+   * Legal identity of the seller, rendered in /terminos, /licencia, /privacidad and /reembolsos.
+   * Replace every 'PENDIENTE' before going to production (a build-time warning reminds you).
+   */
+  legal: {
+    ownerName: 'Jean Villamar',
+    ruc: '0951656735001',
+    city: 'Guayaquil, Ecuador',
+    email: contact.email,
+    whatsapp: contact.whatsappDisplay,
+    lastUpdated: '2026-12-08',
+  },
 } as const;
+
+if ([site.legal.ownerName, site.legal.ruc].some((v: string) => v === 'PENDIENTE')) {
+  console.warn('[legal] ownerName/ruc siguen en PENDIENTE en src/config/site.ts: complétalos antes de publicar.');
+}
 
 export type BillingPeriod = 'monthly' | 'yearly';
 

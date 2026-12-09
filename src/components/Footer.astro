@@ -5,12 +5,12 @@ const year = new Date().getFullYear();
 ---
 <footer class="border-t border-line bg-ink-2">
   <div class="shell grid gap-10 py-14 md:grid-cols-12">
-    <div class="flex flex-col gap-3 md:col-span-4">
+    <div class="flex flex-col gap-3 md:col-span-3">
       <span class="brand-mark h-14 text-bone" aria-hidden="true" set:html={logoSvg} />
       <span class="display text-4xl">{site.name}</span>
       <span class="tag">{site.version} · Plugin de automatización para sublimación textil</span>
     </div>
-    <dl class="flex flex-col gap-3 md:col-span-3">
+    <dl class="flex flex-col gap-3 md:col-span-2">
       <dt class="tag text-bone">Compatibilidad</dt>
       <dd class="text-sm text-ash">{site.platforms.illustrator.name} — {site.platforms.illustrator.status}</dd>
       <dd class="text-sm text-ash">{site.platforms.coreldraw.name} — {site.platforms.coreldraw.status}</dd>
@@ -21,6 +21,13 @@ const year = new Date().getFullYear();
       <a href="#rendimiento" class="text-sm text-ash hover:text-bone">Rendimiento</a>
       <a href="#como-funciona" class="text-sm text-ash hover:text-bone">Cómo funciona</a>
       <a href="#precios" class="text-sm text-ash hover:text-bone">Precios</a>
+    </nav>
+    <nav class="flex flex-col gap-3 md:col-span-2" aria-label="Legal">
+      <span class="tag text-bone">Legal</span>
+      <a href="/terminos" class="text-sm text-ash hover:text-bone">Términos y condiciones</a>
+      <a href="/licencia" class="text-sm text-ash hover:text-bone">Licencia de software</a>
+      <a href="/privacidad" class="text-sm text-ash hover:text-bone">Privacidad</a>
+      <a href="/reembolsos" class="text-sm text-ash hover:text-bone">Reembolsos</a>
     </nav>
     <address class="flex flex-col gap-3 not-italic md:col-span-3" aria-label="Contacto">
       <span class="tag text-bone">Contacto</span>
