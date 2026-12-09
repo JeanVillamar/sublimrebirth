@@ -165,7 +165,7 @@ export const pricing = {
     message: 'Hola, quiero la prueba gratis de 7 días de SublimRebirth.',
   },
   payments: {
-    methods: ['Tarjeta de crédito/débito', 'PayPal', 'Transferencia bancaria (Ecuador)'],
+    methods: ['Tarjeta de crédito/débito internacional', 'Tarjeta en Ecuador con PayPhone', 'Transferencia bancaria (Ecuador)'],
     note: 'Pagos nacionales e internacionales. El plan anual también se paga con tarjeta. Activación de la licencia al confirmar el pago.',
   },
   helpLabel: '¿Tienes dudas? Escríbenos',
