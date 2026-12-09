@@ -33,3 +33,9 @@
 
 ## Next step
 Set `links.getPlugin` and production domain in `src/config/site.ts` / `astro.config.mjs`.
+
+## T11 Competitive repricing + free trial (2026-12-08)
+- Owner approved new prices after comparing with Aimari Studio (aimaristudio.com/precios: $7.99/$12.99/$18.99, free tier):
+  Individual $9.99/mo or $99.90/yr; Taller $17.99/mo or $179.90/yr; Fábrica custom. Added "Sin límites diarios de generación",
+  7-day free trial box (WhatsApp request; trial license issued manually from the admin panel), annual-by-card note.
+- Evidence: astro check 0 errors / build Complete; dist has $9.99/$99.90/$17.99/$179.90; Playwright (Docker) no overflow at 1280/390; trial CTA href = wa.me with trial message; screenshots reviewed.

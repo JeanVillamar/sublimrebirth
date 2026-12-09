@@ -2,7 +2,7 @@
 import { pricing, planHref, whatsappLink } from '../config/site';
 import SectionHead from './SectionHead.astro';
 
-const fmt = (n: number) => `$${n}`;
+const fmt = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 const helpHref = whatsappLink(pricing.helpMessage);
 ---
 <section id="precios" class="relative overflow-hidden border-t border-line py-24 md:py-36" aria-labelledby="precios-title" data-pricing data-billing="monthly">
@@ -71,6 +71,14 @@ const helpHref = whatsappLink(pricing.helpMessage);
         </li>
       ))}
     </ul>
+
+    <div class="mb-12 flex flex-col items-start justify-between gap-5 border border-ember/60 p-6 md:flex-row md:items-center md:p-8" data-reveal>
+      <div class="flex flex-col gap-2">
+        <span class="tag text-ember">{pricing.trial.label}</span>
+        <p class="max-w-xl text-bone">{pricing.trial.text}</p>
+      </div>
+      <a href={whatsappLink(pricing.trial.message)} target="_blank" rel="noopener noreferrer" class="btn btn-primary shrink-0"><span>{pricing.trial.cta}</span><span class="arrow" aria-hidden="true">→</span></a>
+    </div>
 
     <div class="flex flex-col gap-6 border-t border-line pt-8" data-reveal>
       <p class="max-w-2xl text-ash">{pricing.comparisonNote}</p>
