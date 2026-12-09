@@ -123,7 +123,7 @@ export const pricing = {
       name: 'Individual',
       seats: '1 computadora',
       price: { monthly: 9.99, yearly: 99.9 },
-      checkoutUrl: { monthly: checkoutLink('polar_cl_WWPSGsXJQX0CNmdfeLAyiF7JPJ4hBScFZrJTj3V5ang'), yearly: checkoutLink('polar_cl_0WIGmq83ppEpKvCw3F7y088bvg3OVXViN1EKR2QPbq2') },
+      checkoutUrl: { monthly: checkoutLink('polar_cl_eEmqpiIY6FH5mP8asbxWxT0a2YlL2G3p0lPFN1MYGFI'), yearly: checkoutLink('polar_cl_BkD4u97d6GJrgQDucytvsxuHv0eNAXQKWOfyu1YoYTE') },
       ctaLabel: 'Elegir Individual',
       features: [
         'Generación automática de uniformes desde la lista del pedido (nombres y números)',
@@ -143,7 +143,7 @@ export const pricing = {
       featured: true,
       badge: 'Más elegido',
       price: { monthly: 17.99, yearly: 179.9 },
-      checkoutUrl: { monthly: checkoutLink('polar_cl_aubGvOAQALUXYuZBzDf4HzOLETLxZlZ8bKew117rsqh'), yearly: checkoutLink('polar_cl_2Rb9SdRcSR51ccFOUIsqV7utLJUJGe9v9r2iT2otdyf') },
+      checkoutUrl: { monthly: checkoutLink('polar_cl_a2YrSc52OVy0bBhitMcoHe5Slemb4MriOaD8w4MiuPI'), yearly: checkoutLink('polar_cl_X0bdPR7vtvtussg0XTD3erNgX2P3pAIlrRpmU2hjj16') },
       ctaLabel: 'Elegir Taller',
       featuresIntro: 'Todo lo de Individual, y además:',
       features: [
