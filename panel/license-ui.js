@@ -36,7 +36,7 @@
  function describe(st,now){
   var s=st.state,hasAct=!!st.keyLast4,until=st.until||0,reason=st.reason||'',
    v={showActivate:!hasAct,showStatus:s!=='not_activated',showCheck:hasAct,showDeactivate:hasAct,checkPrimary:true,checkLabel:'Comprobar ahora',
-    welcome:s==='not_activated'?'Activa tu licencia':'Activa de nuevo tu licencia',tone:'info',icon:ICONS.info,badge:'',explain:'',plan:'',expiry:'',remaining:'',devices:'',checked:''};
+    welcome:s==='not_activated'?'Activa tu licencia':'Activa de nuevo tu licencia',tone:'info',icon:ICONS.info,badge:'',explain:'',plan:'',expiry:'',remaining:'',devices:'',checked:'',usage:''};
   function set(tone,badge,explain){v.tone=tone;v.icon=ICONS[tone==='ok'?'ok':tone==='warn'?'warn':'bad'];v.badge=badge;v.explain=explain||'';}
   if(s==='valid'){set('ok','Activa','');v.checkPrimary=false;}
   else if(s==='valid_offline')set('warn','Sin conexión, funciona hasta '+formatLongDate(until),'Puedes seguir trabajando hasta '+formatLongDate(until)+'. Conéctate a internet para renovar.');
@@ -56,10 +56,14 @@
     var n=daysLeft(st.licenseExpiresAt,now);
     v.remaining=n===0?'Vence hoy':n===1?'Queda 1 día':'Quedan '+n+' días';
    }
+   if(st.usage&&(s==='valid'||s==='valid_offline'))v.usage=usageText(st.usage.remaining);
    if(st.maxDevices)v.devices='Equipos permitidos: '+st.maxDevices;
    if(st.lastCheckAt)v.checked='Comprobada '+relativeTime(st.lastCheckAt,now);
   }
   return v;
+ }
+ function usageText(n){
+  return n<=0?'Ya usaste tus generaciones gratis de hoy.':n===1?'Te queda 1 generación gratis hoy.':'Te quedan '+n+' generaciones gratis hoy.';
  }
  function friendlyError(r){
   var c=r&&r.code,names=[],i,m;

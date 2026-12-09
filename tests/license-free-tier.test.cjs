@@ -1,0 +1,186 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const nacl=require('../panel/vendor/nacl-fast.min.js');
+const L=require('../panel/license.js');
+const U=require('../panel/license-ui.js');
+
+const T0=1800000000;
+const KEY='SUBF-ABCD-EFGH-JKMN-PQRS';
+const signer=nacl.sign.keyPair.fromSeed(new Uint8Array(32).fill(7));
+const pinned={ktest:L.b64uEncode(signer.publicKey)};
+const FREE_FEATURES={panel:true,daily_generations:2,material_saving:false,custom_models:false};
+const PAID_FEATURES={panel:true,daily_generations:null,material_saving:true,custom_models:true};
+function utf8(s){return new Uint8Array(Buffer.from(s,'utf8'));}
+function mkLease(over){
+  const p=Object.assign({v:1,kid:'ktest',license_id:'lic_1',plan:'individual',features:[],device_id:'',activation_id:'act_1',
+    issued_at:T0,not_before:T0,lease_expires_at:T0+7*86400,license_expires_at:T0+90*86400,grace:'none',status:'active',server_time:T0},over||{});
+  const raw=utf8(JSON.stringify(p));
+  return L.b64uEncode(raw)+'.'+L.b64uEncode(nacl.sign.detached(raw,signer.secretKey));
+}
+function memStorage(){const m={};return {getItem:k=>(k in m?m[k]:null),setItem:(k,v)=>{m[k]=String(v);},removeItem:k=>{delete m[k];},_m:m};}
+function mkEnv(){
+  const env={now:T0,storage:memStorage(),reqs:[],queue:[]};
+  env.transport={send(req,cb){env.reqs.push(req);const r=env.queue.shift();if(!r)return cb({kind:'network'});if(r.err)return cb(r.err);cb(null,r);}};
+  env.client=L.createClient({storage:env.storage,transport:env.transport,clock:()=>env.now,pinnedKeys:pinned,appVersion:'0.9.3'});
+  env.json=(status,obj)=>({status,body:JSON.stringify(obj)});
+  env.call=(fn,...a)=>{let out;fn.apply(env.client,a.concat([r=>{out=r;}]));return out;};
+  env.activate=(over,lic)=>{
+    env.queue.push({status:200,body:JSON.stringify({activation_id:'act_1',lease:mkLease(Object.assign({device_id:env.client.getDevice().deviceId},over||{})),
+      license:Object.assign({plan:'individual',plan_name:'Individual',max_devices:1,expires_at:T0+90*86400,status:'active'},lic||{}),server_time:env.now})});
+    const r=env.call(env.client.activate,KEY,'PC');assert.equal(r.ok,true);env.reqs.length=0;
+  };
+  return env;
+}
+const freeEnv=()=>{const e=mkEnv();e.activate({plan:'free',features:FREE_FEATURES},{plan:'free',plan_name:'Free'});return e;};
+const paidEnv=(features)=>{const e=mkEnv();e.activate({features:features===undefined?PAID_FEATURES:features});return e;};
+const stateOf=e=>e.client.status();
+const MATERIAL_MSG='El modo ahorro de material está disponible en los planes Individual y Taller.';
+
+/* ---- feature gating (pure) ---- */
+test('free lease blocks material-saving generation actions only for mode material',()=>{
+  const st=stateOf(freeEnv());
+  for(const action of ['reviewOrder','generateOrder']){
+    const b=L.featureBlock(action,st,{mode:'material'});
+    assert.equal(b.feature,'material_saving');assert.match(b.message,new RegExp(MATERIAL_MSG));assert.match(b.message,/sublimrebirth\.com\/#precios|planes/i);
+    assert.equal(L.featureBlock(action,st,{mode:'fast'}),null);
+    assert.equal(L.featureBlock(action,st,{mode:'player'}),null);
+    assert.equal(L.featureBlock(action,st,{mode:'section'}),null);
+  }
+});
+test('free lease blocks creating, editing and importing custom models but not using saved ones',()=>{
+  const st=stateOf(freeEnv());
+  for(const a of ['newModel','editModel','captureModel','saveModel','removeModelSize','removeModelPiece','importModel']){
+    const b=L.featureBlock(a,st,{});assert.equal(b&&b.feature,'custom_models',a);assert.match(b.message,/Individual y Taller/);
+  }
+  for(const a of ['useModel','defaultModel','modelStatus','orderStatus','preview','loadCsv','restoreJob','protect','unprotect','assign'])assert.equal(L.featureBlock(a,st,{}),null,a);
+});
+test('FREE_ACTIONS are never feature-blocked, whatever the plan',()=>{
+  const st=stateOf(freeEnv());
+  for(const a of L.FREE_ACTIONS){assert.equal(L.featureBlock(a,st,{mode:'material'}),null,a);assert.equal(L.isActionAllowed(a,st),true,a);}
+});
+test('paid, explicit-true and old leases (features missing or an array) are never feature-blocked',()=>{
+  const cases=[paidEnv(),paidEnv([]),paidEnv(null),paidEnv({panel:true})];
+  for(const e of cases){
+    const st=stateOf(e);
+    for(const a of ['reviewOrder','generateOrder'])assert.equal(L.featureBlock(a,st,{mode:'material'}),null);
+    for(const a of ['newModel','saveModel','importModel','editModel'])assert.equal(L.featureBlock(a,st,{}),null);
+    assert.equal(e.client.isLimited(),false);
+  }
+});
+test('evaluateState exposes plan name Gratis for the free plan and normalized features',()=>{
+  const st=stateOf(freeEnv());
+  assert.equal(st.state,'valid');assert.equal(st.planName,'Gratis');
+  assert.deepEqual(st.features,{dailyGenerations:2,materialSaving:false,customModels:false});
+  assert.equal(U.describe(st,T0).plan,'Gratis');
+  const paid=stateOf(paidEnv());assert.equal(paid.features.dailyGenerations,null);assert.equal(paid.planName,'Individual');
+});
+
+/* ---- request id ---- */
+test('request ids are 16-64 chars of [A-Za-z0-9_-] and differ between calls',()=>{
+  const e=freeEnv();const a=L.makeRequestId(),b=L.makeRequestId();
+  for(const id of [a,b]){assert.match(id,/^[A-Za-z0-9_-]{16,64}$/);}
+  assert.notEqual(a,b);
+  assert.match(L.makeRequestId(n=>new Uint8Array(n)),/^[A-Za-z0-9_-]{16,64}$/);
+  e.queue.push(e.json(200,{allowed:true,unlimited:false,limit:2,remaining:1,resets_at_ts:T0+3600,server_time:T0}));
+  const r=e.call(e.client.consumeGeneration);
+  assert.match(r.requestId,/^[A-Za-z0-9_-]{16,64}$/);
+});
+
+/* ---- consume ---- */
+test('consume sends a device-signed POST with only activation_id, request_id and action',()=>{
+  const e=freeEnv();
+  e.queue.push(e.json(200,{allowed:true,unlimited:false,limit:2,remaining:1,resets_at:'x',resets_at_ts:T0+3600,server_time:T0}));
+  const r=e.call(e.client.consumeGeneration);
+  assert.equal(r.ok,true);assert.equal(r.remaining,1);assert.equal(r.limit,2);
+  assert.equal(e.reqs.length,1);const q=e.reqs[0];
+  assert.deepEqual([q.method,q.path],['POST','/v1/usage/consume']);
+  const body=JSON.parse(q.body);assert.deepEqual(Object.keys(body).sort(),['action','activation_id','request_id']);
+  assert.equal(body.action,'generate');assert.equal(body.activation_id,'act_1');assert.equal(body.request_id,r.requestId);
+  const msg=L.canonicalString('POST','/v1/usage/consume',q.body,q.headers['X-Timestamp'],q.headers['X-Nonce']);
+  assert.equal(nacl.sign.detached.verify(utf8(msg),L.b64uDecode(q.headers['X-Signature']),e.client.getDevice().publicKey),true);
+  assert.equal(q.headers['X-Device-Id'],e.client.getDevice().deviceId);
+});
+test('consume remaining is stored and shown as "Te quedan N generaciones gratis hoy"',()=>{
+  const e=freeEnv();
+  e.queue.push(e.json(200,{allowed:true,unlimited:false,limit:2,remaining:1,resets_at_ts:T0+3600,server_time:T0}));
+  e.call(e.client.consumeGeneration);
+  assert.equal(U.describe(stateOf(e),T0).usage,'Te queda 1 generación gratis hoy.');
+  e.queue.push(e.json(200,{usage:{limit:2,remaining:2,resets_at_ts:T0+3600},server_time:T0}));
+  e.call(e.client.refreshUsage);
+  assert.equal(U.describe(stateOf(e),T0).usage,'Te quedan 2 generaciones gratis hoy.');
+});
+test('unlimited plans never call consume',()=>{
+  for(const e of [paidEnv(),paidEnv([])]){
+    const r=e.call(e.client.consumeGeneration);
+    assert.equal(r.ok,true);assert.equal(r.unlimited,true);assert.equal(e.reqs.length,0);
+    assert.equal(e.call(e.client.refundGeneration,'abcdefghijklmnop').ok,true);assert.equal(e.reqs.length,0);
+    assert.equal(e.call(e.client.refreshUsage).ok,true);assert.equal(e.reqs.length,0);
+  }
+});
+test('daily limit (429) is reported without touching the license state or lease',()=>{
+  const e=freeEnv();const before=e.storage._m['subliflow.license.v1'];
+  e.queue.push(e.json(429,{error:{code:'daily_limit_reached',message:'x',limit:2,remaining:0,resets_at:'x',resets_at_ts:T0+3600}}));
+  const r=e.call(e.client.consumeGeneration);
+  assert.equal(r.ok,false);assert.equal(r.code,'daily_limit_reached');assert.equal(r.remaining,0);
+  assert.equal(r.message,'Usaste tus 2 generaciones gratis de hoy. Se renuevan a las 00:00 (hora de Ecuador).');
+  const st=stateOf(e);assert.equal(st.state,'valid');assert.equal(st.reason,'');
+  const rec=JSON.parse(e.storage._m['subliflow.license.v1']);
+  assert.equal(rec.lease,JSON.parse(before).lease);assert.equal(rec.denied,null);
+  assert.equal(U.describe(st,T0).usage,'Ya usaste tus generaciones gratis de hoy.');
+});
+test('network error and 5xx on a limited plan block generation with an internet-required message',()=>{
+  for(const res of [{err:{kind:'network'}},{err:{kind:'timeout'}},{status:502,body:'bad gateway'},{status:500,body:'{"error":{"code":"server_error"}}'}]){
+    const e=freeEnv();e.queue.push(res);
+    const r=e.call(e.client.consumeGeneration);
+    assert.equal(r.ok,false);assert.equal(r.code,'service_unavailable');
+    assert.match(r.message,/plan gratis necesita internet/);
+    assert.equal(stateOf(e).state,'valid');
+  }
+});
+test('other consume errors block generation without clearing the lease',()=>{
+  const e=freeEnv();e.queue.push(e.json(403,{error:{code:'license_suspended',message:'x'}}));
+  const r=e.call(e.client.consumeGeneration);
+  assert.equal(r.ok,false);assert.equal(r.code,'license_suspended');
+  assert.equal(stateOf(e).state,'valid');
+});
+
+/* ---- refund ---- */
+test('refund posts the same request_id, signed, and updates remaining; errors are ignored',()=>{
+  const e=freeEnv();
+  e.queue.push(e.json(200,{allowed:true,unlimited:false,limit:2,remaining:1,resets_at_ts:T0+3600,server_time:T0}));
+  const c=e.call(e.client.consumeGeneration);
+  e.queue.push(e.json(200,{refunded:true,unlimited:false,limit:2,remaining:2,resets_at_ts:T0+3600,server_time:T0}));
+  const r=e.call(e.client.refundGeneration,c.requestId);
+  assert.equal(r.ok,true);assert.equal(r.remaining,2);
+  const q=e.reqs[1];assert.deepEqual([q.method,q.path],['POST','/v1/usage/refund']);
+  assert.deepEqual(JSON.parse(q.body),{activation_id:'act_1',request_id:c.requestId});
+  assert.equal(U.describe(stateOf(e),T0).usage,'Te quedan 2 generaciones gratis hoy.');
+  e.queue.push(e.json(409,{error:{code:'refund_window_expired',message:'x'}}));
+  const bad=e.call(e.client.refundGeneration,c.requestId);
+  assert.equal(bad.ok,false);assert.equal(stateOf(e).state,'valid');
+  e.queue.push({err:{kind:'network'}});assert.equal(e.call(e.client.refundGeneration,c.requestId).ok,false);
+});
+
+/* ---- status usage ---- */
+test('refreshUsage uses a signed GET /v1/status (query not signed) and reads the usage block',()=>{
+  const e=freeEnv();
+  e.queue.push(e.json(200,{activation:{id:'act_1'},license:{},usage:{limit:2,remaining:0,resets_at:'x',resets_at_ts:T0+3600},server_time:T0}));
+  const r=e.call(e.client.refreshUsage);assert.equal(r.ok,true);assert.equal(r.remaining,0);
+  const q=e.reqs[0];assert.deepEqual([q.method,q.path,q.query,q.body],['GET','/v1/status','?activation_id=act_1','']);
+  const msg=L.canonicalString('GET','/v1/status','',q.headers['X-Timestamp'],q.headers['X-Nonce']);
+  assert.equal(nacl.sign.detached.verify(utf8(msg),L.b64uDecode(q.headers['X-Signature']),e.client.getDevice().publicKey),true);
+  assert.equal(U.describe(stateOf(e),T0).usage,'Ya usaste tus generaciones gratis de hoy.');
+});
+test('stale usage after the reset time is not displayed',()=>{
+  const e=freeEnv();
+  e.queue.push(e.json(200,{allowed:true,unlimited:false,limit:2,remaining:1,resets_at_ts:T0+3600,server_time:T0}));
+  e.call(e.client.consumeGeneration);
+  e.now=T0+7200;assert.equal(U.describe(stateOf(e),e.now).usage,'');
+});
+test('the xhr transport appends the query to the URL',()=>{
+  const original=global.XMLHttpRequest;let url;
+  global.XMLHttpRequest=class{open(m,u){url=u;}setRequestHeader(){}send(){}};
+  try{L.createXhrTransport('https://example.invalid',1000).send({method:'GET',path:'/v1/status',query:'?activation_id=act_1',headers:{},body:''},()=>{});}
+  finally{if(original===undefined)delete global.XMLHttpRequest;else global.XMLHttpRequest=original;}
+  assert.equal(url,'https://example.invalid/v1/status?activation_id=act_1');
+});
