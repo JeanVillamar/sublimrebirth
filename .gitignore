@@ -41,3 +41,9 @@ Thumbs.db
 
 # Local interface fonts (SIL Open Font License, licenses alongside).
 !panel/assets/fonts/*.ttf
+
+# Local Pi runtime state
+.atl/
+
+# Owner local artwork (not part of the plugin)
+/logo.jpeg
