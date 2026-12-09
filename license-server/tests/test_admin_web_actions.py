@@ -303,3 +303,11 @@ def test_regenerate_key_refused_for_revoked_and_unknown(logged, db_, lic):
     assert db_.execute("SELECT key_hash FROM licenses WHERE id=?", (lic["id"],)).fetchone()[0] == \
         security.hash_key(PEPPER, lic["key"])
     assert logged.get("/licenses/lic_nope/regenerate-key").status_code == 404
+
+
+def test_issue_free_license_without_expiry_gets_long_expiry(logged, db_, lic):
+    data, _ = issue_form(logged, lic["cid"], plan="free")
+    r = logged.post("/licenses/new", data={**data, "csrf_token": logged.csrf("/licenses/new")})
+    assert r.status_code == 200, r.text[:300]
+    row = db_.execute("SELECT expires_at, plan_code FROM licenses ORDER BY id DESC LIMIT 1").fetchone()
+    assert row["plan_code"] == "free" and row["expires_at"] == T0 + 3650 * DAY

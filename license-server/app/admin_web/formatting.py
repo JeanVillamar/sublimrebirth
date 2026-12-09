@@ -1,6 +1,8 @@
 """Jinja filters: dates in UTC, Spanish status labels, short ids."""
 from __future__ import annotations
 
+import json
+
 import time
 
 STATUS_ES = {"active": "Activa", "suspended": "Suspendida", "revoked": "Revocada", "expired": "Vencida",
@@ -28,7 +30,16 @@ def effective_status(status: str, expires_at: int, now: int) -> str:
     return "expired" if status == "active" and expires_at <= now else status
 
 
+def _features(raw):
+    try:
+        data = json.loads(raw or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def install(env) -> None:
+    env.filters["fromjson"] = _features
     env.filters["fdate"] = fdate
     env.filters["fdatetime"] = fdatetime
     env.filters["status_es"] = lambda s: STATUS_ES.get(s, s)

@@ -123,3 +123,8 @@ def test_audit_is_paginated(logged, web_app):
 def test_plans_list(logged):
     t = logged.get("/plans").text
     assert "individual" in t.lower() and "dispositivos" in t.lower()
+
+
+def test_plans_page_shows_features(logged):
+    t = logged.get("/plans").text
+    assert "Gratis" in t and "2 por día" in t and "Ilimitadas" in t

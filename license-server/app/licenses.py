@@ -33,6 +33,9 @@ def issue_license(conn, settings, customer_id, plan_code, period, expires_at, no
 
 
 PERIOD_SECONDS = {"monthly": 30 * 86400, "annual": 365 * 86400}
+# Free licenses do not expire in practice; the quota, not the expiry, is what limits them.
+FREE_PLAN_CODE = "free"
+FREE_LICENSE_SECONDS = 3650 * 86400
 
 
 def _get(conn, public_id):

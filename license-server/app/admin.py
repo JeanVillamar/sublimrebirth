@@ -50,7 +50,7 @@ def build_parser():
     i.add_argument("--customer", type=int, required=True)
     i.add_argument("--plan", required=True)
     i.add_argument("--period", required=True)
-    i.add_argument("--expires", required=True, help="YYYY-MM-DD or +Nd")
+    i.add_argument("--expires", help="YYYY-MM-DD or +Nd (optional for the free plan: defaults to 10 years)")
     lg.add_parser("list")
     lg.add_parser("show").add_argument("license")
     lg.add_parser("regenerate-key").add_argument("license")
@@ -207,7 +207,12 @@ def licenses_cmd(args, cmd, conn, settings, now, out):
             raise AdminError(f"unknown plan: {args.plan}")
         if conn.execute("SELECT 1 FROM customers WHERE id=?", (args.customer,)).fetchone() is None:
             raise AdminError(f"unknown customer: {args.customer}")
-        exp = parse_expires(args.expires, now)
+        if args.expires is None and args.plan == licenses.FREE_PLAN_CODE:
+            exp = now + licenses.FREE_LICENSE_SECONDS
+        elif args.expires is None:
+            raise AdminError("--expires is required (only the free plan defaults)")
+        else:
+            exp = parse_expires(args.expires, now)
         r = licenses.issue_license(conn, settings, args.customer, args.plan, args.period, exp, now, ACTOR)
         _w(out, "license:", r["public_id"], "expires_at:", fmt_ts(exp))
         _w(out, "LICENSE KEY (shown only once, store it now):", r["key"])

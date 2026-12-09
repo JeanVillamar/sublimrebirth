@@ -29,7 +29,7 @@
   {{ field_error(errors, 'period') }}
   <label for="expires">Vence el (opcional)</label>
   <input id="expires" name="expires" type="date" value="{{ values.get('expires', '') }}">
-  <p class="hint">Si lo dejas vacío, vence en 30 días (mensual) o 365 días (anual) desde hoy.</p>
+  <p class="hint">Si lo dejas vacío, vence en 30 días (mensual) o 365 días (anual) desde hoy; el plan Gratis queda vigente 10 años.</p>
   {{ field_error(errors, 'expires') }}
   <p class="actions"><button type="submit" class="primary">Emitir licencia</button> <a class="button" href="/licenses">Cancelar</a></p>
 </form>

@@ -24,6 +24,10 @@ Every error is `{"error": {"code": "<stable_code>", "message": "<human text>", .
 | `replayed_nonce` | 401 | nonce already used by this device within its TTL. |
 | `clock_rollback_detected` | 409 | request time earlier than the last accepted one by > 60 s; includes `server_time`. |
 | `rate_limited` | 429 | `Retry-After` header (seconds). |
+| `daily_limit_reached` | 429 | free-plan daily quota used up; extra fields `limit`, `remaining` (0), `resets_at`, `resets_at_ts`. Not a license problem: keep the lease and everything else working. |
+| `refund_window_expired` | 409 | the usage was consumed more than 10 minutes ago. |
+| `request_refunded` | 409 | consume retried with a `request_id` that was already refunded; use a new one. |
+| `usage_not_found` | 404 | refund for a `request_id` unknown to this license/activation. |
 | `bad_request` | 422 | body failed validation. |
 | `not_found` | 404 | unknown route. |
 | `server_error` | 500 | unexpected failure. Clients treat any 5xx as "service unavailable". |
@@ -33,7 +37,7 @@ Every error is `{"error": {"code": "<stable_code>", "message": "<human text>", .
 The client generates an Ed25519 keypair on first run. `device_pub` is the raw 32-byte public key, base64url (no padding).
 `device_id = hex(sha256(raw public key))`.
 
-Every `activate`, `renew`, `deactivate` and `status` request carries:
+Every `activate`, `renew`, `deactivate`, `status`, `usage/consume` and `usage/refund` request carries:
 
 | header | value |
 |---|---|
@@ -89,7 +93,34 @@ Frees the seat immediately; idempotent. Transfer to a new PC = deactivate old, a
 
 ### GET /v1/status?activation_id=act_...
 Device proof over an empty body. `200 {"activation":{id,status,created_at,last_renewed_at},"license":{...},"active_devices":n,"server_time":...}`.
+`usage` = `{limit, remaining, resets_at, resets_at_ts}` for today (all `null` on unlimited plans).
 Informational: does not issue a lease and does not refuse suspended/revoked licenses (it reports their state).
+
+### POST /v1/usage/consume
+Daily generation quota. Body (device proof as for `renew`):
+```json
+{"activation_id":"act_...","request_id":"<16-64 chars [A-Za-z0-9_-], client generated>","action":"generate"}
+```
+`action` is a whitelisted short code (`generate`). The license must be active, not expired/suspended/revoked and the
+activation must belong to the signing device. Plans whose `features.daily_generations` is `null` (or absent) are
+unlimited and nothing is counted: `200 {"allowed":true,"unlimited":true,"server_time":...}`.
+For limited plans (`free`: 2/day) the server counts non-refunded usages of the **license** for the current day in
+`America/Guayaquil` (midnight UTC-5, not UTC):
+```json
+{"allowed":true,"unlimited":false,"limit":2,"remaining":1,"resets_at":"2027-01-16T00:00:00-05:00","resets_at_ts":1800075600,"server_time":1800000000}
+```
+At the limit: `429` with error code `daily_limit_reached` (fields `limit`, `remaining: 0`, `resets_at`, `resets_at_ts`).
+Idempotent: the same `request_id` returns the original result and never counts twice (a `request_id` that was
+refunded answers `409 request_refunded`). The check-and-insert is atomic (`BEGIN IMMEDIATE`), so parallel requests
+cannot exceed the limit. Consume/refund churn is capped at 10x the limit of attempts per day. Only counters are stored
+(license, activation, request id, day, action, status, timestamps); no design or order data, and no audit row per call.
+
+### POST /v1/usage/refund
+Body `{"activation_id":"act_...","request_id":"..."}`, device proof. Marks a consumed usage of this activation as
+refunded if it was consumed within the last 10 minutes (use when applying the generation failed).
+`200 {"refunded":true,"unlimited":false,"limit":2,"remaining":2,"resets_at":...,"resets_at_ts":...,"server_time":...}`.
+Idempotent (a second refund returns the same success, window not re-checked). Errors: `usage_not_found` (404),
+`refund_window_expired` (409). On unlimited plans: `200 {"refunded":false,"unlimited":true,...}`.
 
 ## Lease (signed permit)
 
@@ -101,7 +132,7 @@ Payload (keys sorted, compact JSON):
 | `v` | format version (1) |
 | `kid` | signing key id; look it up in `/v1/keys` |
 | `license_id` | opaque license id (not the key) |
-| `plan`, `features` | plan code and feature flags |
+| `plan`, `features` | plan code and feature flags: `panel`, `daily_generations` (int or `null` = unlimited), `material_saving`, `custom_models`. Free: `{panel:true, daily_generations:2, material_saving:false, custom_models:false}` |
 | `device_id`, `activation_id` | binding; the client must check `device_id` equals its own |
 | `issued_at`, `not_before` | server time at issue |
 | `lease_expires_at` | `min(issued_at + LEASE_TTL_SECONDS, license_expires_at)`; default TTL 7 days |

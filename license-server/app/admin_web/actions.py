@@ -107,6 +107,8 @@ def register(app: FastAPI) -> None:
                 expires = _end_of_day(values["expires"])
                 if expires is None or expires <= now:
                     errors["expires"] = "Escribe una fecha futura válida (año-mes-día)."
+            elif values["plan"] == licenses.FREE_PLAN_CODE:
+                expires = now + licenses.FREE_LICENSE_SECONDS
             else:
                 expires = now + licenses.PERIOD_SECONDS[values["period"]]
         if errors:

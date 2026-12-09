@@ -30,7 +30,7 @@ def test_migrations_apply_twice_idempotently(tmp_path):
     assert first and second == []
     n = c.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
     assert n == len(first)
-    assert c.execute("SELECT COUNT(*) FROM plans").fetchone()[0] == 2  # seed not duplicated
+    assert c.execute("SELECT COUNT(*) FROM plans").fetchone()[0] == 3  # seed not duplicated
 
 
 def test_pragmas(conn):
@@ -40,7 +40,7 @@ def test_pragmas(conn):
 
 def test_seed_plans(conn):
     rows = {r["code"]: r["max_devices"] for r in conn.execute("SELECT * FROM plans")}
-    assert rows == {"individual": 1, "workshop": 3}
+    assert rows == {"individual": 1, "workshop": 3, "free": 1}
 
 
 def test_foreign_keys_enforced(conn):
