@@ -29,7 +29,7 @@ PayPhone Ecuador cards, manual bank transfer) to unlock paid plans, with automat
       paid plans get features {material_saving: true, custom_models: true, daily_generations: null}; features in the signed lease;
       quota endpoints (device-signed): consume (idempotent request_id, returns remaining) and refund (same request_id, short window);
       day boundary America/Guayaquil; audit; tests.
-- [ ] F2 Panel: gate actions by lease features (paid-only actions blocked with friendly upsell), free generation flow
+- [x] F2 Panel: gate actions by lease features (paid-only actions blocked with friendly upsell), free generation flow
       consume -> apply -> refund on failure, show "te quedan N generaciones hoy", free tier requires online to generate; tests.
 - [ ] F3 Server: free signup (email -> free license) + expiring download links served by the API from a downloads volume;
       abuse controls (rate limit, one free license per email/device); CORS for https://sublimrebirth.com.
@@ -46,6 +46,12 @@ F1, F2: delegated direct (one writer each, sequential; trigger: 2+ non-trivial f
   (new tests/test_usage.py + migration expectations). GREEN: `docker compose --profile test run --rm test` -> 250 passed
   (217 existing + 33 new). Limit reached = HTTP 429 `daily_limit_reached`; endpoints POST /v1/usage/consume and /refund;
   status response gained `usage`. No audit row per generation (by design). Free license expiry = 10 years.
+- F2 done (commits 87a353b license client, 7f421ca panel UI/dispatcher). Route: delegated direct, one writer. RED: license client tests
+  16 failed / 0 passed (tests/license-free-tier.test.cjs), panel tests 10 failed / 2 trivially passing (tests/panel-free-tier.test.cjs)
+  before any implementation. GREEN: panel suite 185 pass / 0 fail (157 existing + 28 new); server suite 250 passed.
+  Gating: material saving = mode 'material' on reviewOrder/generateOrder; custom models = newModel/editModel/captureModel/saveModel/
+  removeModelSize/removeModelPiece/importModel. Generation = generateOrder (host.jsx batch.render). Consume/refund/status-usage use
+  the shared device-signed send() (GET query not signed). Manual Illustrator/Windows test still pending (owner).
 
 ## Next step
-F2 (panel reads lease.features.daily_generations / material_saving / custom_models; consume/refund via signed calls).
+F3 (server: free signup + expiring download links).
