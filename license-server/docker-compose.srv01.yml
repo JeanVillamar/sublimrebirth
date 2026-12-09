@@ -12,12 +12,20 @@ services:
   api:
     image: subliflow-license:prod
     env_file: [/etc/subliflow-license/api.env]
-    environment: *srv01-env
-    secrets: [license_key_pepper]
+    # Payments/downloads (docs/PAGOS.md). POLAR_ENABLED=true, PUBLIC_BASE_URL and ALLOWED_ORIGINS go in api.env (non-secret).
+    environment:
+      <<: *srv01-env
+      DOWNLOADS_DIR: /srv/downloads
+      DOWNLOAD_LINK_SECRET_FILE: /run/secrets/download_link_secret
+      POLAR_WEBHOOK_SECRET_FILE: /run/secrets/polar_webhook_secret
+      POLAR_PRODUCT_MAP_FILE: /run/secrets/polar_product_map
+    secrets: [license_key_pepper, download_link_secret, polar_webhook_secret, polar_product_map]
     volumes:
       - license_data:/data
       - license_keys:/keys
       - /opt/kuskatech/backups/subliflow-license:/backups
+      # Installer(s) + downloads.json uploaded by the owner; the API only reads them.
+      - /opt/kuskatech/clients/subliflow-license/downloads:/srv/downloads:ro
   admin:
     image: subliflow-license:prod
     env_file: [/etc/subliflow-license/api.env]
@@ -64,3 +72,11 @@ secrets:
     file: /etc/subliflow-license/admin-password-hash
   admin_session_secret:
     file: /etc/subliflow-license/admin-session-secret
+  # Create each file (chmod 600/0400, readable by uid 10001) BEFORE `up`; compose refuses to start with a missing secret file.
+  # An empty polar-* file is fine while POLAR_ENABLED is not true.
+  download_link_secret:
+    file: /etc/subliflow-license/download-link-secret
+  polar_webhook_secret:
+    file: /etc/subliflow-license/polar-webhook-secret
+  polar_product_map:
+    file: /etc/subliflow-license/polar-products.json

@@ -8,6 +8,8 @@ x-env: &env
   TRUST_PROXY: ${TRUST_PROXY:-false}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   APP_ENV: ${APP_ENV:-dev}
+  DOWNLOADS_DIR: /srv/downloads
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:8080}
 
 services:
   api:
@@ -20,6 +22,8 @@ services:
       - license_data:/data
       - license_keys:/keys
       - license_backups:/backups
+      # Installers + downloads.json, read-only (docs/PAGOS.md). Empty volume = download links disabled.
+      - license_downloads:/srv/downloads:ro
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -99,3 +103,4 @@ volumes:
   license_data:
   license_keys:
   license_backups:
+  license_downloads:

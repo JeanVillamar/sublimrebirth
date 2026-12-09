@@ -14,6 +14,7 @@ class RateLimiter:
         self._buckets: dict[str, tuple[float, float]] = {}
         self._fails: dict[str, list[int]] = {}
         self._locked: dict[str, int] = {}
+        self._events: dict[str, list[int]] = {}
 
     def check_ip(self, ip: str, now: int) -> None:
         cap = float(self.s.rate_limit_ip_per_min)
@@ -50,3 +51,16 @@ class RateLimiter:
     def record_success(self, key_hash: str) -> None:
         with self._lock:
             self._fails.pop(key_hash, None)
+
+    def hit(self, scope: str, key: str, now: int, max_events: int, window: int) -> None:
+        """Sliding-window counter (e.g. signups per hour); raises rate_limited once max_events is reached."""
+        k = f"{scope}:{key}"
+        with self._lock:
+            hits = [t for t in self._events.get(k, []) if now - t < window]
+            if len(hits) >= max_events:
+                self._events[k] = hits
+                raise ApiError("rate_limited", "too many requests",
+                               headers={"Retry-After": str(max(1, window - (now - hits[0])))})
+            self._events[k] = hits + [now]
+            if len(self._events) > 20000:
+                self._events = {a: v for a, v in self._events.items() if v and now - v[-1] < window}

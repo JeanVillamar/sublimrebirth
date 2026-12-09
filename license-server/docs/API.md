@@ -28,6 +28,12 @@ Every error is `{"error": {"code": "<stable_code>", "message": "<human text>", .
 | `refund_window_expired` | 409 | the usage was consumed more than 10 minutes ago. |
 | `request_refunded` | 409 | consume retried with a `request_id` that was already refunded; use a new one. |
 | `usage_not_found` | 404 | refund for a `request_id` unknown to this license/activation. |
+| `already_registered` | 409 | `POST /v1/free/signup`: that email already has a free license. Its key is never shown again; contact support. |
+| `already_claimed` | 410 | `GET /v1/checkout/claim`: the key of this purchase was already shown once. Contact support (the owner can regenerate the key). |
+| `claim_expired` | 410 | the one-time reveal window (24 h) passed; the encrypted copy was destroyed. Contact support. |
+| `download_invalid` | 404 | download link tampered, not signed by this server, or pointing to a file not in the manifest. |
+| `download_expired` | 410 | download link past its expiry (24 h). |
+| `downloads_unavailable` | 503 | no manifest, installer missing, or its sha256 does not match the manifest. |
 | `bad_request` | 422 | body failed validation. |
 | `not_found` | 404 | unknown route. |
 | `server_error` | 500 | unexpected failure. Clients treat any 5xx as "service unavailable". |
@@ -182,3 +188,45 @@ Only `/v1/*` answers CORS. Allowed origins come from `CORS_ALLOW_ORIGINS` (comma
 allowed request headers `X-Device-Id, X-Timestamp, X-Nonce, X-Signature, Content-Type`; no credentials; `Retry-After` is
 exposed. A preflight from another origin, method or header gets `403` without CORS headers. `/health` has no CORS.
 Whether CEP 7 enforces CORS for panel XHR at all is **unverified**; the policy is harmless if it does not.
+
+## Website, downloads and payments (no device proof)
+
+These endpoints are used by the marketing site and by Polar, not by the panel. Customer-facing `message` texts are Spanish.
+
+### POST /v1/free/signup
+Body `{"email": "...", "website": ""}` (`website` is a honeypot: when non-empty the request is answered `200 {"status":"ok"}`
+and nothing is issued). Issues one `free` license per email (case-insensitive) and returns it once:
+`200 {"status":"ok","license_key":"SUBF-...","plan":"free","expires_at":ts,"download_url":"https://.../v1/downloads/<token>"|null}`.
+A second signup for the same email is `409 already_registered` (the key is never revealed again). Invalid email: `422 bad_request`.
+Rate limits: `FREE_SIGNUP_IP_PER_HOUR` (default 5) and `FREE_SIGNUP_EMAIL_PER_HOUR` (default 3), plus the global per-IP
+bucket; `429 rate_limited`. CORS: only the origins in `ALLOWED_ORIGINS`.
+
+### GET /v1/checkout/claim?checkout_id=...
+Used by the success page (`https://sublimrebirth.com/gracias?checkout_id={CHECKOUT_ID}`). The checkout id is a bearer secret
+(only a keyed hash is stored; never logged). Responses:
+- `202 {"status":"pending"}`: the Polar webhook has not arrived yet (or the id is unknown); poll every few seconds.
+- `200 {"status":"ok","license_key":"SUBF-...","plan","expires_at","download_url"}`: first call after a **new** license; the
+  encrypted copy of the key is destroyed in the same transaction.
+- `200 {"status":"extended","license_key":null,"plan","expires_at","download_url"}`: the purchase extended an existing license
+  (renewal or repeat one-time purchase); repeatable, carries no secret.
+- `410 already_claimed` / `410 claim_expired`: key already shown or the 24 h window passed.
+- `403 license_revoked`: the order was refunded.
+`download_url` is `null` when no installer is published yet. CORS: `ALLOWED_ORIGINS`. Per-IP rate limit.
+
+### GET /v1/downloads/{token}
+Streams the installer (`Content-Disposition: attachment`). The token is `base64url(json{f,exp,p}).base64url(HMAC-SHA256)`
+signed with `DOWNLOAD_LINK_SECRET_FILE` (falls back to a key derived from the pepper); `f` must match a file listed in
+`downloads.json`; the file sha256 is verified against the manifest before serving (cached per mtime/size) and at startup.
+`404 download_invalid`, `410 download_expired`, `503 downloads_unavailable`. No CORS (plain navigation / link).
+
+### POST /v1/webhooks/polar
+Polar webhook (disabled and `404` unless `POLAR_ENABLED=true`). Raw body; headers `webhook-id`, `webhook-timestamp`,
+`webhook-signature` (Standard Webhooks, `v1,<base64 hmac-sha256>` of `id.timestamp.body`, several space-separated allowed).
+Secret from `POLAR_WEBHOOK_SECRET_FILE` (`whsec_...`); both the Standard Webhooks key (base64-decoded secret) and Polar's
+legacy key (UTF-8 bytes of the whole `whsec_...` string) are accepted. Timestamp tolerance 300 s (`401 stale_timestamp`), bad
+signature `401 invalid_signature`; a repeated `webhook-id` answers `200 {"status":"duplicate"}` without reprocessing. No CORS.
+Handled events: `order.paid` (issue or extend), `order.refunded` (revoke), `subscription.revoked` (suspend),
+`subscription.canceled` (audit only: the license expires naturally); everything else `200 {"status":"ignored"}`.
+An `order.paid` whose product is not in `POLAR_PRODUCT_MAP` answers `422` on purpose, so Polar shows the failed delivery
+and retries; fix the map and re-deliver from the Polar dashboard. Orders are idempotent by Polar order id
+(`200 {"status":"duplicate_order"}`).

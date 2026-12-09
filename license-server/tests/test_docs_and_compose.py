@@ -109,3 +109,15 @@ def test_docs_point_to_admin_web_guide():
     assert "ADMIN-WEB.md" in read("README.md")
     assert "ADMIN-WEB.md" in read("docs", "DEPLOY-SRV01-PLAN.md")
     assert "ADMIN-WEB.md" in read("docs", "DEPLOY.md")
+
+
+# ---- downloads / payments wiring -----------------------------------------------------------------------
+def test_api_mounts_downloads_read_only_and_srv01_wires_secrets_by_path_only():
+    assert "license_downloads:/srv/downloads:ro" in service_block(read("docker-compose.yml"), "api")
+    t = read("docker-compose.srv01.yml")
+    api = service_block(t, "api")
+    assert "/opt/kuskatech/clients/subliflow-license/downloads:/srv/downloads:ro" in api
+    for secret in ("download_link_secret", "polar_webhook_secret", "polar_product_map"):
+        assert secret in api and re.search(rf"^  {secret}:\n    file: /etc/subliflow-license/", t, re.M)
+    assert "DOWNLOAD_LINK_SECRET_FILE: /run/secrets/download_link_secret" in api
+    assert "polar_webhook_secret" not in service_block(t, "admin-web") and "whsec_" not in t

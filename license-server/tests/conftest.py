@@ -156,3 +156,56 @@ class WebClient:
 @pytest.fixture
 def web(web_app):
     return WebClient(web_app)
+
+
+# ---- payments / downloads fixtures --------------------------------------------------------------------------
+import base64 as _b64
+import dataclasses as _dc
+import hashlib as _hl
+import json as _json
+
+WEBHOOK_SECRET = "whsec_" + _b64.b64encode(b"0123456789abcdef0123456789abcdef").decode()
+INSTALLER_NAME = "SublimRebirth-0.9.3-Illustrator-2023-Piloto.exe"
+INSTALLER_BYTES = b"MZ-fake-installer-" * 500
+PRODUCT_MAP = {
+    "prod_ind_month": {"plan_code": "individual", "period": "month", "billing": "subscription"},
+    "prod_ind_year_once": {"plan_code": "individual", "period": "year", "billing": "one_time"},
+    "prod_shop_month": {"plan_code": "workshop", "period": "month", "billing": "subscription"},
+}
+
+
+@pytest.fixture
+def downloads_dir(tmp_path):
+    d = tmp_path / "downloads"
+    d.mkdir()
+    (d / INSTALLER_NAME).write_bytes(INSTALLER_BYTES)
+    (d / "downloads.json").write_text(_json.dumps({"latest": {
+        "version": "0.9.3", "file": INSTALLER_NAME, "sha256": _hl.sha256(INSTALLER_BYTES).hexdigest(),
+        "illustrator": "2023"}}))
+    return d
+
+
+@pytest.fixture
+def pay_settings(settings, downloads_dir):
+    return _dc.replace(settings, polar_enabled=True, polar_webhook_secret=WEBHOOK_SECRET,
+                       polar_product_map=PRODUCT_MAP, downloads_dir=str(downloads_dir),
+                       allowed_origins=("https://sublimrebirth.com", "https://www.sublimrebirth.com"),
+                       public_base_url="https://licencias.example.test")
+
+
+@pytest.fixture
+def pay_app(pay_settings, clock):
+    return build_app(pay_settings, clock)
+
+
+@pytest.fixture
+def pay_client(pay_app):
+    with TestClient(pay_app) as c:
+        yield c
+
+
+@pytest.fixture
+def pay_conn(pay_app):
+    c = pay_app.state.connect()
+    yield c
+    c.close()
