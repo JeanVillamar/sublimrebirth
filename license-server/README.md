@@ -25,6 +25,7 @@ Docs: [API](docs/API.md) - [Deploy/ops](docs/DEPLOY.md) - [Guía primeras licenc
 | Rate limiting and lockout (in-process) | yes | yes | shared limiter if more than one replica |
 | Admin CLI (customers, licenses, payments, keys, audit, backup) | yes | yes | admin web UI deploy (see below) |
 | Private admin web UI (Spanish; `app.admin_web`, [docs/ADMIN-WEB.md](docs/ADMIN-WEB.md)) | yes | yes (auth, CSRF, actions, audit) | NOT deployed; binds 127.0.0.1:8081, Tailscale Serve only |
+| Online payments (Polar webhook, one-time key claim), signed installer downloads, free signup ([docs/PAGOS.md](docs/PAGOS.md)) | yes | yes (signature, idempotency, claim, downloads, signup) | NOT run against real Polar; NOT deployed |
 | Backup / restore with integrity check, 14-day retention | yes | yes | off-site backups, scheduled job |
 | Docker compose (dev) and prod override example | yes | config only | real production deployment |
 | Remote smoke script (`scripts/smoke_remote.py`) | yes | yes (local uvicorn only) | NOT yet run against the server |
