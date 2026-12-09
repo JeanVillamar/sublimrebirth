@@ -31,15 +31,21 @@ PayPhone Ecuador cards, manual bank transfer) to unlock paid plans, with automat
       day boundary America/Guayaquil; audit; tests.
 - [x] F2 Panel: gate actions by lease features (paid-only actions blocked with friendly upsell), free generation flow
       consume -> apply -> refund on failure, show "te quedan N generaciones hoy", free tier requires online to generate; tests.
-- [ ] F3 Server: free signup (email -> free license) + expiring download links served by the API from a downloads volume;
-      abuse controls (rate limit, one free license per email/device); CORS for https://sublimrebirth.com.
-- [ ] F4 Landing: "Descargar gratis" flow + free plan card.
-- [ ] F5 Polar webhooks: verified signature -> issue/extend/cancel license; subscription + one-time products. (Blocked: Polar account approval.)
+- [x] F3 Server: signed expiring download links (GET /v1/downloads/<token>, manifest + sha256, read-only DOWNLOADS_DIR),
+      free signup (POST /v1/free/signup, one free license per email, 409 already_registered, honeypot, per-IP/email limits),
+      website-only CORS (ALLOWED_ORIGINS) on /v1/free/signup and /v1/checkout/claim.
+- [ ] F4 Landing (sublimrebirth.com): "Descargar gratis" form -> POST /v1/free/signup; checkout buttons (Polar links);
+      success page /gracias?checkout_id={CHECKOUT_ID} polling GET /v1/checkout/claim (202 pending -> 200 key + download_url;
+      410 already_claimed -> "escribe a soporte"); free plan card; honeypot field `website`.
+- [x] F5 Server: Polar webhook (Standard Webhooks + legacy HMAC, replay table, idempotent by order id, POLAR_PRODUCT_MAP),
+      renewals extend, refund revokes, subscription.revoked suspends, one-time key claim (AES-GCM, 24h, destroyed on reveal).
+      Not yet exercised against real Polar sandbox (owner: create sandbox org/products, see license-server/docs/PAGOS.md).
 - [ ] F6 PayPhone: payment confirmation -> license. (Blocked: PayPhone account + docs.)
 - [ ] F7 Email delivery (license key, download link, renewal reminders) via Hostinger SMTP. (Blocked: SMTP credentials on server.)
 
 ## Route declaration
 F1, F2: delegated direct (one writer each, sequential; trigger: 2+ non-trivial files, 4+ files to understand).
+F3, F5: delegated direct (one writer; same triggers).
 
 ## Progress / evidence
 - F1 done (commit dde77e3). Route: delegated direct, one writer. RED: 32 failed / 215 passed after tests written first
@@ -53,5 +59,10 @@ F1, F2: delegated direct (one writer each, sequential; trigger: 2+ non-trivial f
   removeModelSize/removeModelPiece/importModel. Generation = generateOrder (host.jsx batch.render). Consume/refund/status-usage use
   the shared device-signed send() (GET query not signed). Manual Illustrator/Windows test still pending (owner).
 
+- F3+F5 done (commits c613f24 downloads+config+compose, 180a721 polar+claim+signup, efee590 docs). RED: collection errors
+  (modules/fields missing) before implementation; GREEN: `docker compose --profile test run --rm test` -> 306 passed
+  (250 existing + 56 new: downloads, config, webhook, claim, signup, compose/docs). Migration 004 (polar_webhook_events,
+  polar_orders, checkout_claims). Full keys never stored; claim ciphertext AES-GCM keyed from the pepper.
+
 ## Next step
-F3 (server: free signup + expiring download links).
+F4 (landing page: free signup form, checkout buttons, /gracias success page). Owner: Polar sandbox + secrets on srv01 (PAGOS.md).
