@@ -29,7 +29,7 @@
 - astro check: 0 errors / 0 warnings; astro build OK
 - Visual QA via ego-browser: desktop 1440×900, mobile 390×844; no horizontal overflow; tabs keyboard OK; lightbox open/Esc OK
 - RDD: not enabled (default off) — ordinary checks only
-- T10: astro check 0 errors/0 warnings/0 hints, build Complete; Playwright (Docker) 1280/390: no horizontal overflow, toggle updates prices + CTA hrefs. Commit: see `git log` (feat: replace templates section with plans and pricing)
+- T10: astro check 0 errors/0 warnings/0 hints, build Complete; Playwright (Docker) 1280/390: no horizontal overflow, toggle updates prices + CTA hrefs. Commit: `458da6c`
 
 ## Next step
 Set `links.getPlugin` and production domain in `src/config/site.ts` / `astro.config.mjs`.
