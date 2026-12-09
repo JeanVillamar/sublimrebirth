@@ -1,0 +1,84 @@
+---
+/**
+ * Shared status + result UI for /gracias and /descargar.
+ * Markup only: behavior lives in src/scripts/license-ui.ts (imported by each page).
+ */
+import { site, mailtoUrl, whatsappLink } from '../config/site';
+const supportWa = whatsappLink('Hola, necesito ayuda con mi licencia de SublimRebirth.');
+const steps = [
+  'Cierra Adobe Illustrator.',
+  'Ejecuta el instalador que descargaste.',
+  'Abre Illustrator y ve a Ventana > Extensiones > SUBLIMREBIRTH · Diseños.',
+  'Pega la clave en la pestaña Licencia.',
+];
+---
+<div data-lr>
+  <!-- Status panel: pending, errors, refunded, already claimed, extended... -->
+  <div class="lr-card" data-lr-status role="status" aria-live="polite" hidden>
+    <span class="lr-spinner" data-lr-spinner hidden aria-hidden="true"></span>
+    <h2 class="display text-3xl md:text-5xl" data-lr-title></h2>
+    <p class="text-ash" data-lr-text></p>
+    <div class="flex flex-wrap items-center gap-3" data-lr-actions>
+      <button type="button" class="btn btn-primary" data-lr-retry hidden><span>Reintentar</span></button>
+    </div>
+    <p class="text-sm text-ash" data-lr-support hidden>
+      Soporte: <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp {site.contact.whatsappDisplay}</a>
+      o <a href={mailtoUrl} class="lr-link">{site.contact.email}</a>.
+    </p>
+  </div>
+
+  <!-- Success: new license (key shown once) or extended -->
+  <div class="lr-card frame" data-lr-ok hidden>
+    <span class="tag text-ember" data-lr-badge>Pago confirmado</span>
+    <h2 class="display text-3xl md:text-5xl" data-lr-ok-title></h2>
+    <dl class="grid grid-cols-2 gap-4 border-y border-line py-4">
+      <div><dt class="tag">Plan</dt><dd class="mt-1 text-lg" data-lr-plan></dd></div>
+      <div><dt class="tag">Vence</dt><dd class="mt-1 text-lg" data-lr-expiry></dd></div>
+    </dl>
+
+    <p class="text-bone" data-lr-extended hidden></p>
+
+    <div class="flex flex-col gap-3" data-lr-keybox hidden>
+      <span class="tag">Tu clave de licencia</span>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+        <code class="lr-key" data-lr-key></code>
+        <button type="button" class="btn btn-ghost justify-center" data-lr-copy><span data-lr-copy-label>Copiar</span></button>
+      </div>
+      <p class="border-l-2 border-ember pl-3 text-sm font-medium text-bone">Guárdala ahora: por seguridad solo se muestra una vez.</p>
+    </div>
+
+    <div class="flex flex-col gap-3">
+      <a class="btn btn-primary justify-between" data-lr-download href="#" rel="noopener" hidden>
+        <span>Descargar instalador para Windows</span><span class="arrow" aria-hidden="true">↓</span>
+      </a>
+      <p class="text-sm text-ash" data-lr-nodownload hidden>
+        El instalador aún no está disponible para descarga. Escríbenos por <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp</a> o a <a href={mailtoUrl} class="lr-link">{site.contact.email}</a> y te lo enviamos.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-3" data-lr-install>
+      <h3 class="tag text-bone">Instalación en 4 pasos</h3>
+      <ol class="flex flex-col gap-2">
+        {steps.map((s, i) => (
+          <li class="grid grid-cols-[1.75rem_1fr] gap-2 text-sm leading-relaxed text-ash">
+            <span class="display text-lg text-ember" aria-hidden="true">{i + 1}</span><span>{s}</span>
+          </li>
+        ))}
+      </ol>
+      <p class="text-sm text-ash">Windows puede avisar «editor desconocido» porque el instalador del piloto aún no está firmado: pulsa <strong class="text-bone">Más información</strong> y luego <strong class="text-bone">Ejecutar de todas formas</strong>.</p>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .lr-card { display: flex; flex-direction: column; gap: 1.25rem; background: var(--color-ink-2); border: 1px solid var(--color-line); padding: 1.5rem; }
+  .lr-card.frame { border-color: var(--color-ember); }
+  @media (min-width: 768px) { .lr-card { padding: 2rem; } }
+  [hidden] { display: none !important; }
+  .lr-key { flex: 1; min-width: 0; padding: 0.9rem 1rem; background: #000; border: 1px solid var(--color-line); font-family: var(--font-mono); font-size: 1rem; letter-spacing: 0.06em; color: var(--color-bone); overflow-wrap: anywhere; user-select: all; }
+  .lr-link { color: var(--color-bone); text-decoration: underline; text-decoration-color: var(--color-ember); text-underline-offset: 3px; }
+  .lr-link:hover { color: var(--color-ember); }
+  .lr-spinner { width: 1.75rem; height: 1.75rem; border: 2px solid var(--color-line); border-top-color: var(--color-ember); border-radius: 50%; animation: lr-spin 0.9s linear infinite; }
+  @keyframes lr-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .lr-spinner { animation-duration: 3s; } }
+</style>

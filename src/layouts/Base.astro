@@ -7,8 +7,10 @@ import { getImage } from 'astro:assets';
 interface Props {
   title?: string;
   description?: string;
+  /** Keeps the page out of search engines (transactional pages). */
+  noindex?: boolean;
 }
-const { title = `${site.name} — Plugin de automatización para sublimación textil`, description = site.description } = Astro.props;
+const { title = `${site.name} — Plugin de automatización para sublimación textil`, description = site.description, noindex = false } = Astro.props;
 const ogImage = await getImage({ src: heroImg, width: 750, format: 'jpg' });
 const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).toString();
 const ld = {
@@ -28,6 +30,7 @@ const ld = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonical} />
     <meta name="theme-color" content="#141517" />
     <meta property="og:type" content="website" />
