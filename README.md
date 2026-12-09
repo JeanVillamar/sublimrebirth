@@ -18,7 +18,8 @@ docker compose run --rm app npm run build    # check + build (no comparte la cac
 Todo texto/enlace comercial pendiente está en **`src/config/site.ts`**:
 
 - `contact` — correo (`contacto@sublimrebirth.com`) y WhatsApp (`+593 98 170 0234`) que se muestran en el footer, más el mensaje que llega prellenado por WhatsApp.
-- `links.getPlugin` — URL de compra. Hoy abre WhatsApp con el mensaje prellenado (el pago se verifica a mano). Si se pone en `null`, el botón vuelve al estado deshabilitado «Enlace de adquisición disponible próximamente».
+- `links.getPlugin` — destino del botón «Obtener el plugin». Hoy es el ancla interna `#precios` (acepta también una URL externa). Si se pone en `null`, el botón vuelve al estado deshabilitado «Enlace de adquisición disponible próximamente».
+- `pricing` — planes y precios (sección «Planes y precios», `#precios`). **Los precios actuales son propuestas pendientes de confirmar.** Cada plan tiene `price` (`{ monthly, yearly }` en USD; `null` = «A medida»), `features`, `badge`/`featured` y `checkoutUrl: { monthly, yearly }`. Mientras `checkoutUrl` sea `null`, el botón del plan abre WhatsApp con el mensaje «Hola, quiero el plan X (anual) de SublimRebirth.»; al poner una URL de la pasarela de pago en un periodo, ese botón la usa en su lugar. El selector Mensual/Anual es una mejora progresiva: sin JS se ve el precio mensual con el anual anotado debajo.
 - `links.contact` — enlace `mailto:` del contacto.
 - `benchmark` — resultado real de la prueba (30 s · 10 uniformes · 40 piezas · 9 mesas, modo «Ahorro de material»).
 - `url` / `site` en `astro.config.mjs` — dominio de producción `https://sublimrebirth.com` (mantener ambos iguales).
@@ -30,7 +31,7 @@ src/
   config/site.ts          textos y enlaces centralizados
   layouts/Base.astro      <head>, SEO, Open Graph, JSON-LD, grano
   components/             una sección por componente
-    Navbar · Hero · Performance · Showcase · Modes · Templates
+    Navbar · Hero · Performance · Showcase · Modes · Pricing
     Workflow · Compatibility · Finale · Footer · Lightbox
     Cta · SectionHead · CompatInline (piezas reutilizables)
   scripts/motion.ts       GSAP + ScrollTrigger
@@ -47,7 +48,7 @@ Las imágenes originales (`imagen2.png`, `imagen3.png`, `referencia1.png`, `refe
 - **Imágenes:** `astro:assets` genera AVIF/WebP con `srcset`. El hero (`imagen2`, PNG con transparencia) carga `eager` + `fetchpriority="high"`; el resto `lazy`. Las capturas reales no se recortan ni deforman; el lightbox (`<dialog>` nativo) muestra la versión de 1600 px.
 - **Hero en tres capas:** «MASTER THE» sólido detrás → valquiria (máscara CSS que funde su base) → «PATTERN» con `-webkit-text-stroke` delante. Cada capa tiene parallax propio y la figura un flotado sutil.
 - **Modos de distribución:** tabs ARIA (flechas, Home/End) con esquemas SVG generados desde datos en el frontmatter. Están rotulados como *ilustración conceptual*; no representan el algoritmo real. Los rellenos de trama (liso, rayado, punteado) identifican jugadores sin salir de la paleta monocroma.
-- **Contenido verificado contra las capturas:** pestañas Plantilla/Pedidos, piezas Frente/Espalda/Mangas/Tira opcional, jugadores con Nombre/Dorsal/Talla/Cant., carga CSV, Ancho útil/Largo por tramo/Margen/Separación/Distribución. No se mencionan IA, precios, fechas, testimonios ni métricas adicionales.
+- **Contenido verificado contra las capturas:** pestañas Plantilla/Pedidos, piezas Frente/Espalda/Mangas/Tira opcional, jugadores con Nombre/Dorsal/Talla/Cant., carga CSV, Ancho útil/Largo por tramo/Margen/Separación/Distribución. No se mencionan IA, fechas, testimonios ni métricas adicionales.
 - **Marcas:** identificadores tipográficos discretos («Ai», «CDR») en lugar de logotipos oficiales, con aviso de no afiliación.
 - **Animación:** GSAP + ScrollTrigger sin scroll hijacking (revelados one-shot y parallax con `scrub` ligero). Con `prefers-reduced-motion` no se carga ninguna animación y el contenido es visible sin JS (la clase `js-motion` solo se añade si hay movimiento).
 - **Accesibilidad:** HTML semántico, skip link, `aria-labelledby` por sección, `alt` descriptivos, focus visible en naranja, contraste AA del texto secundario (#999 sobre #141517).

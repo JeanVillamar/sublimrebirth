@@ -9,9 +9,10 @@ interface Props {
 }
 const { variant = 'primary', fallbackHref = '#obtener', class: cls = '' } = Astro.props;
 const href = site.links.getPlugin;
+const external = !!href && !href.startsWith('#');
 ---
 {href ? (
-  <a href={href} class:list={['btn', `btn-${variant}`, cls]} target="_blank" rel="noopener noreferrer">
+  <a href={href} class:list={['btn', `btn-${variant}`, cls]} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
     <span>{site.ctaLabel}</span><span class="arrow" aria-hidden="true">→</span>
   </a>
 ) : (

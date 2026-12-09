@@ -16,6 +16,7 @@
 - [x] T7 Starfield in side gutters + framed 1440px column (route: inline, 4 small files; QA at 1920px via ego-browser)
 - [x] T8 Rename product SubliFlow → SublimRebirth (copy, config, package, compose). Reference screenshots pending replacement by the user.
 - [x] T9 Fix: screenshots invisible — Vite served stale prebundled GSAP (504 Outdated Optimize Dep), motion.ts failed, `.js-motion [data-reveal]` stayed at opacity 0. Fixed with optimizeDeps.include for GSAP, a 2.5 s reveal failsafe, and running builds in a one-off container. Verified normal + motion-script-blocked loads.
+- [x] T10 Replace Templates section with "Planes y precios" (`Pricing.astro`, `pricing` config, #precios anchor, Mensual/Anual toggle, WhatsApp plan CTAs, `checkoutUrl` hook). Prices are PROPOSED, pending owner confirmation. Route: inline.
 
 ## Facts validated from screenshots (referencia1/2)
 - Product: SublimRebirth v0.9.1 (renamed from SubliFlow on 2026-12-04; screenshots still show the old name until replaced), panel "SUBLIFLOW · Diseños", tabs Moldes / Plantilla / Vista previa / Pedidos / Licencia.
@@ -28,6 +29,7 @@
 - astro check: 0 errors / 0 warnings; astro build OK
 - Visual QA via ego-browser: desktop 1440×900, mobile 390×844; no horizontal overflow; tabs keyboard OK; lightbox open/Esc OK
 - RDD: not enabled (default off) — ordinary checks only
+- T10: astro check 0 errors/0 warnings/0 hints, build Complete; Playwright (Docker) 1280/390: no horizontal overflow, toggle updates prices + CTA hrefs. Commit: see `git log` (feat: replace templates section with plans and pricing)
 
 ## Next step
 Set `links.getPlugin` and production domain in `src/config/site.ts` / `astro.config.mjs`.

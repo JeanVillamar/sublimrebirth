@@ -13,6 +13,9 @@ const contact = {
 } as const;
 
 export const whatsappUrl = `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(contact.whatsappMessage)}`;
+/** Builds a WhatsApp link with an arbitrary prefilled message. */
+export const whatsappLink = (message: string) =>
+  `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(message)}`;
 export const mailtoUrl = `mailto:${contact.email}`;
 
 export const site = {
@@ -26,8 +29,8 @@ export const site = {
   contact,
 
   links: {
-    /** Purchase URL. While null, CTAs point to the disabled "pendiente" state. Now: WhatsApp chat with a prefilled message. */
-    getPlugin: whatsappUrl as string | null,
+    /** Main "Obtener el plugin" CTA. Internal anchor to the pricing section (accepts an external URL too). null = disabled state. */
+    getPlugin: '#precios' as string | null,
     /** Footer contact link. null = hidden. */
     contact: mailtoUrl as string | null,
   },
@@ -52,5 +55,105 @@ export const site = {
   legal:
     'Adobe e Illustrator son marcas de Adobe Inc. CorelDRAW es marca de Corel Corporation. SublimRebirth es un desarrollo independiente sin afiliación oficial con dichas compañías.',
 } as const;
+
+export type BillingPeriod = 'monthly' | 'yearly';
+
+export interface Plan {
+  id: string;
+  name: string;
+  /** Short seat description shown under the name. */
+  seats: string;
+  /** Highlighted plan (badge + accent border). */
+  featured?: boolean;
+  badge?: string;
+  /** USD per period; null = custom quote (no price shown). */
+  price: { monthly: number; yearly: number } | null;
+  /** Checkout URL per period for the future payment gateway. null = use WhatsApp with a prefilled message. */
+  checkoutUrl: { monthly: string | null; yearly: string | null };
+  ctaLabel: string;
+  /** Intro line for the feature list. */
+  featuresIntro?: string;
+  features: string[];
+}
+
+/**
+ * Plans and prices.
+ * PROPOSED PRICES (USD) - pending owner confirmation. Change them here only.
+ * Until a payment gateway exists, every plan CTA opens WhatsApp with a message
+ * naming the plan and billing period. Set `checkoutUrl` to switch a plan/period to the gateway.
+ */
+export const pricing = {
+  currency: 'USD',
+  yearlyNote: '2 meses gratis',
+  toggle: { monthly: 'Mensual', yearly: 'Anual' },
+  plans: [
+    {
+      id: 'individual',
+      name: 'Individual',
+      seats: '1 computadora',
+      price: { monthly: 19, yearly: 190 },
+      checkoutUrl: { monthly: null, yearly: null },
+      ctaLabel: 'Elegir Individual',
+      features: [
+        'Generación automática de uniformes desde la lista del pedido (nombres y números)',
+        'Distribución de piezas en mesas de trabajo',
+        'Modo ahorro de material',
+        'Modelos y plantillas propias reutilizables',
+        'Actualizaciones incluidas',
+        'Funciona sin internet hasta 7 días',
+        'Soporte por WhatsApp y correo',
+      ],
+    },
+    {
+      id: 'taller',
+      name: 'Taller',
+      seats: '3 computadoras',
+      featured: true,
+      badge: 'Más elegido',
+      price: { monthly: 39, yearly: 390 },
+      checkoutUrl: { monthly: null, yearly: null },
+      ctaLabel: 'Elegir Taller',
+      featuresIntro: 'Todo lo de Individual, y además:',
+      features: [
+        '3 computadoras con una sola licencia',
+        'Cambio de computadora desde soporte, sin costo',
+        'Soporte prioritario (respuesta en menos de 24 h hábiles)',
+        'Sesión de configuración inicial por videollamada (1 h)',
+      ],
+    },
+    {
+      id: 'fabrica',
+      name: 'Fábrica',
+      seats: '4 o más computadoras',
+      price: null,
+      checkoutUrl: { monthly: null, yearly: null },
+      ctaLabel: 'Cotizar',
+      featuresIntro: 'Todo lo de Taller, y además:',
+      features: [
+        'Computadoras según tu producción',
+        'Configuración de tus modelos y tallas por nuestro equipo',
+        'Capacitación para tu equipo',
+        'Factura y condiciones comerciales a medida',
+        'Acceso anticipado a nuevas funciones (CorelDRAW en desarrollo)',
+      ],
+    },
+  ] satisfies Plan[],
+  comparisonNote: 'Pensado para talleres de sublimación: precio por computadora, no por créditos ni por diseño.',
+  payments: {
+    methods: ['Tarjeta de crédito/débito', 'PayPal', 'Transferencia bancaria (Ecuador)'],
+    note: 'Pagos nacionales e internacionales. Activación de la licencia al confirmar el pago.',
+  },
+  helpLabel: '¿Tienes dudas? Escríbenos',
+  helpMessage: 'Hola, tengo dudas sobre los planes de SublimRebirth.',
+} as const;
+
+/** CTA link for a plan/period: gateway URL when configured, otherwise WhatsApp with a prefilled message. */
+export function planHref(plan: Plan, period: BillingPeriod): string {
+  const checkout = plan.checkoutUrl[period];
+  if (checkout) return checkout;
+  if (!plan.price) return whatsappLink(`Hola, quiero cotizar el plan ${plan.name} de SublimRebirth.`);
+  const label = period === 'yearly' ? 'anual' : 'mensual';
+  return whatsappLink(`Hola, quiero el plan ${plan.name} (${label}) de SublimRebirth.`);
+}
 
 export type Site = typeof site;
