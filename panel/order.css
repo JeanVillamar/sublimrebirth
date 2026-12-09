@@ -22,3 +22,4 @@
 .model-active,#modelDraft,#orderSummary,#preflight.notice,#csvErrors.notice,#orderWarnings.notice,#orderTable{font-size:13px}
 /* Keep columns readable at 330px; the table wrapper, not the panel, scrolls horizontally. */
 #orderTable{min-width:340px}
+.lic-usage{font-size:15px;font-weight:600;margin:0 0 6px}.plans-link{margin:2px 0 8px;font-size:12px;text-decoration:underline}

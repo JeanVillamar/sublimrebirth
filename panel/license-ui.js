@@ -36,7 +36,7 @@
  function describe(st,now){
   var s=st.state,hasAct=!!st.keyLast4,until=st.until||0,reason=st.reason||'',
    v={showActivate:!hasAct,showStatus:s!=='not_activated',showCheck:hasAct,showDeactivate:hasAct,checkPrimary:true,checkLabel:'Comprobar ahora',
-    welcome:s==='not_activated'?'Activa tu licencia':'Activa de nuevo tu licencia',tone:'info',icon:ICONS.info,badge:'',explain:'',plan:'',expiry:'',remaining:'',devices:'',checked:'',usage:''};
+    welcome:s==='not_activated'?'Activa tu licencia':'Activa de nuevo tu licencia',tone:'info',icon:ICONS.info,badge:'',explain:'',plan:'',expiry:'',remaining:'',devices:'',checked:'',usage:'',showPlans:false};
   function set(tone,badge,explain){v.tone=tone;v.icon=ICONS[tone==='ok'?'ok':tone==='warn'?'warn':'bad'];v.badge=badge;v.explain=explain||'';}
   if(s==='valid'){set('ok','Activa','');v.checkPrimary=false;}
   else if(s==='valid_offline')set('warn','Sin conexión, funciona hasta '+formatLongDate(until),'Puedes seguir trabajando hasta '+formatLongDate(until)+'. Conéctate a internet para renovar.');
@@ -57,6 +57,7 @@
     v.remaining=n===0?'Vence hoy':n===1?'Queda 1 día':'Quedan '+n+' días';
    }
    if(st.usage&&(s==='valid'||s==='valid_offline'))v.usage=usageText(st.usage.remaining);
+   v.showPlans=!!st.features&&(st.features.dailyGenerations!==null||!st.features.materialSaving||!st.features.customModels);
    if(st.maxDevices)v.devices='Equipos permitidos: '+st.maxDevices;
    if(st.lastCheckAt)v.checked='Comprobada '+relativeTime(st.lastCheckAt,now);
   }
@@ -124,7 +125,7 @@
    el('licActivateCard').hidden=!v.showActivate;el('licStatusCard').hidden=!v.showStatus;
    el('licWelcome').textContent=v.welcome;
    b.className='lic-badge lic-'+v.tone;el('licIcon').textContent=v.icon;el('licBadgeText').textContent=v.badge;
-   setText('licPlan',v.plan);setText('licExpiry',v.expiry);setText('licRemaining',v.remaining);setText('licDevices',v.devices);setText('licChecked',v.checked);setText('licExplain',v.explain);
+   setText('licPlan',v.plan);setText('licExpiry',v.expiry);setText('licRemaining',v.remaining);setText('licDevices',v.devices);setText('licUsage',v.usage);el('licPlans').hidden=!v.showPlans;setText('licChecked',v.checked);setText('licExplain',v.explain);
    el('licCheck').hidden=!v.showCheck;el('licCheck').className=v.checkPrimary?'primary lic-big':'lic-big';
    el('licDeactivateBox').hidden=!v.showDeactivate;
    if(!v.showDeactivate)confirming=false;
@@ -147,7 +148,7 @@
    busy(true,id,busyText);
    starter(function(result){
     busy(false,id);
-    if(result&&result.ok){lastError='';render(okMessage,'success');}
+    if(result&&result.ok){lastError='';render(okMessage,'success');refreshUsage();}
     else{lastError=result&&result.code||'desconocido';render(friendlyError(result),result&&result.code==='service_unavailable'?'warning':'error');}
    });
   }
@@ -194,6 +195,7 @@
    confirming=false;
    run('licConfirmYes','Desactivando…',function(cb){client.deactivate(cb);},'Equipo desactivado. Puedes activar la licencia en otro equipo con tu clave.');
   };
+  el('licPlans').onclick=function(){api.openPlans();};
   el('licCopy').onclick=function(){
    var ok=false,ta;
    try{
@@ -207,8 +209,12 @@
   };
   el('licConfig').textContent=/TAILNET/.test(cfg.apiBase||'')?'La dirección del servidor aún es un marcador. Edita apiBase en license-config.js (y el CSP en index.html).':'';
   var first=render();
-  if(first.state!=='not_activated')client.renewIfDue(true,function(){render();});
-  return {
+  function refreshUsage(){
+   if(typeof client.isLimited!=='function'||!client.isLimited())return;
+   client.refreshUsage(function(){render();});
+  }
+  if(first.state!=='not_activated')client.renewIfDue(true,function(){render();refreshUsage();});
+  var api={
    allow:function(action){
     var st=client.status();
     if(st.state!==renderedState)render(undefined,undefined,st);
@@ -216,8 +222,25 @@
    },
    blocked:function(){var st=render();if(opts.showModule)opts.showModule();return gateMessage(st,now());},
    refresh:function(){render();},
+   /* Paid-feature gate for an action; returns the upsell message or '' when allowed. */
+   featureBlock:function(action,settings){var b=lic.featureBlock(action,client.status(),settings);return b?b.message:'';},
+   /* Which controls the current plan locks (used to disable them; the dispatcher enforces the same rules). */
+   features:function(){var st=client.status();return st.features||{dailyGenerations:null,materialSaving:true,customModels:true};},
+   limited:function(){return typeof client.isLimited==='function'&&client.isLimited();},
+   consume:function(cb){client.consumeGeneration(function(r){render();cb(r);});},
+   refund:function(id,cb){
+    client.refundGeneration(id,function(r){
+     if(!r.ok)(opts.log||function(m){if(typeof console!=='undefined')console.log(m);})('SublimRebirth: no se pudo devolver la generación ('+(r.code||'error')+').');
+     render();if(cb)cb(r);
+    });
+   },
+   openPlans:function(){
+    var bridge=opts.window&&opts.window.__adobe_cep__,url=lic.PLANS_URL;
+    try{if(bridge&&bridge.openURLInDefaultBrowser){bridge.openURLInDefaultBrowser(url);return;}if(opts.window&&opts.window.open)opts.window.open(url);}catch(e){}
+   },
    client:client
   };
+  return api;
  }
  return {create:create,formatKey:formatKey,validateKey:validateKey,formatLongDate:formatLongDate,daysLeft:daysLeft,relativeTime:relativeTime,maskKey:maskKey,
   describe:describe,friendlyError:friendlyError,gateMessage:gateMessage};
