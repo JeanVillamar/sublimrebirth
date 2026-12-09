@@ -1,9 +1,11 @@
 ---
-import { pricing, planHref, whatsappLink } from '../config/site';
+import { pricing, payments, planHref, whatsappLink } from '../config/site';
 import SectionHead from './SectionHead.astro';
 
 const fmt = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 const helpHref = whatsappLink(pricing.helpMessage);
+const transferHref = whatsappLink(pricing.transferMessage);
+const free = pricing.free;
 ---
 <section id="precios" class="relative overflow-hidden border-t border-line py-24 md:py-36" aria-labelledby="precios-title" data-pricing data-billing="monthly">
   <div class="shell flex flex-col gap-12 md:gap-16">
@@ -18,6 +20,23 @@ const helpHref = whatsappLink(pricing.helpMessage);
         </div>
         <p class="tag normal-case tracking-normal">Precios en {pricing.currency}. Anual = {pricing.yearlyNote}.</p>
       </div>
+    </div>
+
+    <div class="flex flex-col gap-6 border border-ember/60 p-6 md:flex-row md:items-center md:justify-between md:p-8" data-reveal data-free-band>
+      <div class="flex flex-col gap-3">
+        <span class="tag text-ember">{free.label}</span>
+        <p class="display text-3xl md:text-4xl">{free.headline}</p>
+        <ul class="flex flex-col gap-1.5 text-sm text-ash sm:flex-row sm:flex-wrap sm:gap-x-5">
+          {free.included.map((f) => (
+            <li class="grid grid-cols-[1rem_1fr] gap-2"><span class="status-dot mt-[0.45rem]" aria-hidden="true"></span><span class="text-bone">{f}</span></li>
+          ))}
+          {free.notIncluded.map((f) => (
+            <li class="grid grid-cols-[1rem_1fr] gap-2"><span class="text-center" aria-hidden="true">—</span><span>Sin {f.charAt(0).toLowerCase() + f.slice(1)}</span></li>
+          ))}
+        </ul>
+        <p class="text-xs text-ash">{free.note}</p>
+      </div>
+      <a href={free.href} class="btn btn-primary shrink-0 justify-between"><span>{free.cta}</span><span class="arrow" aria-hidden="true">→</span></a>
     </div>
 
     <ul class="grid gap-6 md:grid-cols-3 md:items-stretch">
@@ -60,7 +79,7 @@ const helpHref = whatsappLink(pricing.helpMessage);
           <a
             href={planHref(plan, 'monthly')}
             class:list={['btn justify-between', plan.featured ? 'btn-primary' : 'btn-ghost']}
-            target="_blank"
+            target={planHref(plan, 'monthly').startsWith('http') ? '_blank' : undefined}
             rel="noopener noreferrer"
             data-plan-cta
             data-href-monthly={planHref(plan, 'monthly')}
@@ -72,19 +91,16 @@ const helpHref = whatsappLink(pricing.helpMessage);
       ))}
     </ul>
 
-    <div class="mb-12 flex flex-col items-start justify-between gap-5 border border-ember/60 p-6 md:flex-row md:items-center md:p-8" data-reveal>
-      <div class="flex flex-col gap-2">
-        <span class="tag text-ember">{pricing.trial.label}</span>
-        <p class="max-w-xl text-bone">{pricing.trial.text}</p>
-      </div>
-      <a href={whatsappLink(pricing.trial.message)} target="_blank" rel="noopener noreferrer" class="btn btn-primary shrink-0"><span>{pricing.trial.cta}</span><span class="arrow" aria-hidden="true">→</span></a>
+    <div class="flex flex-col gap-2 text-sm text-ash" data-reveal>
+      {payments.mode === 'sandbox' && <p class="tag normal-case tracking-normal text-ember" data-sandbox-note>{payments.sandboxNote}</p>}
+      <p>{pricing.transferText} <a href={transferHref} target="_blank" rel="noopener noreferrer" class="underline decoration-ember underline-offset-4 hover:text-bone">{pricing.transferLink}</a></p>
     </div>
 
     <div class="flex flex-col gap-6 border-t border-line pt-8" data-reveal>
       <p class="max-w-2xl text-ash">{pricing.comparisonNote}</p>
       <div class="flex flex-col gap-2">
-        <p class="tag text-bone">{pricing.payments.methods.join(' · ')}</p>
-        <p class="text-sm text-ash">{pricing.payments.note}</p>
+        <p class="tag text-bone">{pricing.paymentMethods.methods.join(' · ')}</p>
+        <p class="text-sm text-ash">{pricing.paymentMethods.note}</p>
         <p class="text-sm text-ash">Al comprar aceptas los <a href="/terminos" class="underline decoration-ember underline-offset-4 hover:text-bone">Términos</a> y la <a href="/reembolsos" class="underline decoration-ember underline-offset-4 hover:text-bone">Política de reembolsos</a>.</p>
       </div>
       <a href={helpHref} target="_blank" rel="noopener noreferrer" class="tag w-fit text-bone underline decoration-ember underline-offset-4 hover:text-ember">{pricing.helpLabel} →</a>

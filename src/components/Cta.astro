@@ -9,7 +9,7 @@ interface Props {
 }
 const { variant = 'primary', fallbackHref = '#obtener', class: cls = '' } = Astro.props;
 const href = site.links.getPlugin;
-const external = !!href && !href.startsWith('#');
+const external = !!href && /^https?:/.test(href);
 ---
 {href ? (
   <a href={href} class:list={['btn', `btn-${variant}`, cls]} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
