@@ -121,3 +121,12 @@ def test_api_mounts_downloads_read_only_and_srv01_wires_secrets_by_path_only():
         assert secret in api and re.search(rf"^  {secret}:\n    file: /etc/subliflow-license/", t, re.M)
     assert "DOWNLOAD_LINK_SECRET_FILE: /run/secrets/download_link_secret" in api
     assert "polar_webhook_secret" not in service_block(t, "admin-web") and "whsec_" not in t
+
+
+def test_pagos_guide_is_spanish_complete_and_has_no_secrets():
+    d = read("docs", "PAGOS.md")
+    for needle in ("sandbox.polar.sh", "https://licencias.sublimrebirth.com/v1/webhooks/polar",
+                   "https://sublimrebirth.com/gracias?checkout_id={CHECKOUT_ID}", "read -rs", "POLAR_PRODUCT_MAP",
+                   "downloads.json", "/etc/subliflow-license/polar-webhook-secret", "NO ejecutado", "already_registered"):
+        assert needle in d, needle
+    assert "PAGOS.md" in read("README.md") and not re.search(r"whsec_[A-Za-z0-9+/=]{10,}|[0-9a-f]{40,}", d)
