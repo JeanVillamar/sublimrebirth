@@ -4,7 +4,7 @@ const fs=require('node:fs');const vm=require('node:vm');
 function panel(throwBridge=false,storage=null,licensing={}){
  const nodes=[],ids={},requests=[],timers=new Map,interests=[];let serial=0;
  class Element{
-  constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';nodes.push(this);}
+  constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';this.style={};nodes.push(this);}
   set id(v){this._id=v;ids[v]=this;}get id(){return this._id;}
   appendChild(n){this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
   addEventListener(name,fn){this.events[name]=fn;}
@@ -30,10 +30,11 @@ function panel(throwBridge=false,storage=null,licensing={}){
  return {ids,requests,interests,events,document,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
 }
 
-test('los cinco módulos ofrecen ayuda contextual vinculada y conservan avisos y controles fuera de la ayuda',()=>{
+test('los seis módulos ofrecen ayuda contextual vinculada y conservan avisos y controles fuera de la ayuda',()=>{
  const html=fs.readFileSync('panel/index.html','utf8'),topics={
   models:{model:/biblioteca.*Aplicar modelo/i},
-  template:{design:/grupo completo.*rectángulo cerrado/,logo:/PNG local.*Illustrator.*Asignar selección/,text:/texto editable/},
+  template:{design:/grupo completo.*rectángulo cerrado/,text:/texto editable/},
+  label:{logo:/PNG local.*Illustrator.*Asignar selección/,labelDesign:/plantilla/},
   preview:{preview:/cobertura.*orientación/},
   order:{csv:/UTF-8.*nombre,numero,talla,cantidad/,distribution:/coma o punto.*Por tipo de pieza/,labels:/independientes de la etiqueta integrada.*capa separada/},
   license:{license:/correo de compra.*Activar licencia/}
@@ -126,7 +127,7 @@ test('la ayuda fijada solo cambia por activación explícita, Escape o cambio de
  click(logo);p.ids['nav-order'].onclick();visible(null,'el cambio de módulo cierra la ayuda fijada');
 });
 
-test('PNG local: el estado se ve en Plantilla y Pedidos, solo importar con éxito invalida la aprobación',()=>{
+test('PNG local: el estado se ve en Etiqueta y Pedidos, solo importar con éxito invalida la aprobación',()=>{
  const p=panel(),missing='Sin logo vinculado: no se imprimirá etiqueta integrada',bound='Logo vinculado: se imprimirá la etiqueta integrada en el frente';
  p.reply({ok:true,state:{bindings:{},garmentLabel:{kind:'missing',message:missing}}});
  assert.equal(p.ids['state-garmentLogo'].textContent,missing);
@@ -135,7 +136,7 @@ test('PNG local: el estado se ve en Plantilla y Pedidos, solo importar con éxit
  assert.equal(p.ids.orderGarmentLabel.textContent,missing);
  p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,garmentLabel:{kind:'missing',message:missing},summary:{uniforms:1,pieces:4,pages:1}});
  p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();assert.equal(p.ids.generateOrder.disabled,false);
- p.ids['nav-template'].onclick();
+ p.ids['nav-label'].onclick();labelStatus(p);
  for(const message of ['Carga de PNG cancelada.','No se pudo incrustar el PNG. El logo anterior se conserva.']){
   p.ids.importLogo.onclick();assert.match(p.requests.at(-1).code,/dispatch\("importLogo","garmentLogo",/);
   p.reply({ok:false,message});assert.equal(p.ids.generateOrder.disabled,false);assert.equal(p.ids.confirmOrder.checked,true);
@@ -162,6 +163,90 @@ test('Cargar PNG usa el mismo bloqueo de licencia que asignar; las acciones grat
  p.reply({ok:true});const n=p.requests.length;p.ids.importLogo.onclick();assert.equal(p.requests.length,n);assert.equal(allowed.at(-1),'importLogo');
  p.ids['free-validate'].onclick();assert.match(p.requests.at(-1).code,/dispatch\("validate"/);
 });
+
+const legacyLabel={layout:'legacy',background:'solid',backgroundColor:'#FFFFFF',textColor:'#000000',font:'Arial-BoldMT'};
+const nativeFonts=[{name:'Arial-BoldMT',family:'Arial',style:'Bold'},{name:'Work-Regular',family:'Work Sans',style:'Regular'},{name:'Work-Bold',family:'Work Sans',style:'Bold'}];
+function labelStatus(p,extra={}){
+ assert.match(p.requests.at(-1).code,/^SFPanel\.dispatch\("labelDesignStatus","",[^,]+,null\)$/);
+ p.reply({ok:true,labelDesign:legacyLabel,labelDesignEditable:true,labelFonts:nativeFonts,...extra});
+}
+test('Etiqueta mueve los controles de logo, conserva seis nombres y muestra las dos muestras esquemáticas',()=>{
+ const html=fs.readFileSync('panel/index.html','utf8');
+ const tabs=html.match(/<nav[^>]+aria-label="Módulos">([^\n]+)<\/nav>/)[1];
+ assert.deepEqual([...tabs.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m=>m[1]),['Moldes','Plantilla','Etiqueta','Vista previa','Pedidos','Licencia']);
+ const part=html.split('id="module-label"')[1].split('id="module-preview"')[0];
+ for(const id of ['garmentLabel','importLogo']){
+  assert.equal(html.split('id="'+id+'"').length,2);
+  assert.ok(part.includes('id="'+id+'"'));
+ }
+ assert.match(part,/Esquemas/);assert.match(part,/>TALLA S</);assert.match(part,/>S</);
+ const css=fs.readFileSync('panel/style.css','utf8');
+ assert.match(css,/@media\(max-width:380px\)\{\.modules\{flex-wrap:wrap\}\.modules button\{flex:0 0 33\.333%/);
+ const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();labelStatus(p);
+ assert.equal(p.ids.applyLabelDesign.disabled,true);
+ assert.match(p.ids.labelDesignStatus.textContent,/original/);
+ p.ids.labelLivePreview.onclick();assert.equal(p.ids['module-preview'].hidden,false);
+ assert.match(p.requests.at(-1).code,/dispatch\("modelStatus"/);
+});
+test('el borrador usa familias y estilos nativos, colores HEX y modo transparente; solo aplica de forma explícita',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();labelStatus(p);
+ const ids=p.ids,n=p.requests.length;
+ assert.deepEqual(ids.labelFontFamily.children.map(o=>o.value),['','Arial','Work Sans']);
+ ids.labelFontFamily.value='Work Sans';ids.labelFontFamily.events.change();
+ assert.deepEqual(ids.labelFontStyle.children.map(o=>o.value),['','Work-Regular','Work-Bold']);
+ ids.labelFontStyle.value='Work-Bold';ids.labelFontStyle.events.change();
+ ids.labelLayout.value='talla';ids.labelLayout.events.change();
+ ids.labelBackground.value='transparent';ids.labelBackground.events.change();
+ assert.equal(ids.labelBackgroundColor.disabled,true);
+ ids.labelTextColor.value='#1';ids.labelTextColor.events.input();
+ assert.equal(ids.applyLabelDesign.disabled,true);
+ assert.match(ids.labelDesignStatus.textContent,/HEX/);
+ ids.labelTextColor.value='#123abc';ids.labelTextColor.events.input();
+ assert.equal(ids.applyLabelDesign.disabled,false);assert.equal(p.requests.length,n);
+ assert.equal(ids.labelSampleTalla.style.backgroundColor,'transparent');
+ assert.equal(ids.labelSampleSize.style.color,'#123ABC');
+ ids.applyLabelDesign.onclick();
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"transparent","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Work-Bold"}})');
+});
+test('fuente ausente y documento no editable enseñan cómo continuar sin aplicar',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();
+ labelStatus(p,{labelDesign:{...legacyLabel,layout:'size',font:'Missing-PS'}});
+ assert.match(p.ids.labelDesignStatus.textContent,/Missing-PS.*instala.*elige/i);
+ assert.equal(p.ids.applyLabelDesign.disabled,true);
+ p.ids['nav-label'].onclick();labelStatus(p,{labelDesignEditable:false,labelFonts:[]});
+ assert.match(p.ids.labelDesignStatus.textContent,/plantilla maestra/);
+ assert.equal(p.ids.labelLayout.disabled,true);assert.equal(p.ids.applyLabelDesign.disabled,true);
+});
+for(const outcome of ['reject','noop','changed','transport'])test('aplicar etiqueta: aprobación y respuesta pendiente al navegar · '+outcome,()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();p.reply({ok:true});
+ p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,summary:{uniforms:1,pieces:1,pages:1}});
+ const ids=p.ids;ids.confirmOrder.checked=true;ids.confirmOrder.onchange();
+ ids['nav-label'].onclick();labelStatus(p);
+ ids.labelLayout.value='size';ids.labelLayout.events.change();
+ assert.equal(ids.generateOrder.disabled,false);
+ ids.applyLabelDesign.onclick();assert.equal(ids.generateOrder.disabled,true);
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"size","background":"solid","backgroundColor":"#FFFFFF","textColor":"#000000","font":"Arial-BoldMT"}})');
+ const n=p.requests.length;
+ ids['nav-order'].onclick();
+ assert.equal(p.requests.length,n);
+ const design={...legacyLabel,layout:'size'};
+ if(outcome==='transport'){p.expire();assert.equal(ids.applyLabelDesign.disabled,true);assert.equal(p.requests.length,n);p.reply('sin respuesta JSON');}
+ else if(outcome==='reject')p.reply({ok:false,changed:true,message:'Illustrator rechazó los ajustes.'});
+ else p.reply({ok:true,labelDesign:design,labelDesignEditable:true,changed:outcome==='changed'});
+ assert.equal(ids['module-order'].hidden,false);
+ assert.equal(ids.confirmOrder.checked,outcome!=='changed');
+ assert.equal(ids.generateOrder.disabled,outcome==='changed');
+ assert.equal(p.requests.length,n);
+ assert.equal(ids.feedback.hidden,false);
+ assert.match(ids.feedback.textContent,{reject:/Illustrator rechazó/,noop:/se realizaron cambios/,changed:/aplicado/,transport:/Illustrator/}[outcome]);
+});
+test('entrar en Etiqueta durante otra acción espera su resultado antes de consultar el diseño',()=>{
+ const p=panel();const first=p.requests[0];p.ids['nav-label'].onclick();assert.equal(p.requests.length,1);
+ first.cb(JSON.stringify({ok:true,state:{document:'Maestro.ai'}}));
+ assert.equal(p.ids.document.textContent,'Maestro.ai');
+ assert.equal(p.requests.length,2);labelStatus(p);assert.equal(p.ids.labelLayout.disabled,false);
+});
+
 test('jugadores manuales y CSV comparten tabla; editar conserva 07 e invalida la aprobación',()=>{
  const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();p.reply({ok:true,orderSizes:['12','14']});p.ids.addPlayer.onclick();
  assert.deepEqual(p.ids['player-talla-0'].children.map(n=>n.value),['','12','14']);

@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://licencias.sublimrebirth.com"><title>SUBLIMREBIRTH · Diseños</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="order.css"></head>
 <body>
 <header><div class="brand-row"><span class="brand"><span class="brand-mark"><img src="assets/sublimrebirth-icon.png" width="102" height="102" alt=""></span><span>Sublim<span class="brand-accent">Rebirth</span></span></span><span class="badge">v0.9.3</span></div><h1 class="sr-only">SublimRebirth · Uniformes</h1></header>
-<nav class="modules" aria-label="Módulos"><button id="nav-models" type="button" aria-pressed="false">Moldes</button><button id="nav-template" type="button" aria-pressed="true">Plantilla</button><button id="nav-preview" type="button" aria-pressed="false">Vista previa</button><button id="nav-order" type="button" aria-pressed="false">Pedidos</button><button id="nav-license" type="button" aria-pressed="false">Licencia</button></nav>
+<nav class="modules" aria-label="Módulos"><button id="nav-models" type="button" aria-pressed="false">Moldes</button><button id="nav-template" type="button" aria-pressed="true">Plantilla</button><button id="nav-label" type="button" aria-pressed="false">Etiqueta</button><button id="nav-preview" type="button" aria-pressed="false">Vista previa</button><button id="nav-order" type="button" aria-pressed="false">Pedidos</button><button id="nav-license" type="button" aria-pressed="false">Licencia</button></nav>
 <main id="panel-content">
  <section class="document"><span class="eyebrow">DOCUMENTO ACTIVO</span><strong id="document">Conectando con Illustrator…</strong><button id="refresh" class="link">Actualizar</button></section>
  <div id="feedback" role="status" aria-live="polite" hidden></div>
@@ -18,16 +18,40 @@
   <button id="help-design" class="help-button" type="button" aria-label="Ayuda: asignar el diseño" aria-describedby="hint-design" aria-controls="hint-design" aria-expanded="false">?</button>
   <div id="hint-design" class="help-copy" hidden>Con la flecha negra, selecciona el grupo completo de la pieza o un rectángulo cerrado que sea el diseño completo. Pulsa Asignar selección en la fila de la pieza.</div>
  </div><div id="sections"></div><details id="optionalPieces" class="replacement"><summary>Opcionales: tira y pantalones</summary><div id="optionalSections"></div></details></section>
- <section><div class="help-anchor help-heading"><h2>Etiqueta integrada en el frente · opcional</h2>
-  <button id="help-logo" class="help-button" type="button" aria-label="Ayuda: elegir el logo de la etiqueta integrada" aria-describedby="hint-logo" aria-controls="hint-logo" aria-expanded="false">?</button>
-  <div id="hint-logo" class="help-copy" hidden>Cargar PNG… incrusta un PNG local; mejor si tiene fondo transparente. Para usar arte de Illustrator, selecciona un logo independiente con imágenes incrustadas y textos trazados, y pulsa Asignar selección.</div>
- </div><div id="garmentLabel"></div><button id="importLogo" type="button">Cargar PNG…</button></section>
  <section><div class="help-anchor help-heading"><h2>Vincula los textos</h2>
   <button id="help-text" class="help-button" type="button" aria-label="Ayuda: vincular nombre y dorsal" aria-describedby="hint-text" aria-controls="hint-text" aria-expanded="false">?</button>
   <div id="hint-text" class="help-copy" hidden>Selecciona cada texto editable en Illustrator y pulsa Asignar selección en su fila. Las letras convertidas en trazados no son texto editable.</div>
  </div><div id="fields"></div></section>
  <section class="actions"><button id="validate" class="primary">Revisar plantilla</button><button id="save">Guardar copia de plantilla…</button><button id="open" class="link">Abrir una plantilla…</button></section>
  <details class="replacement"><summary>Conservar tamaño de logos y textos</summary><p class="hint">Selecciona un logo o texto de la pieza para mantener su tamaño entre tallas.</p><p id="adaptationState" class="hint">Sin objetos con tamaño protegido.</p><div class="adaptation-actions"><button id="protect">Conservar tamaño</button><button id="unprotect" class="link">Escalar con la talla</button></div></details>
+ </div>
+ <div id="module-label" class="module" hidden>
+ <section><div class="help-anchor help-heading"><h2>Etiqueta integrada en el frente · opcional</h2>
+  <button id="help-logo" class="help-button" type="button" aria-label="Ayuda: elegir el logo de la etiqueta integrada" aria-describedby="hint-logo" aria-controls="hint-logo" aria-expanded="false">?</button>
+  <div id="hint-logo" class="help-copy" hidden>Cargar PNG… incrusta un PNG local; mejor si tiene fondo transparente. Para usar arte de Illustrator, selecciona un logo independiente con imágenes incrustadas y textos trazados, y pulsa Asignar selección.</div>
+ </div><div id="garmentLabel"></div><button id="importLogo" type="button">Cargar PNG…</button></section>
+ <section class="label-editor"><div class="help-anchor help-heading"><h2>Diseño de la etiqueta</h2>
+  <button id="help-labelDesign" class="help-button" type="button" aria-label="Ayuda: configurar la etiqueta integrada" aria-describedby="hint-labelDesign" aria-controls="hint-labelDesign" aria-expanded="false">?</button>
+  <div id="hint-labelDesign" class="help-copy" hidden>Sin personalizar se conserva la apariencia original. Aplica el diseño a la plantilla maestra y guarda el archivo AI para conservarlo. Sin logo vinculado no se imprime la etiqueta integrada.</div>
+ </div>
+ <p id="labelDesignStatus" class="hint" role="status">Consultando la plantilla…</p>
+ <div class="label-fields">
+  <label for="labelLayout">Distribución<select id="labelLayout" aria-describedby="labelDesignStatus"><option value="">Elige una distribución</option><option value="talla">Logo + TALLA S</option><option value="size">Logo + S</option></select></label>
+  <label for="labelBackground">Fondo<select id="labelBackground"><option value="solid">Sólido</option><option value="transparent">Transparente</option></select></label>
+  <label for="labelBackgroundColor">Color del fondo<input id="labelBackgroundColor" type="text" value="#FFFFFF" autocomplete="off" spellcheck="false" maxlength="7" aria-describedby="labelColorHint"></label>
+  <label for="labelTextColor">Color del texto<input id="labelTextColor" type="text" value="#000000" autocomplete="off" spellcheck="false" maxlength="7" aria-describedby="labelColorHint"></label>
+  <label for="labelFontFamily">Familia instalada<select id="labelFontFamily"></select></label>
+  <label for="labelFontStyle">Estilo de fuente<select id="labelFontStyle" aria-describedby="labelDesignStatus"></select></label>
+ </div>
+ <p id="labelColorHint" class="hint">Colores en HEX, por ejemplo #FFFFFF. El color del fondo solo se usa con fondo sólido.</p>
+ <p class="hint">Esquemas con talla S. No muestran el logo real ni la tipografía de Illustrator.</p>
+ <div class="label-samples">
+  <div class="label-sample" aria-hidden="true"><div id="labelSampleTalla" class="label-sample-content"><span>Logo</span><strong>TALLA S</strong></div></div>
+  <div class="label-sample" aria-hidden="true"><div id="labelSampleSize" class="label-sample-content"><span>Logo</span><strong>S</strong></div></div>
+ </div>
+ <div class="actions"><button id="applyLabelDesign" type="button" class="primary" disabled>Aplicar a la plantilla</button><button id="labelLivePreview" type="button" class="link">Ir a Vista previa</button></div>
+ <div id="labelDesignMessage" role="status"></div>
+ </section>
  </div>
  <div id="module-preview" class="module" hidden>
  <section><div class="help-anchor help-heading"><h2>Vista previa por talla</h2>

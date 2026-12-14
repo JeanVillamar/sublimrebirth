@@ -93,9 +93,12 @@ test('friendlyError gives plain Spanish with one next step',()=>{
 test('allow() uses the client state and the pure gate; blocked() shows the license view with a friendly message pointing to Licencia',()=>{
   const c=fakeClient();const t=mk2(c);
   assert.equal(t.ui.allow('status'),true);assert.equal(t.ui.allow('generateOrder'),false);
+  const labelActions=['labelDesignStatus','applyLabelDesign'];
+  for(const action of labelActions)assert.equal(t.ui.allow(action),false);
   const msg=t.ui.blocked();assert.match(msg,/licencia activa/);assert.match(msg,/pestaña Licencia/);assert.equal(t.shown(),1);
   c.st={state:'valid',message:'ok',until:1};assert.equal(t.ui.allow('generateOrder'),true);
   c.st={state:'valid_offline',message:'ok',until:1};assert.equal(t.ui.allow('generateOrder'),true);
+  for(const action of labelActions)assert.equal(t.ui.allow(action),true);
 });
 test('not activated: shows the welcome card, hides status, Activar disabled until the key is valid',()=>{
   const t=mk2(fakeClient());const i=t.d.ids;

@@ -2,7 +2,7 @@
 
 Abre **Window / Ventana → Extensions / Extensiones → SUBLIMREBIRTH · Diseños**. Tras instalar una actualización, guarda tus documentos y reinicia Illustrator. La versión aparece en la esquina superior del panel.
 
-En **Moldes**, **Plantilla**, **Vista previa**, **Pedidos** y **Licencia**, los botones **?** muestran ayuda del control cercano al pasar el cursor o llegar con **Tab**. La ayuda aparece dentro del contenido desplazable, sin tapar los controles, estados ni avisos. Pulsa el botón (también con **Enter** o **Espacio**) para fijar la ayuda. Pasar el cursor o mover el foco no la cambia; pulsa otro **?** para cambiarla. Vuelve a pulsar el mismo botón, usa **Esc** o cambia de pestaña para cerrarla.
+En **Moldes**, **Plantilla**, **Etiqueta**, **Vista previa**, **Pedidos** y **Licencia**, los botones **?** muestran ayuda del control cercano al pasar el cursor o llegar con **Tab**. La ayuda aparece dentro del contenido desplazable, sin tapar los controles, estados ni avisos. Pulsa el botón (también con **Enter** o **Espacio**) para fijar la ayuda. Pasar el cursor o mover el foco no la cambia; pulsa otro **?** para cambiarla. Vuelve a pulsar el mismo botón, usa **Esc** o cambia de pestaña para cerrarla.
 
 ## 1. Moldes
 
@@ -48,13 +48,21 @@ Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espal
 
 **Mostrar** selecciona el objeto vinculado. **Quitar vínculo** conserva el arte. **Revisar plantilla** comprueba asignaciones. **Guardar copia de plantilla…** crea otro AI; también puedes guardar desde Illustrator.
 
-En **Plantilla → Etiqueta integrada en el frente**, pulsa **Cargar PNG…** y elige un PNG local, preferiblemente transparente. Se incrusta sin Internet ni dependencia del archivo original, en una capa no imprimible fuera de la mesa. También puedes elegir con la flecha negra un logo independiente (trazados, imagen incrustada o grupo; convierte los textos a contornos) y pulsar **Asignar selección**. El vínculo se conserva en copias de plantilla y pedidos recuperables. Reemplazar o **Quitar vínculo** retira la copia incrustada por el panel, no el PNG original ni el arte seleccionado en Illustrator. Cancelar o rechazar un PNG conserva el vínculo anterior.
-
-Plantilla y la revisión del pedido muestran si el logo está vinculado, no es válido o está duplicado. **Sin logo vinculado: no se imprimirá etiqueta integrada** indica que la opción está desactivada; no afecta a las etiquetas de identificación para el corte.
-
-La etiqueta integrada, distinta de las etiquetas de identificación para el corte, aparece solo en el frente, incluida una reposición de frente. Su base blanca mide 45 × 20 mm por defecto y se ensancha si hace falta para imprimir la talla exacta en Arial Bold de 12 pt. Se coloca tras orientar el molde, abajo a la derecha tal como se ve en pantalla, con un margen inicial de 5 mm. Si el borde es curvo o inclinado, se busca hasta 30 mm hacia dentro, con al menos 0,5 mm de separación del contorno. Si no cabe, la vista previa o generación avisa y el maestro queda intacto.
-
 Selecciona un logo o texto y pulsa **Conservar tamaño** para mantener sus medidas al adaptar. **Escalar con la talla** retira la regla. No protejas a la vez un objeto y su grupo contenedor. Guarda la plantilla para conservar los vínculos y reglas.
+
+## Etiqueta
+
+Esta pestaña requiere una licencia activa. Abre la plantilla maestra de Illustrator antes de editar.
+
+En **Etiqueta → Etiqueta integrada en el frente**, pulsa **Cargar PNG…** y elige un PNG local, preferiblemente transparente. Se incrusta sin Internet ni dependencia del archivo original, en una capa no imprimible fuera de la mesa. También puedes elegir con la flecha negra un logo independiente (trazados, imagen incrustada o grupo; convierte los textos a contornos) y pulsar **Asignar selección**. El vínculo se conserva en copias de plantilla y pedidos recuperables. Reemplazar o **Quitar vínculo** retira la copia incrustada por el panel, no el PNG original ni el arte seleccionado en Illustrator. Cancelar o rechazar un PNG conserva el vínculo anterior.
+
+Etiqueta y la revisión del pedido muestran si el logo está vinculado, no es válido o está duplicado. **Sin logo vinculado: no se imprimirá etiqueta integrada** indica que la opción está desactivada; no afecta a las etiquetas de identificación para el corte.
+
+La etiqueta integrada, distinta de las etiquetas de identificación para el corte, aparece solo en el frente, incluida una reposición de frente. Sin personalizar, se conserva el diseño original: base blanca de 45 × 20 mm, logo y talla apilados, y talla negra en Arial Bold de 12 pt. La base puede ensancharse para imprimir la talla exacta. Se coloca tras orientar el molde, abajo a la derecha tal como se ve en pantalla, con un margen inicial de 5 mm. Si el borde es curvo o inclinado, se busca hasta 30 mm hacia dentro, con al menos 0,5 mm de separación del contorno. Si no cabe, la vista previa o generación avisa y el maestro queda intacto.
+
+En **Diseño de la etiqueta**, elige **Logo + TALLA S** o **Logo + S**. Ambos sitúan el logo a la izquierda; Illustrator imprime la talla real, incluidos ceros iniciales. Selecciona fondo transparente o sólido. Indica los colores del fondo sólido y del texto como HEX de seis dígitos, por ejemplo `#FFFFFF`. Elige una familia y un estilo de las fuentes instaladas que reconoce Illustrator. Si falta una fuente guardada, instálala y pulsa **Actualizar**, o elige una instalada.
+
+Las dos muestras son esquemas: no muestran el arte del logo ni reproducen la tipografía nativa. Pulsa **Aplicar a la plantilla** para guardar los ajustes en el documento maestro y guarda el AI (o usa **Guardar copia de plantilla…** en **Plantilla**) para conservarlos en disco. Consultar o editar el borrador no cambia el AI; volver a abrir **Etiqueta** o pulsar **Actualizar** vuelve a consultar los ajustes aplicados. Si aplicas un cambio, vuelve a revisar el pedido antes de generar. Para ver la etiqueta real, usa **Ir a Vista previa** y luego **Aplicar diseño y previsualizar**.
 
 ## 3. Vista previa
 
