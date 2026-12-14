@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');const vm=require('node:vm');
-function panel(throwBridge=false,storage=null){
+function panel(throwBridge=false,storage=null,licensing={}){
  const nodes=[],ids={},requests=[],timers=new Map,interests=[];let serial=0;
  class Element{
   constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';nodes.push(this);}
@@ -16,11 +16,39 @@ function panel(throwBridge=false,storage=null){
  ids.orderTable.appendChild(new Element('tbody'));ids.mode.value='material';ids.size.value='S,M,L';
  const document={getElementById:id=>ids[id],createElement:tag=>new Element(tag),querySelectorAll:selector=>nodes.filter(n=>selector.split(',').includes(n.tagName))};
  const bridge={getSystemPath:()=> 'file:///C:/extension',registerKeyEventsInterest:s=>interests.push(s),evalScript:(code,cb)=>{if(throwBridge)throw new Error('Bridge caído');requests.push({code,cb});}};
- const context=vm.createContext({document,window:{__adobe_cep__:bridge,localStorage:storage,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements')},setTimeout:fn=>{const id=++serial;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id)});
+ const context=vm.createContext({document,window:{__adobe_cep__:bridge,localStorage:storage,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements'),...licensing},setTimeout:fn=>{const id=++serial;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id)});
  vm.runInContext(fs.readFileSync('panel/app.js','utf8'),context);
  return {ids,requests,interests,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
 }
 
+test('PNG local: el estado se ve en Plantilla y Pedidos, solo importar con éxito invalida la aprobación',()=>{
+ const p=panel(),missing='Sin logo vinculado: no se imprimirá etiqueta integrada',bound='Logo vinculado: se imprimirá la etiqueta integrada en el frente';
+ p.reply({ok:true,state:{bindings:{},garmentLabel:{kind:'missing',message:missing}}});
+ assert.equal(p.ids['state-garmentLogo'].textContent,missing);
+ assert.match(fs.readFileSync('panel/index.html','utf8'),/<button id="importLogo"[^>]*>Cargar PNG…<\/button>/);
+ p.ids['nav-order'].onclick();p.reply({ok:true,garmentLabel:{kind:'missing',message:missing}});
+ assert.equal(p.ids.orderGarmentLabel.textContent,missing);
+ p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,garmentLabel:{kind:'missing',message:missing},summary:{uniforms:1,pieces:4,pages:1}});
+ p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();assert.equal(p.ids.generateOrder.disabled,false);
+ p.ids['nav-template'].onclick();
+ for(const message of ['Carga de PNG cancelada.','No se pudo incrustar el PNG. El logo anterior se conserva.']){
+  p.ids.importLogo.onclick();assert.match(p.requests.at(-1).code,/dispatch\("importLogo","garmentLogo",/);
+  p.reply({ok:false,message});assert.equal(p.ids.generateOrder.disabled,false);assert.equal(p.ids.confirmOrder.checked,true);
+ }
+ p.ids.importLogo.onclick();p.reply({ok:true,state:{bindings:{},garmentLabel:{kind:'bound',message:bound}}});
+ assert.equal(p.ids['state-garmentLogo'].textContent,bound);assert.equal(p.ids.generateOrder.disabled,true);assert.equal(p.ids.confirmOrder.checked,false);
+ for(const kind of ['invalid','duplicate']){
+  const garmentLabel={kind,message:'Logo '+kind};p.ids.reviewOrder.onclick();p.reply({ok:false,state:{bindings:{},garmentLabel}});
+  assert.equal(p.ids['state-garmentLogo'].textContent,garmentLabel.message);assert.equal(p.ids.orderGarmentLabel.textContent,garmentLabel.message);
+ }
+});
+test('Cargar PNG usa el mismo bloqueo de licencia que asignar; las acciones gratuitas no lo invocan',()=>{
+ const allowed=[],lic=require('../panel/license');const p=panel(false,null,{SFLicense:lic,SFLicenseConfig:{},SFLicenseUI:{create(){return {
+  allow(action){allowed.push(action);return lic.isActionAllowed(action,{state:'not_activated'});},blocked(){return 'Bloqueado';}
+ };}}});
+ p.reply({ok:true});const n=p.requests.length;p.ids.importLogo.onclick();assert.equal(p.requests.length,n);assert.equal(allowed.at(-1),'importLogo');
+ p.ids['free-validate'].onclick();assert.match(p.requests.at(-1).code,/dispatch\("validate"/);
+});
 test('jugadores manuales y CSV comparten tabla; editar conserva 07 e invalida la aprobación',()=>{
  const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();p.reply({ok:true,orderSizes:['12','14']});p.ids.addPlayer.onclick();
  assert.deepEqual(p.ids['player-talla-0'].children.map(n=>n.value),['','12','14']);

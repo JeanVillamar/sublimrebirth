@@ -11,18 +11,27 @@ for(var i=0;i<2;i++){
  }
  SFSizeRegistry.sizes.push({size:['08','12'][i],pieces:pieces});
 }`;
-function fixture({reopenLogo=false,privateLabel=false,missingLabel=false}={}){
+function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png'}={}){
  const docs=[],saved=new Map(),app={documents:docs,redraw(){},textFonts:{getByName:name=>({name})},open(f){const d=saved.get(f.fsName);if(!docs.includes(d))docs.push(d);d.activate();return d;}};
- let labelFileChecks=0;
+ let labelFileChecks=0,dialogs=0;
+ const pngHeader='\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00P\x00\x00\x00(';
  const ab=[0,0,600,-700];
  function collect(items,add){return Object.assign(items,{add,getByName(name){const found=items.find(i=>i.name===name);if(!found)throw Error('Missing '+name);return found;}});}
  function descendants(p){return p.children.flatMap(child=>[child,...descendants(child)]);}
  function item(typename,parent,where='end'){
   const p={typename,parent,name:'',children:[],position:[0,0],box:[0,0,80,-40],pathPoints:[],contents:'',kind:'point',textRanges:[],textRange:{characterAttributes:{}}};
   p.tags=collect([],()=>{const t={remove(){p.tags.splice(p.tags.indexOf(t),1);}};p.tags.push(t);return t;});
-  const collections={layers:'Layer',groupItems:'GroupItem',pathItems:'PathItem',textFrames:'TextFrame'};
+  p.remove=()=>{const doc=docs.find(d=>descendants(d).includes(p));if(doc&&Array.isArray(doc.selection))doc.selection=doc.selection.filter(x=>x!==p&&!descendants(p).includes(x));p.parent.children.splice(p.parent.children.indexOf(p),1);p.parent=null;};
+  if(typename==='PlacedItem')p.embed=()=>{
+   const d=app.activeDocument,parent=p.parent,raster=item('RasterItem',parent);
+   raster.embedded=picker!=='linked';
+   d.selection=[raster];p.remove();p.embed=()=>{throw Error('Consumed handle');};
+   if(picker==='embed-error')throw Error('Error leyendo '+p.file.fsName);
+   // Illustrator consumes the placed handle and does not return the resulting raster.
+  };
+  const collections={layers:'Layer',groupItems:'GroupItem',pathItems:'PathItem',textFrames:'TextFrame',placedItems:'PlacedItem'};
   Object.defineProperty(p,'pageItems',{get:()=>descendants(p).filter(x=>x.typename!=='Layer')});
-  for(const [plural,type] of Object.entries(collections))Object.defineProperty(p,plural,{get:()=>collect(descendants(p).filter(x=>x.typename===type),()=>item(type,p,'begin'))});
+  for(const [plural,type] of Object.entries(collections))Object.defineProperty(p,plural,{get:()=>collect(descendants(p).filter(x=>x.typename===type),()=>{const added=item(type,p,'begin');if(type==='Layer')(typename==='Document'?p:app.activeDocument).activeLayer=added;return added;})});
   Object.defineProperties(p,{geometricBounds:{get(){
    if(p.pathPoints.length){const pts=p.pathPoints.flatMap(n=>[n.anchor,n.leftDirection,n.rightDirection]);return [Math.min(...pts.map(a=>a[0])),Math.max(...pts.map(a=>a[1])),Math.max(...pts.map(a=>a[0])),Math.min(...pts.map(a=>a[1]))];}
    const size=p.textRange.characterAttributes.size||12;
@@ -55,7 +64,11 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false}={}){
  const logo=item('RasterItem',layer);logo.embedded=true;logo.name='synthetic logo';
  function File(path){this.fsName=String(path);this.name=this.fsName.split('/').pop();if(this.name==='garment-label.jsxinc')labelFileChecks++;this.exists=!(missingLabel&&this.name==='garment-label.jsxinc')&&(saved.has(this.fsName)||/\.(jsx|jsxinc|js)$/.test(this.fsName));this.parent={parent:'.',toString:()=> 'panel'};}
  File.saveDialog=()=>new File('copy.ai');
- File.openDialog=()=>new File('portable.ai');
+ File.openDialog=(_title,filter)=>{
+  if(filter!=='*.png')return new File('portable.ai');
+  dialogs++;if(picker==='cancel')return null;
+  const f=new File('C:/private/asset.png');f.exists=true;f.open=()=>f.encoding==='BINARY';f.read=n=>(picker==='invalid'?'Not PNG':pngHeader).slice(0,n);f.close=()=>{};return f;
+ };
  if(reopenLogo){bind(logo,role);source.saveAs(new File('portable.ai'));source.close();app.activeDocument=null;}
  const context=vm.createContext({app,File,PointType:{},TextType:{POINTTEXT:'point',AREATEXT:'area'},Transformation:{CENTER:'center'},ZOrderMethod:{BRINGTOFRONT:'front'},ElementPlacement:{PLACEATEND:'end',PLACEATBEGINNING:'begin'},SaveOptions:{DONOTSAVECHANGES:'discard'},DocumentColorSpace:{CMYK:'CMYK'},CMYKColor:function(){},RGBColor:function(){},IllustratorSaveOptions:function(){}});
  const aliases=Object.fromEntries(coreFiles.map(n=>['panel/data/'+n+'.js','src/core/'+n+'.js']));
@@ -69,9 +82,71 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false}={}){
  const settings={widthMm:1200,heightMm:1200,marginMm:10,gapMm:8,mode:'fast',orderText:'nombre,numero,talla,cantidad\nAna,07,08,1\nLuis,09,12,1'};
  function run(action,r='',extra={}){return JSON.parse(context.SFPanel.dispatch(action,r,null,{...settings,...extra}));}
  function ok(action,r,extra){const result=run(action,r,extra);assert.equal(result.ok,true,result.message);return result;}
- return {source,layer,app,logo,pieces,saved,context,run,ok,bind,item,get labelFileChecks(){return labelFileChecks;},assign(p=logo){source.selection=[p];return run('assign',role);},outputLabels(){return app.activeDocument.groupItems.filter(g=>g.name===labelName);}};
+ return {source,layer,app,logo,pieces,saved,context,run,ok,bind,item,get labelFileChecks(){return labelFileChecks;},get dialogs(){return dialogs;},setPicker(value){picker=value;},assign(p=logo){source.selection=[p];return run('assign',role);},outputLabels(){return app.activeDocument.groupItems.filter(g=>g.name===labelName);}};
 }
 
+test('importa PNG local, conserva 08 y no cambia el corte, la identificación ni las mesas',()=>{
+ const f=fixture(),config={labelsEnabled:true};f.source.selection=[f.logo];const active=f.source.activeLayer;
+ const review=f.ok('reviewOrder','',config);
+ assert.equal(review.garmentLabel.message,'Sin logo vinculado: no se imprimirá etiqueta integrada');
+ const baseline=f.ok('generateOrder','',config).report;assert.equal(f.outputLabels().length,0);
+ f.source.activate();f.ok('reviewOrder','',config);
+ const imported=f.ok('importLogo');assert.equal(f.dialogs,1);assert.equal(imported.state.garmentLabel.kind,'bound');assert.equal(imported.state.bindings[role].count,1);
+ const asset=f.source.pageItems.find(p=>p!==f.logo&&p.typename==='RasterItem');
+ assert.equal(asset.embedded,true);assert.equal(asset.parent.printable,false);assert.ok(asset.visibleBounds[0]>600);
+ assert.equal(f.source.pageItems.some(p=>p.typename==='PlacedItem'),false);assert.equal(f.source.activeLayer,active);assert.deepEqual(f.source.selection,[f.logo]);
+ assert.doesNotMatch(JSON.stringify(imported),/private|asset\.png/);
+ assert.equal(f.run('generateOrder','',config).message,'Pulsa Revisar pedido con esta plantilla y configuración antes de generar.');
+ assert.equal(f.ok('reviewOrder','',config).garmentLabel.kind,'bound');
+ assert.deepEqual(f.ok('generateOrder','',config).report,baseline);
+ assert.deepEqual(f.outputLabels().map(g=>g.textFrames[0].contents),['08','12']);
+ for(const g of f.outputLabels()){
+  assert.match(g.parent.name,/^R\d+-U\d+-FRENTE-1 \|/);assert.equal(g.children.find(p=>p.typename==='RasterItem').tags.length,0);
+  const b=g.pathItems[0].geometricBounds,mask=g.parent.pathItems.find(p=>p.clipping).geometricBounds;
+  assert.ok(Math.abs(mask[2]-b[2]-5*pt)<.001&&Math.abs(b[3]-mask[3]-5*pt)<.001);
+ }
+ const output=f.app.activeDocument,stored=output.pageItems.find(p=>p.typename==='RasterItem'&&p.tags.length);
+ assert.equal(stored.parent.parent.printable,false);assert.equal(stored.parent.parent.visible,false);assert.ok(output.artboards.every(ab=>stored.visibleBounds[0]>ab.artboardRect[2]));
+ f.saved.set('job.ai',output);f.ok('restoreJob','job.ai');
+ function checkPortable(){const d=f.app.activeDocument,logo=d.pageItems.find(p=>p.typename==='RasterItem'&&p.embedded);
+  assert.equal(logo.parent.printable,false);assert.ok(logo.visibleBounds[0]>d.artboards[0].artboardRect[2]);assert.deepEqual(Array.from(d.artboards[0].artboardRect),[-30,30,110,-70]);
+ }
+ checkPortable();f.source.activate();f.ok('save');f.saved.set('portable.ai',f.app.activeDocument);f.source.activate();f.ok('open');checkPortable();
+ f.ok('preview','08');assert.equal(f.outputLabels()[0].textFrames[0].contents,'08');
+ f.source.activate();f.ok('importLogo');assert.equal(asset.parent,null);assert.equal(f.logo.parent,f.layer);
+ const importedAgain=f.source.pageItems.find(p=>p!==f.logo&&p.typename==='RasterItem');assert.equal(f.assign().ok,true);assert.equal(importedAgain.parent,null);
+ f.ok('importLogo');assert.equal(f.logo.tags.length,0);assert.equal(f.logo.parent,f.layer);
+ f.ok('clear',role);assert.deepEqual(f.source.pageItems.filter(p=>p.typename==='RasterItem'),[f.logo]);assert.deepEqual(f.source.layers.slice(),[f.layer]);
+});
+test('cancelar, rechazar PNG o fallar al incrustar conserva logo, selección, capa y aprobación',()=>{
+ for(const [picker,message] of [
+  ['cancel','Carga de PNG cancelada.'],['invalid','Selecciona un archivo PNG válido.'],
+  ['embed-error','No se pudo incrustar el PNG. El logo anterior se conserva.'],['linked','No se pudo incrustar el PNG. El logo anterior se conserva.']
+ ]){
+  const f=fixture();f.ok('importLogo');const existing=f.source.pageItems.find(p=>p.typename==='RasterItem'&&p!==f.logo);
+  const selected=picker==='embed-error'?existing:f.pieces.front,active=selected.parent;
+  f.source.selection=[selected];f.source.activeLayer=active;
+  const layers=f.source.layers.slice(),items=f.source.pageItems.slice(),bounds=f.source.artboards[0].artboardRect.slice();
+  f.ok('reviewOrder');f.setPicker(picker);const result=f.run('importLogo');
+  assert.equal(result.ok,false);assert.equal(result.message,message);assert.equal(result.state.garmentLabel.kind,'bound');assert.equal(f.dialogs,2);
+  assert.deepEqual(f.source.pageItems.slice(),items);assert.deepEqual(f.source.layers.slice(),layers);assert.deepEqual(f.source.selection,[selected]);
+  assert.equal(f.source.activeLayer,active);assert.deepEqual(f.source.artboards[0].artboardRect,bounds);
+  f.ok('generateOrder');assert.deepEqual(f.outputLabels().map(g=>g.textFrames[0].contents),['08','12']);
+ }
+});
+test('Plantilla y revisión distinguen vínculo inválido y duplicado',()=>{
+ const f=fixture();f.bind(f.logo,role);f.logo.embedded=false;
+ for(const [kind,reason] of [['invalid',/Incrusta las imágenes/],['duplicate',/duplicado/i]]){
+  const status=f.ok('status').state.garmentLabel;assert.equal(status.kind,kind);assert.match(status.message,reason);
+  assert.deepEqual(f.ok('orderStatus').garmentLabel,status);
+  const review=f.run('reviewOrder');assert.equal(review.ok,false);assert.deepEqual(review.state.garmentLabel,status);assert.equal(f.dialogs,0);
+  if(kind==='invalid')f.bind(f.item('RasterItem',f.layer),role);
+ }
+ f.ok('clear',role);f.ok('importLogo');const png=f.source.pageItems.find(p=>p.typename==='RasterItem'&&p.tags.length);
+ png.duplicate(png.parent,'end');const conflict=f.run('importLogo');assert.equal(conflict.ok,false);
+ assert.equal(conflict.message,'Quita el vínculo duplicado antes de cargar otro PNG.');assert.equal(conflict.state.garmentLabel.kind,'duplicate');assert.equal(f.dialogs,1);
+ f.ok('clear',role);assert.equal(f.source.pageItems.includes(f.logo),true);assert.deepEqual(f.source.layers.slice(),[f.layer]);
+});
 test('el vínculo asigna y retira sin mover el arte; rechaza recursos no portátiles y piezas vinculadas',()=>{
  const f=fixture(),before=f.logo.visibleBounds;
  const assigned=f.assign();assert.equal(assigned.ok,true,assigned.message);assert.equal(assigned.state.bindings[role].count,1);

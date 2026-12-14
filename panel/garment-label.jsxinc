@@ -2,20 +2,6 @@
 $.global.SFGarmentLabel=(function(){
  var PT=72/25.4;
  function dimensions(b){return isFinite(b[2]-b[0])&&isFinite(b[1]-b[3])&&b[2]>b[0]&&b[1]>b[3];}
- function problem(logo){
-  if(!logo.parent||logo.parent.typename!=='Layer'||logo.clipping||logo.guides)return 'Selecciona un logo independiente en una capa, no dentro de una pieza ni como máscara.';
-  function check(p){
-   var type=p.typename,i,message,children;
-   if(p.hidden||p.guides)return 'Retira los objetos ocultos y las guías del logo.';
-   if(type==='PlacedItem'||(type==='RasterItem'&&!p.embedded))return 'Incrusta las imágenes del logo antes de vincularlo.';
-   if(type==='GroupItem'||type==='CompoundPathItem'){
-    children=type==='GroupItem'?p.pageItems:p.pathItems;
-    for(i=0;i<children.length;i++)if(children[i].parent===p){message=check(children[i]);if(message)return message;}
-   }else if(type!=='PathItem'&&type!=='RasterItem')return 'Usa trazados, imágenes incrustadas o un grupo de ambos. Convierte los textos del logo a contornos.';
-   return '';
-  }
-  return check(logo)||(dimensions(logo.visibleBounds)?'':'El logo no tiene dimensiones visibles.');
- }
  function midpoint(a,b){return [(a[0]+b[0])/2,(a[1]+b[1])/2];}
  // Prove the expanded label rectangle misses the entire curve. Once a control hull
  // is disjoint, replacing its arc with the chord preserves ray parity at the center.
@@ -67,7 +53,7 @@ $.global.SFGarmentLabel=(function(){
   if(!b)throw new Error('Talla '+size+': no cabe la etiqueta integrada dentro del borde inferior derecho del frente. Revisa el molde o quita el vínculo del logo.');
   var bg=label.pathItems.add();bg.setEntirePath([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]);bg.closed=true;bg.stroked=false;bg.filled=true;bg.fillOverprint=false;bg.fillColor=neutral(doc,true);
   // As with other template art, duplicate into a layer before moving across groups (CC 2017).
-  var copy=logo.duplicate(layer,ElementPlacement.PLACEATEND);copy.move(label,ElementPlacement.PLACEATBEGINNING);stripTags(copy);app.redraw();
+  var copy=logo.duplicate(layer,ElementPlacement.PLACEATEND);copy.move(label,ElementPlacement.PLACEATBEGINNING);stripTags(copy);try{copy.tags.getByName('SUBLIFLOW_IMPORTED_PNG_V1').remove();}catch(ignored){}app.redraw();
   var cb=copy.visibleBounds,logoTop=b[1]-padding,logoBottom=b[3]+8*PT;
   var fitError='Talla '+size+': el logo o el texto no cabe en la etiqueta integrada. Revisa el logo o quita su vínculo.';
   if(!dimensions(cb)||!dimensions(tb)||tb[1]-tb[3]>5.5*PT)throw new Error(fitError);
@@ -81,5 +67,5 @@ $.global.SFGarmentLabel=(function(){
   }
   text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
  }
- return {problem:problem,draw:draw};
+ return {draw:draw};
 })();
