@@ -40,9 +40,9 @@ Se intercambian archivos JSON con geometría, sin arte ni fuentes. Los modelos d
 
 ## 2. Plantilla
 
-Selecciona el grupo completo de cada diseño con la flecha negra y pulsa **Asignar selección** en su fila. Cada grupo corresponde a una sola pieza. Tira y pantalones deben coincidir con los moldes del modelo.
+Con la flecha negra, selecciona el grupo completo de cada diseño o un rectángulo que sea por sí solo la pieza completa. Pulsa **Asignar selección** en su fila. El rectángulo puede estar girado: debe ser un trazado cerrado de cuatro lados rectos y ángulos rectos, sin ser una guía ni una máscara. Si el diseño incluye más objetos, agrúpalos y selecciona el grupo. La tira también admite un trazado simple o compuesto. Tira y pantalones deben coincidir con los moldes del modelo.
 
-Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espalda. Se acepta texto completo, letras en edición o un grupo con un único texto. Las imágenes y letras convertidas en trazados no son texto editable. Para generar se requieren textos de punto.
+Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espalda. Si la espalda es un rectángulo, vincula los textos por separado; se guardan en la misma capa que la espalda, sin agruparlos con el trazado. Se acepta texto completo, letras en edición o un grupo con un único texto. Las imágenes y letras convertidas en trazados no son texto editable. Para generar se requieren textos de punto.
 
 **Mostrar** selecciona el objeto vinculado. **Quitar vínculo** conserva el arte. **Revisar plantilla** comprueba asignaciones. **Guardar copia de plantilla…** crea otro AI; también puedes guardar desde Illustrator.
 

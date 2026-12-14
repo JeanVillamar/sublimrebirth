@@ -30,11 +30,40 @@ var SFPanel=(function(){
   }
   throw new Error('Selecciona texto editable, sus letras en edición o un grupo que contenga un solo texto. Los trazados y las imágenes no son textos editables.');
  }
+ function isRectangle(item){
+  if(item.typename!=='PathItem'||!item.closed||item.guides||item.clipping||(item.parent&&item.parent.typename==='CompoundPathItem'))return false;
+  var points=item.pathPoints,edges=[],tol=0.0001,angleTol=0.00001;
+  if(points.length!==4)return false;
+  // Test the actual segments, not the bounding box (which also describes rotated and curved shapes).
+  function onSide(handle,start,x,y,length){
+   var dx=handle[0]-start[0],dy=handle[1]-start[1],along=dx*x+dy*y;
+   return Math.abs(dx*y-dy*x)<=tol&&along>=-tol&&along<=length+tol;
+  }
+  for(var i=0;i<4;i++){
+   var p=points[i],q=points[(i+1)%4],a=p.anchor,b=q.anchor;
+   var x=b[0]-a[0],y=b[1]-a[1],length=Math.sqrt(x*x+y*y);
+   if(!isFinite(length)||length<=tol)return false;
+   x/=length;y/=length;
+   if(!onSide(p.rightDirection,a,x,y,length)||!onSide(q.leftDirection,a,x,y,length))return false;
+   edges.push([x,y]);
+  }
+  var turn=0;
+  for(i=0;i<4;i++){
+   var u=edges[i],v=edges[(i+1)%4],cross=u[0]*v[1]-u[1]*v[0];
+   if(Math.abs(u[0]*v[0]+u[1]*v[1])>angleTol||(i&&cross*turn<=0))return false;
+   turn=cross;
+  }
+  return true;
+ }
+ function acceptsBinding(role,item){
+  if(role==='name'||role==='number')return item.typename==='TextFrame';
+  return item.typename==='GroupItem'||(role==='strip'&&(item.typename==='PathItem'||item.typename==='CompoundPathItem'))||isRectangle(item);
+ }
  function snapshot(){
   if(!app.documents.length)return {document:null,bindings:{}};
   var d=doc(),bindings={};for(var i=0;i<roles.length;i++){
    var items=matches(d,roles[i]),b={count:items.length};
-   if(items.length===1){var p=items[0],r=p.geometricBounds;b.label=p.name||((p.typename==='TextFrame'?p.contents:'Grupo sin nombre').slice(0,50));b.widthMm=Math.round((r[2]-r[0])*25.4/72*10)/10;b.heightMm=Math.round((r[1]-r[3])*25.4/72*10)/10;}
+   if(items.length===1){var p=items[0],r=p.geometricBounds;b.label=p.name||((p.typename==='TextFrame'?p.contents:p.typename==='PathItem'&&roles[i]!=='strip'?'Trazado sin nombre':'Grupo sin nombre').slice(0,50));b.widthMm=Math.round((r[2]-r[0])*25.4/72*10)/10;b.heightMm=Math.round((r[1]-r[3])*25.4/72*10)/10;}
    bindings[roles[i]]=b;
   }var fixed=0;for(i=0;i<bindingItems.length;i++)if(tagValue(bindingItems[i],'SUBLIFLOW_ADAPTATION_V1')==='fixed')fixed++;return {document:d.name,bindings:bindings,fixedCount:fixed};
  }
@@ -44,7 +73,7 @@ var SFPanel=(function(){
    var r=roles[i],a=matches(d,r);bindings[r]=a;
    if(a.length>1)errors.push('Hay más de un objeto asignado a '+r+'.');
    if(!a.length){if(r==='front'||r==='back'||r==='name'||r==='number')errors.push('Falta asignar '+r+'.');else if(r!=='pantsLeft'&&r!=='pantsRight')warnings.push('Sin asignar: '+r+'.');}
-   if(a.length===1){if((r==='name'||r==='number')&&a[0].typename!=='TextFrame')errors.push(r+' debe ser un texto editable.');if(r!=='name'&&r!=='number'&&a[0].typename!=='GroupItem'&&!(r==='strip'&&(a[0].typename==='PathItem'||a[0].typename==='CompoundPathItem')))errors.push(r+' debe ser un grupo.');}
+   if(a.length===1&&!acceptsBinding(r,a[0]))errors.push(r+(r==='name'||r==='number'?' debe ser un texto editable.':r==='strip'?' debe ser un grupo o un trazado.':' debe ser un grupo o un rectángulo cerrado.'));
   }
   for(i=0;i<2;i++){var field=bindings[i===0?'name':'number'];if(field.length===1)for(var si=0;si<7;si++)if(roles[si]!=='back'&&bindings[roles[si]].length===1&&inside(field[0],bindings[roles[si]][0]))errors.push('El campo '+(i===0?'nombre':'dorsal')+' está dentro de otra pieza: '+roles[si]+'.');}
   var sections=roles.slice(0,7);
@@ -55,7 +84,7 @@ var SFPanel=(function(){
  function assign(d,role){
   validRole(role);var s=d.selection,field=role==='name'||role==='number';if(!field&&(!s||s.length!==1))throw new Error('Selecciona un solo objeto completo en Illustrator. Usa la flecha negra o el panel Capas.');
   var item=field?selectedText(s):s[0];
-  if(item.typename!==(field?'TextFrame':'GroupItem')&&!(role==='strip'&&(item.typename==='PathItem'||item.typename==='CompoundPathItem')))throw new Error(field?'Selecciona el objeto de texto completo, no las letras en edición.':'Selecciona un grupo completo de una sola pieza.');
+  if(!acceptsBinding(role,item))throw new Error(field?'Selecciona el objeto de texto completo, no las letras en edición.':role==='strip'?'Selecciona un grupo completo o un trazado para la tira.':'Selecciona un grupo completo o un rectángulo cerrado como pieza completa.');
   var used=roleOf(item);if(used&&used!==role)throw new Error('Este objeto ya está asignado a '+used+'. Selecciona otro objeto o quita su vínculo.');
   if(field){var back=matches(d,'back');if(back.length!==1)throw new Error('Asigna primero el diseño de la espalda. El texto puede estar dentro o fuera de su grupo.');for(var section=0;section<7;section++)if(roles[section]!=='back'){var bound=matches(d,roles[section]);if(bound.length===1&&inside(item,bound[0]))throw new Error('El texto está dentro de otra pieza ('+roles[section]+'). Selecciona el texto de la espalda o un texto independiente.');}}
   var old=matches(d,role);for(var i=0;i<old.length;i++)remove(old[i]);
@@ -71,7 +100,17 @@ var SFPanel=(function(){
   var output=null;
   try{
    var ab=d.artboards[0].artboardRect;output=app.documents.add(d.documentColorSpace,ab[2]-ab[0],ab[1]-ab[3]);
-   for(var i=0;i<7;i++){var a=matches(d,roles[i]);if(a.length===1){var layer=output.layers.add();layer.name=roles[i];var piece=a[0].duplicate(layer,ElementPlacement.PLACEATEND);if(roles[i]==='back')for(var fi=0;fi<2;fi++){var field=matches(d,fi===0?'name':'number');if(field.length===1&&!inside(field[0],a[0])){var copy=field[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.move(piece,ElementPlacement.PLACEATBEGINNING);}}}}
+   for(var i=0;i<7;i++){
+    var a=matches(d,roles[i]);if(a.length!==1)continue;
+    var layer=output.layers.add();layer.name=roles[i];var piece=a[0].duplicate(layer,ElementPlacement.PLACEATEND);
+    if(roles[i]==='back')for(var fi=0;fi<2;fi++){
+     var field=matches(d,fi===0?'name':'number');
+     if(field.length!==1||inside(field[0],a[0]))continue;
+     if(piece.typename==='GroupItem'){
+      var copy=field[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.move(piece,ElementPlacement.PLACEATBEGINNING);
+     }else field[0].duplicate(layer,ElementPlacement.PLACEATBEGINNING);
+    }
+   }
    // Encuadrar por límites visibles del arte, manteniendo tamaño y posiciones.
    var b=null;for(i=0;i<output.pageItems.length;i++){var p=output.pageItems[i];if(p.parent.typename==='Layer'){var r=p.visibleBounds;if(!b)b=[r[0],r[1],r[2],r[3]];else{b[0]=Math.min(b[0],r[0]);b[1]=Math.max(b[1],r[1]);b[2]=Math.max(b[2],r[2]);b[3]=Math.min(b[3],r[3]);}}}
    if(b)output.artboards[0].artboardRect=[b[0]-30,b[1]+30,b[2]+30,b[3]-30];
