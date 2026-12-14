@@ -64,7 +64,7 @@ En `/etc/subliflow-license/api.env` (no secreto) añade:
 
 ```
 POLAR_ENABLED=true
-PUBLIC_BASE_URL=https://licencias.sublimrebirth.com
+# PUBLIC_BASE_URL ya está fijado en docker-compose.srv01.yml (el `environment:` base ganaría a api.env)
 # opcional: ALLOWED_ORIGINS=https://sublimrebirth.com,https://www.sublimrebirth.com   (ese es el valor por defecto)
 ```
 

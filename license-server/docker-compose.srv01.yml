@@ -7,6 +7,8 @@ x-srv01-env: &srv01-env
   # Behind the named Cloudflare tunnel / Tailscale Serve; also must be here because base `environment:` wins.
   TRUST_PROXY: "true"
   LICENSE_KEY_PEPPER_FILE: /run/secrets/license_key_pepper
+  # Base `environment:` defaults this to 127.0.0.1 and wins over env_file, so the public URL is pinned here.
+  PUBLIC_BASE_URL: https://licencias.sublimrebirth.com
 
 services:
   api:
