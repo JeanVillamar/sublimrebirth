@@ -9,17 +9,84 @@ function panel(throwBridge=false,storage=null,licensing={}){
   appendChild(n){this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
   addEventListener(name,fn){this.events[name]=fn;}
   setAttribute(name,value){this[name]=value;}
+  getAttribute(name){return this[name];}
+  contains(node){return this===node||this.children.some(child=>child.contains(node));}
   getElementsByTagName(tag){return this.children.filter(n=>n.tagName===tag);}
+  getBoundingClientRect(){return this.bounds||{top:0,bottom:100,height:100};}
   select(){this.selected=true;}
  }
  const html=fs.readFileSync('panel/index.html','utf8');for(const match of html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)){const n=new Element(match[1]);n.id=match[2];const value=match[0].match(/value="([^"]*)"/);if(value)n.value=value[1];}
  ids.orderTable.appendChild(new Element('tbody'));ids.mode.value='material';ids.size.value='S,M,L';
- const document={getElementById:id=>ids[id],createElement:tag=>new Element(tag),querySelectorAll:selector=>nodes.filter(n=>selector.split(',').includes(n.tagName))};
+ for(const match of html.matchAll(/<button id="(help-[^"]+)" class="help-button"[^>]*aria-controls="([^"]+)" aria-expanded="false"[^>]*>[^<]+<\/button>\s*<div id="\2" class="help-copy" hidden>/g)){
+  const button=ids[match[1]],tip=ids[match[2]],anchor=new Element('div');
+  button.className='help-button';button.setAttribute('aria-controls',tip.id);button.setAttribute('aria-expanded','false');
+  tip.hidden=true;button.parentNode=anchor;anchor.appendChild(button);anchor.appendChild(tip);
+ }
+ const events={},document={getElementById:id=>ids[id],createElement:tag=>new Element(tag),addEventListener:(name,fn)=>{events[name]=fn;},
+  querySelectorAll:selector=>nodes.filter(n=>selector==='.help-button'?n.className==='help-button':selector.split(',').includes(n.tagName))};
  const bridge={getSystemPath:()=> 'file:///C:/extension',registerKeyEventsInterest:s=>interests.push(s),evalScript:(code,cb)=>{if(throwBridge)throw new Error('Bridge caído');requests.push({code,cb});}};
  const context=vm.createContext({document,window:{__adobe_cep__:bridge,localStorage:storage,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements'),...licensing},setTimeout:fn=>{const id=++serial;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id)});
  vm.runInContext(fs.readFileSync('panel/app.js','utf8'),context);
- return {ids,requests,interests,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
+ return {ids,requests,interests,events,document,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
 }
+
+test('los cinco módulos ofrecen ayuda contextual vinculada y conservan avisos y controles fuera de la ayuda',()=>{
+ const html=fs.readFileSync('panel/index.html','utf8'),topics={
+  models:{model:/biblioteca.*Aplicar modelo/i},
+  template:{design:/grupo completo.*rectángulo cerrado/,logo:/PNG local.*Illustrator.*Asignar selección/,text:/texto editable/},
+  preview:{preview:/cobertura.*orientación/},
+  order:{csv:/UTF-8.*nombre,numero,talla,cantidad/,distribution:/coma o punto.*Por tipo de pieza/,labels:/independientes de la etiqueta integrada.*capa separada/},
+  license:{license:/correo de compra.*Activar licencia/}
+ };
+ const p=panel();
+ for(const [mod,helps] of Object.entries(topics)){
+  const part=html.split('id="module-'+mod+'"')[1].split(/id="module-|<\/main>/)[0];
+  for(const [topic,copy] of Object.entries(helps)){
+   const control=part.match(new RegExp('<button id="help-'+topic+'" class="help-button" type="button" aria-label="Ayuda: [^"]+" aria-describedby="hint-'+topic+'" aria-controls="hint-'+topic+'" aria-expanded="false">[?]<\\/button>'));
+   assert.ok(control,mod+'/'+topic);
+   const tip=part.match(new RegExp('<div id="hint-'+topic+'" class="help-copy" hidden>([^<]+)<\\/div>'));
+   assert.ok(tip,mod+'/'+topic);assert.match(tip[1],copy);
+   assert.equal(p.ids['hint-'+topic].hidden,true);
+  }
+ }
+ const hintsRemoved=html.replace(/<div id="hint-[^"]+" class="help-copy" hidden>[^<]+<\/div>/g,'');
+ for(const id of ['activeModel','captureModel','garmentLabel','importLogo','validate','preview','csvName','csvErrors','orderWarnings','orderGarmentLabel','preflight','confirmOrder','generateOrder','licenseRequired','freeTemplateActions','licKeyHint','licMessage','licActivationTransport','licConnectionResult']){
+  assert.ok(hintsRemoved.includes('id="'+id+'"'),id);
+ }
+ assert.match(hintsRemoved,/Máximo 10 uniformes por prueba/);
+ const css=fs.readFileSync('panel/style.css','utf8');
+ assert.match(css,/\.help-button:focus\s*\{[^}]*outline:/);
+ assert.match(css,/\.help-copy\s*\{[^}]*position:absolute[^}]*left:0[^}]*right:0[^}]*word-wrap:break-word/);
+});
+test('ayuda: hover legible y transitorio, foco, Escape y activación nativa por teclado o toque',()=>{
+ const p=panel(),button=p.ids['help-logo'],tip=p.ids['hint-logo'];
+ function visible(expected){
+  assert.equal(tip.hidden,!expected);assert.equal(button.getAttribute('aria-expanded'),String(expected));
+ }
+ function focus(){p.document.activeElement=button;button.events.focus();}
+ function blur(){p.document.activeElement=null;button.events.blur();}
+ function click(target=button){if(target===button)button.events.click();p.events.click({target});}
+ function escape(){let prevented=false;p.events.keydown({keyCode:27,preventDefault(){prevented=true;}});return prevented;}
+ visible(false);assert.equal(button.disabled,false); // available during Illustrator work
+ p.ids['panel-content'].bounds={top:0,bottom:180,height:180};
+ button.parentNode.bounds={top:120,bottom:150,height:30};
+ tip.bounds={top:150,bottom:210,height:60};
+ button.events.mouseenter();visible(true);assert.equal(tip.getAttribute('data-side'),'above');
+ button.parentNode.events.mouseleave();visible(false);
+ tip.bounds={top:150,bottom:180,height:30};
+ button.events.mouseenter();visible(true);assert.equal(tip.getAttribute('data-side'),'below');assert.equal(escape(),false);visible(false);
+ button.parentNode.events.mouseleave();
+ focus();visible(true);blur();visible(false);
+ focus();visible(true);assert.equal(escape(),true);visible(false);
+ blur();focus();click();visible(true); // native button click fired by Enter/Space
+ click();visible(false); // toggling does not reopen just because focus remains
+ blur();click();visible(true); // touch can produce click without focus
+ button.parentNode.events.mouseleave();visible(true);
+ click(tip);visible(true);click(p.ids.document);visible(false);
+ assert.equal(p.requests.length,1);assert.deepEqual(p.interests,[]);
+ p.reply({ok:true});focus();click();p.ids['nav-order'].onclick();visible(false);
+ p.reply({ok:true});p.ids['nav-template'].onclick();visible(false);
+});
 
 test('PNG local: el estado se ve en Plantilla y Pedidos, solo importar con éxito invalida la aprobación',()=>{
  const p=panel(),missing='Sin logo vinculado: no se imprimirá etiqueta integrada',bound='Logo vinculado: se imprimirá la etiqueta integrada en el frente';

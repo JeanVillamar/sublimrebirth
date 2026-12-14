@@ -226,15 +226,17 @@ test('placeholder tailnet address is reported in the view',()=>{
   assert.match(t.d.ids.licConfig.textContent,/license-config\.js/);
   const t2=mk2(fakeClient(),{apiBase:'https://real.example'});assert.equal(t2.d.ids.licConfig.textContent,'');
 });
-test('Licencia markup: labelled inputs, live region, reassurance, 3-step guide, support block, no inline styles or jargon in the main UI',()=>{
+test('Licencia markup: labelled inputs, live region, visible privacy and limits, contextual activation help, support block, no inline styles or jargon in the main UI',()=>{
   const html=fs.readFileSync('panel/index.html','utf8');
   const sec=html.slice(html.indexOf('id="module-license"'),html.indexOf('</main>'));
   assert.match(sec,/<label[^>]*for="licKey"/);assert.match(sec,/<label[^>]*for="licLabel"/);
   assert.match(sec,/id="licMessage"[^>]*aria-live="polite"/);
   assert.match(sec,/<button id="licProbe" type="button">Probar conexión<\/button>/);
   assert.match(sec,/id="licConnectionResult"[^>]*role="status"/);
-  assert.match(sec,/Tus archivos y diseños nunca se envían\. Sin licencia puedes abrir, guardar y exportar tu trabajo\./);
-  assert.equal((sec.match(/<ol class="lic-steps">[\s\S]*?<\/ol>/)[0].match(/<li>/g)||[]).length,3);
+  assert.match(sec,/<p class="lic-reassure">Tus archivos y diseños nunca se envían\. Sin licencia puedes abrir, guardar y exportar tu trabajo\.<\/p>/);
+  assert.match(sec,/<div id="hint-license" class="help-copy" hidden>Copia tu clave del correo de compra, pégala en Clave de licencia y pulsa Activar licencia\./);
+  assert.match(sec,/<div id="licenseRequired"[^>]*role="status"[^>]*><strong>Necesitas una licencia activa/);
+  assert.match(sec,/<details id="freeTemplateActions"[^>]*>\s*<summary>Acciones de plantilla sin licencia<\/summary>/);
   assert.match(sec,/<details[^>]*id="licSupport"[^>]*>\s*<summary>Detalles para soporte<\/summary>/);
   assert.match(sec,/Opcional: nombre del equipo/);
   assert.doesNotMatch(sec,/\sstyle=/);

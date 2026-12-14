@@ -2,6 +2,8 @@
 
 Abre **Window / Ventana → Extensions / Extensiones → SUBLIMREBIRTH · Diseños**. Tras instalar una actualización, guarda tus documentos y reinicia Illustrator. La versión aparece en la esquina superior del panel.
 
+En **Moldes**, **Plantilla**, **Vista previa**, **Pedidos** y **Licencia**, los botones **?** muestran ayuda del control cercano al pasar el cursor o llegar con **Tab**. Pulsa el botón (también con **Enter** o **Espacio**) para mantener la ayuda abierta; vuelve a pulsarlo o usa **Esc** para cerrarla. Los estados y avisos aparecen sin abrir la ayuda.
+
 ## 1. Moldes
 
 Un modelo contiene contornos reales por talla, separados del diseño y de los jugadores.
