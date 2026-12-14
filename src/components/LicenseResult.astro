@@ -12,7 +12,7 @@ const { mascot = false } = Astro.props;
 const supportWa = whatsappLink('Hola, necesito ayuda con mi licencia de SublimRebirth.');
 const steps = [
   'Cierra Adobe Illustrator.',
-  'Ejecuta el instalador que descargaste.',
+  'Descomprime el archivo .rar que descargaste y ejecuta el instalador (.exe) que viene dentro.',
   'Abre Illustrator y ve a Ventana > Extensiones > SUBLIMREBIRTH · Diseños.',
   'Pega la clave en la pestaña Licencia.',
 ];
@@ -64,7 +64,7 @@ const steps = [
 
     <div class="flex flex-col gap-3">
       <a class="btn btn-primary justify-between" data-lr-download href="#" rel="noopener" hidden>
-        <span>Descargar instalador para Windows</span><span class="arrow" aria-hidden="true">↓</span>
+        <span>Descargar instalador para Windows (.rar)</span><span class="arrow" aria-hidden="true">↓</span>
       </a>
       <p class="text-sm text-ash" data-lr-nodownload hidden>
         El instalador aún no está disponible para descarga. Escríbenos por <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp</a> o a <a href={mailtoUrl} class="lr-link">{site.contact.email}</a> y te lo enviamos.
@@ -81,6 +81,7 @@ const steps = [
         ))}
       </ol>
       <p class="text-sm text-ash">Windows puede avisar «editor desconocido» porque el instalador del piloto aún no está firmado: pulsa <strong class="text-bone">Más información</strong> y luego <strong class="text-bone">Ejecutar de todas formas</strong>.</p>
+      <p class="text-sm text-ash">Windows 11 abre archivos .rar directamente (clic derecho &gt; Extraer todo). En Windows 10 usa <strong class="text-bone">7-Zip</strong> o <strong class="text-bone">WinRAR</strong>.</p>
     </div>
   </div>
 </div>
