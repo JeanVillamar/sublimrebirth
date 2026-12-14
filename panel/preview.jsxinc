@@ -27,6 +27,7 @@ var SFPreview=(function(){
   if(options.onlyRoles){var filtered=[];for(i=0;i<roles.length;i++)for(j=0;j<options.onlyRoles.length;j++)if(roles[i][1]===options.onlyRoles[j]){filtered.push(roles[i]);break;}roles=filtered;if(!roles.length)throw new Error('No hay piezas seleccionadas para adaptar.');}
   for(i=0;i<sizeCodes.length;i++){var found=null;for(j=0;j<registry.sizes.length;j++)if(registry.sizes[j].size===sizeCodes[i])found=registry.sizes[j];if(!found)throw new Error('Talla no disponible: '+sizeCodes[i]+' / solicitadas: '+sizeCodes.join(',')+' / modelo: '+(registry.name||'ejemplo')+' / primera talla: '+registry.sizes[0].size);selected.push(found);}
   var assignments={};for(i=0;i<roles.length;i++){var a=getBindings(source,roles[i][1]);if(a.length===1)assignments[roles[i][1]]=a[0];}
+  var garmentLogos=getBindings(source,'garmentLogo');
   if(getBindings(source,'front').length!==1||getBindings(source,'back').length!==1)throw new Error('Asigna frente y espalda antes de previsualizar.');
   if(!options.layoutPlanner)throw new Error('Falta el planificador de vista previa. Actualiza la extensión.');
   var plans=[],pageHeight=1200;
@@ -94,6 +95,7 @@ var SFPreview=(function(){
       var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
      }
      stripTags(art);for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
+     if(role==='front'&&garmentLogos.length===1)SFGarmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags);
      mask.zOrder(ZOrderMethod.BRINGTOFRONT);mask.clipping=true;group.clipped=true;
      group.translate(ab[0]+x,y);app.redraw();
      var actual=bounds(mask),expectedW=(template.boundsPt[2]-template.boundsPt[0]),expectedH=(template.boundsPt[1]-template.boundsPt[3]);

@@ -3,7 +3,7 @@ var SFPanel=(function(){
  var panelHome=new File($.fileName).parent,templateSource=null;
  var csvMemory=null,reviewMemory=null,modelDraft=null,modelDraftId=null,modelDraftFingerprint=null;
  var bindingDocument=null,bindingIndex=null,bindingItems=null;
- var key='SUBLIFLOW_BINDING_V1',roles=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','name','number'];
+ var key='SUBLIFLOW_BINDING_V1',roles=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','name','number','garmentLogo'];
  function encode(v){
   if(v===null)return 'null';if(typeof v==='string')return '"'+v.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/[\x00-\x1f]/g,function(c){return '\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4);})+'"';
   if(typeof v==='number'||typeof v==='boolean')return String(v);
@@ -59,6 +59,13 @@ var SFPanel=(function(){
   if(role==='name'||role==='number')return item.typename==='TextFrame';
   return item.typename==='GroupItem'||(role==='strip'&&(item.typename==='PathItem'||item.typename==='CompoundPathItem'))||isRectangle(item);
  }
+ function garmentLogoProblem(d,item){
+  for(var i=0;i<roles.length;i++)if(roles[i]!=='garmentLogo'){
+   var other=matches(d,roles[i]);for(var j=0;j<other.length;j++)if(inside(item,other[j])||inside(other[j],item))return 'Vincula un logo independiente, separado de las piezas, el nombre y el dorsal.';
+  }
+  var file=new File(panelHome+'/garment-label.jsxinc');if(!file.exists)throw new Error('Falta el componente de la etiqueta integrada. Actualiza la extensión.');
+  $.evalFile(file);return SFGarmentLabel.problem(item);
+ }
  function snapshot(){
   if(!app.documents.length)return {document:null,bindings:{}};
   var d=doc(),bindings={};for(var i=0;i<roles.length;i++){
@@ -72,6 +79,10 @@ var SFPanel=(function(){
   for(var i=0;i<roles.length;i++){
    var r=roles[i],a=matches(d,r);bindings[r]=a;
    if(a.length>1)errors.push('Hay más de un objeto asignado a '+r+'.');
+   if(r==='garmentLogo'){
+    if(a.length===1){var problem=garmentLogoProblem(d,a[0]);if(problem)errors.push(problem);}
+    continue;
+   }
    if(!a.length){if(r==='front'||r==='back'||r==='name'||r==='number')errors.push('Falta asignar '+r+'.');else if(r!=='pantsLeft'&&r!=='pantsRight')warnings.push('Sin asignar: '+r+'.');}
    if(a.length===1&&!acceptsBinding(r,a[0]))errors.push(r+(r==='name'||r==='number'?' debe ser un texto editable.':r==='strip'?' debe ser un grupo.':' debe ser un grupo o un rectángulo cerrado.'));
   }
@@ -84,8 +95,13 @@ var SFPanel=(function(){
  function assign(d,role){
   validRole(role);var s=d.selection,field=role==='name'||role==='number';if(!field&&(!s||s.length!==1))throw new Error('Selecciona un solo objeto completo en Illustrator. Usa la flecha negra o el panel Capas.');
   var item=field?selectedText(s):s[0];
-  if(!acceptsBinding(role,item))throw new Error(field?'Selecciona el objeto de texto completo, no las letras en edición.':role==='strip'?'Selecciona un grupo completo de una sola pieza.':'Selecciona un grupo completo o un rectángulo cerrado como pieza completa.');
+  if(role!=='garmentLogo'&&!acceptsBinding(role,item))throw new Error(field?'Selecciona el objeto de texto completo, no las letras en edición.':role==='strip'?'Selecciona un grupo completo de una sola pieza.':'Selecciona un grupo completo o un rectángulo cerrado como pieza completa.');
   var used=roleOf(item);if(used&&used!==role)throw new Error('Este objeto ya está asignado a '+used+'. Selecciona otro objeto o quita su vínculo.');
+  if(role==='garmentLogo'){
+   var problem=garmentLogoProblem(d,item);if(problem)throw new Error(problem);
+  }else{
+   var logos=matches(d,'garmentLogo');for(var li=0;li<logos.length;li++)if(inside(item,logos[li])||inside(logos[li],item))throw new Error('El logo de la etiqueta integrada debe quedar separado de los otros vínculos.');
+  }
   if(field){var back=matches(d,'back');if(back.length!==1)throw new Error('Asigna primero el diseño de la espalda. El texto puede estar dentro o fuera de su grupo.');for(var section=0;section<7;section++)if(roles[section]!=='back'){var bound=matches(d,roles[section]);if(bound.length===1&&inside(item,bound[0]))throw new Error('El texto está dentro de otra pieza ('+roles[section]+'). Selecciona el texto de la espalda o un texto independiente.');}}
   var old=matches(d,role);for(var i=0;i<old.length;i++)remove(old[i]);
   var tag=item.tags.add();tag.name=key;tag.value=role;
@@ -117,20 +133,22 @@ var SFPanel=(function(){
  }
  function save(d){
   var check=validate(d);if(check.errors.length)throw new Error(check.errors.join('\n'));
+  var logos=matches(d,'garmentLogo');
   var file=File.saveDialog('Guardar una copia de la plantilla','*.ai');if(!file)return 'Guardado cancelado.';
   if(!/\.ai$/i.test(file.name))file=new File(file.fsName+'.ai');
   if(file.exists)throw new Error('Ese archivo ya existe. Elige otro nombre para conservarlo.');
   var output=null;
   try{
    var ab=d.artboards[0].artboardRect;output=app.documents.add(d.documentColorSpace,ab[2]-ab[0],ab[1]-ab[3]);
-   for(var i=0;i<7;i++){
-    var a=matches(d,roles[i]);if(a.length!==1)continue;
-    var layer=output.layers.add();layer.name=roles[i];
-    if(roles[i]==='back'&&a[0].typename==='PathItem'){
+   var copyRoles=roles.slice(0,7).concat('garmentLogo');
+   for(var i=0;i<copyRoles.length;i++){
+    var role=copyRoles[i],a=matches(d,role);if(a.length!==1)continue;
+    var layer=output.layers.add();layer.name=role;
+    if(role==='back'&&a[0].typename==='PathItem'){
      copyRectangularBack(a[0],[matches(d,'name'),matches(d,'number')],layer,layer);continue;
     }
     var piece=a[0].duplicate(layer,ElementPlacement.PLACEATEND);
-    if(roles[i]==='back')for(var fi=0;fi<2;fi++){
+    if(role==='back')for(var fi=0;fi<2;fi++){
      var field=matches(d,fi===0?'name':'number');
      if(field.length!==1||inside(field[0],a[0]))continue;
      var copy=field[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.move(piece,ElementPlacement.PLACEATBEGINNING);
@@ -139,7 +157,7 @@ var SFPanel=(function(){
    // Encuadrar por límites visibles del arte, manteniendo tamaño y posiciones.
    var b=null;for(i=0;i<output.pageItems.length;i++){var p=output.pageItems[i];if(p.parent.typename==='Layer'){var r=p.visibleBounds;if(!b)b=[r[0],r[1],r[2],r[3]];else{b[0]=Math.min(b[0],r[0]);b[1]=Math.max(b[1],r[1]);b[2]=Math.max(b[2],r[2]);b[3]=Math.min(b[3],r[3]);}}}
    if(b)output.artboards[0].artboardRect=[b[0]-30,b[1]+30,b[2]+30,b[3]-30];
-   var result=validate(output);if(result.errors.length)throw new Error('No se conservaron todos los vínculos al copiar. '+result.errors.join(' '));
+   var result=validate(output);if(result.errors.length||matches(output,'garmentLogo').length!==logos.length)throw new Error('No se conservaron todos los vínculos al copiar. '+result.errors.join(' '));
    var modelLib=libraries(),custom=modelLib.models.fromDocument(d);if(custom)modelLib.models.writeDocument(output,custom,encode);
    var opts=new IllustratorSaveOptions();opts.pdfCompatible=true;output.saveAs(file,opts);
    output.activate();return 'Copia de plantilla guardada: '+file.fsName;

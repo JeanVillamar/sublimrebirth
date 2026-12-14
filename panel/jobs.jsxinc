@@ -1,6 +1,6 @@
 /* El AI conserva una copia del maestro y los datos del pedido en una capa no imprimible. */
 var SFJobs=(function(){
- var marker='SUBLIFLOW_JOB_CONTAINER_V1',dataName='SUBLIFLOW_JOB_V1',roles=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight'];
+ var marker='SUBLIFLOW_JOB_CONTAINER_V1',dataName='SUBLIFLOW_JOB_V1',roles=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','garmentLogo'];
  function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
  function attach(output,source,data,matches,encode,copyRectangularBack){
   var job=$.global.SFJob.validate(data),serialized=encode(job);if(serialized.length>200000)throw new Error('El pedido contiene demasiados datos para recuperarlo desde el AI.');

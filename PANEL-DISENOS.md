@@ -46,6 +46,10 @@ Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espal
 
 **Mostrar** selecciona el objeto vinculado. **Quitar vínculo** conserva el arte. **Revisar plantilla** comprueba asignaciones. **Guardar copia de plantilla…** crea otro AI; también puedes guardar desde Illustrator.
 
+En **Opcional: etiqueta integrada en el frente**, selecciona con la flecha negra un logo independiente en una capa (trazados, imagen incrustada o grupo; convierte sus textos a contornos) y asígnalo a **Logo de etiqueta integrada**. El vínculo se conserva en las copias de plantilla y los maestros de pedidos recuperables. **Quitar vínculo** desactiva esta etiqueta sin tocar el logo original.
+
+La etiqueta integrada, distinta de las etiquetas de identificación para el corte, aparece solo en el frente, incluida una reposición de frente. Su base blanca mide 45 × 20 mm por defecto y se ensancha si hace falta para imprimir la talla exacta en Arial Bold de 12 pt. Se coloca tras orientar el molde, abajo a la derecha tal como se ve en pantalla, con un margen inicial de 5 mm. Si el borde es curvo o inclinado, se busca hasta 30 mm hacia dentro, con al menos 0,5 mm de separación del contorno. Si no cabe, la vista previa o generación avisa y el maestro queda intacto.
+
 Selecciona un logo o texto y pulsa **Conservar tamaño** para mantener sus medidas al adaptar. **Escalar con la talla** retira la regla. No protejas a la vez un objeto y su grupo contenedor. Guarda la plantilla para conservar los vínculos y reglas.
 
 ## 3. Vista previa

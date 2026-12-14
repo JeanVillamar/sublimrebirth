@@ -1,6 +1,7 @@
 (function(){
  'use strict';
  var sections=[['front','Frente'],['back','Espalda'],['sleeveLeft','Manga izquierda'],['sleeveRight','Manga derecha'],['strip','Tira · opcional'],['pantsLeft','Pantalón izquierdo · opcional'],['pantsRight','Pantalón derecho · opcional']];
+ var garmentLabel=[['garmentLogo','Logo de etiqueta integrada · opcional']];
  var fields=[['name','Nombre del jugador'],['number','Dorsal']];
  var busy=false,reviewed=false,revision=0,requestId=0,activeRole=null,activeAction=null;
  var orderRows=[],orderSizes=[],orderName='Pedido manual',pendingAdd=false,hasModelDraft=false;
@@ -88,7 +89,7 @@
  function update(state){
   el('document').textContent=state.document||'Abre un archivo AI para comenzar';
   el('adaptationState').textContent=state.fixedCount?state.fixedCount+' objetos conservan su tamaño original.':'Sin objetos con tamaño protegido.';
-  sections.concat(fields).forEach(function(item){el('message-'+item[0]).textContent='';el('message-'+item[0]).className='';var b=state.bindings&&state.bindings[item[0]],node=el('state-'+item[0]);node.className='state '+(!b||!b.count?'pending':b.count===1?'bound':'duplicate');node.textContent=!b||!b.count?'Sin asignar':(b.count>1?'Vínculo duplicado. Reasigna.':'Asignado · '+b.widthMm+' × '+b.heightMm+' mm');node.title=b&&b.count===1?b.label||'':'';});
+  sections.concat(fields,garmentLabel).forEach(function(item){el('message-'+item[0]).textContent='';el('message-'+item[0]).className='';var b=state.bindings&&state.bindings[item[0]],node=el('state-'+item[0]);node.className='state '+(!b||!b.count?'pending':b.count===1?'bound':'duplicate');node.textContent=!b||!b.count?'Sin asignar':(b.count>1?'Vínculo duplicado. Reasigna.':'Asignado · '+b.widthMm+' × '+b.heightMm+' mm');node.title=b&&b.count===1?b.label||'':'';});
  }
  function call(action,role,modelSelection){
   if(busy)return;if(license&&!license.allow(action)){activeRole=null;feedback(license.blocked(),'warning');return;}activeAction=action;activeRole=action==='assign'||action==='clear'||action==='select'?role:null;var bridge=window.__adobe_cep__;
@@ -114,7 +115,7 @@
    try{var result=JSON.parse(raw);showModels(result);receiveSizes(result.orderSizes);if(pendingAdd&&action==='orderStatus'){pendingAdd=false;if(result.ok)addPlayer();}if(result.state)update(result.state);if(result.order&&!(action==='reviewOrder'&&startRevision!==revision))showOrder(result.order,result.csvName);if(result.settings){if(result.settings.replacement&&result.order){var originalRows=result.order.editableRows||result.order.rows,normalized=window.SFOrderDraft.identify(originalRows);for(var ri=0;ri<originalRows.length;ri++)if(originalRows[ri].row===result.settings.replacement.row){result.settings.replacement.row=normalized[ri].row;break;}}applySettings(result.settings);rememberSettings();showModule('order');}if(result.reviewed&&startRevision===revision){reviewed=true;el('orderSummary').textContent=(result.summary.replacement?'Reposición · ':'')+quantity(result.summary.uniforms,'uniforme','uniformes')+' · '+quantity(result.summary.pieces,'pieza','piezas')+' · '+quantity(result.summary.pages,'mesa','mesas')+' en un archivo.';}if(result.generated&&startRevision!==revision)feedback('El pedido se generó con los valores anteriores y sigue abierto. Puedes guardarlo desde Archivo > Guardar como, o volver a la plantilla y generar con los nuevos valores.',true);else if(result.reviewed&&startRevision!==revision)feedback('Cambiaste los valores mientras se revisaba. Pulsa Revisar pedido otra vez.',true);else if(result.message)feedback(result.message,resultKind(result));else if(!result.ok)feedback('No se pudo completar la operación.',true);}catch(e){reviewed=false;feedback('No se pudo conectar con el panel de Illustrator. Pulsa Actualizar para reintentar.',true);}controls();
   });}catch(e){clearTimeout(timer);requestId++;busy=false;reviewed=false;controls();feedback('La conexión con Illustrator falló: '+e.message+'. Pulsa Actualizar para reintentar.',true);}
  }
- renderRows('sections',sections.slice(0,4));renderRows('optionalSections',sections.slice(4));renderRows('fields',fields);
+ renderRows('sections',sections.slice(0,4));renderRows('optionalSections',sections.slice(4));renderRows('fields',fields);renderRows('garmentLabel',garmentLabel);
  modules.forEach(function(id){el('nav-'+id).onclick=function(){
   if(license)license.refresh();
   if(licenseLocked&&id!=='license')return;
