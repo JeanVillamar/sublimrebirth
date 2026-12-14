@@ -89,7 +89,7 @@
  function updateGarmentLabel(status){
   if(!status)return;
   var node=el('state-garmentLogo');
-  node.className='state '+(status.kind==='bound'?'bound':status.kind==='missing'?'pending':'duplicate');node.textContent=status.message;
+  node.className='state'+(status.kind==='generated'?'':status.kind==='bound'?' bound':status.kind==='missing'?' pending':' duplicate');node.textContent=status.message;
   el('orderGarmentLabel').textContent=status.message;
  }
  function update(state){

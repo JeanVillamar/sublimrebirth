@@ -118,6 +118,42 @@ test('importa PNG local, conserva 08 y no cambia el corte, la identificación ni
  f.ok('importLogo');assert.equal(f.logo.tags.length,0);assert.equal(f.logo.parent,f.layer);
  f.ok('clear',role);assert.deepEqual(f.source.pageItems.filter(p=>p.typename==='RasterItem'),[f.logo]);assert.deepEqual(f.source.layers.slice(),[f.layer]);
 });
+test('quitar vínculo elimina el PNG propio aunque cambie la capa, sin borrar arte ajeno',()=>{
+ for(const change of ['name','printable']){
+  const f=fixture();f.ok('importLogo');
+  const asset=f.source.pageItems.find(p=>p!==f.logo&&p.typename==='RasterItem'),layer=asset.parent;
+  if(change==='name')layer.name='Logo de la marca';else layer.printable=true;
+  const sibling=f.item('RasterItem',layer);sibling.name=asset.name;sibling.embedded=true;
+  const result=f.ok('clear',role);
+  assert.equal(result.message,'Vínculo retirado. El diseño se conserva.');
+  assert.deepEqual(result.state.garmentLabel,{kind:'missing',message:'Sin logo vinculado: no se imprimirá etiqueta integrada'});
+  assert.equal(result.state.bindings[role].count,0);
+  assert.equal(f.source.pageItems.includes(asset),false);
+  assert.deepEqual(layer.pageItems,[sibling]);assert.ok(f.source.layers.includes(layer));
+  assert.equal(f.logo.parent,f.layer);
+ }
+});
+test('Pedidos muestra un estado neutro en la salida, no valida el logo de recuperación como plantilla',()=>{
+ const f=fixture(),missing={kind:'missing',message:'Sin logo vinculado: no se imprimirá etiqueta integrada'};
+ assert.deepEqual(f.ok('orderStatus').garmentLabel,missing);
+ f.ok('reviewOrder');f.ok('generateOrder');assert.equal(f.outputLabels().length,0);
+ assert.deepEqual(f.ok('orderStatus').garmentLabel,missing);
+
+ f.source.activate();f.ok('importLogo');f.ok('reviewOrder');f.ok('generateOrder');
+ const output=f.app.activeDocument,labelTexts=()=>f.outputLabels().map(g=>g.textFrames[0].contents);
+ assert.deepEqual(labelTexts(),['08','12']);
+ assert.deepEqual(f.ok('orderStatus').garmentLabel,{kind:'generated',message:'Documento de pedido generado: el logo guardado es para recuperar la plantilla. Revisa el arte de salida.'});
+ assert.equal(f.app.activeDocument,output);assert.deepEqual(labelTexts(),['08','12']);
+
+ f.saved.set('job.ai',output);f.ok('restoreJob','job.ai');
+ assert.equal(f.ok('orderStatus').garmentLabel.kind,'bound');
+ f.source.activate();const asset=f.source.pageItems.find(p=>p!==f.logo&&p.typename==='RasterItem');
+ asset.move(f.item('GroupItem',asset.parent),'end');
+ const invalid={kind:'invalid',message:'Logo vinculado no válido. Selecciona un logo independiente en una capa, no dentro de una pieza ni como máscara.'};
+ assert.deepEqual(f.ok('orderStatus').garmentLabel,invalid);
+ const review=f.run('reviewOrder');assert.equal(review.ok,false);
+ assert.deepEqual(review.state.garmentLabel,invalid);
+});
 test('cancelar, rechazar PNG o fallar al incrustar conserva logo, selección, capa y aprobación',()=>{
  for(const [picker,message] of [
   ['cancel','Carga de PNG cancelada.'],['invalid','Selecciona un archivo PNG válido.'],

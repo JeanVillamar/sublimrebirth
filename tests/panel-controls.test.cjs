@@ -42,6 +42,14 @@ test('PNG local: el estado se ve en Plantilla y Pedidos, solo importar con éxit
   assert.equal(p.ids['state-garmentLogo'].textContent,garmentLabel.message);assert.equal(p.ids.orderGarmentLabel.textContent,garmentLabel.message);
  }
 });
+test('el estado del documento generado se muestra sin estilo de advertencia',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();
+ const message='Documento de pedido generado: el logo guardado es para recuperar la plantilla. Revisa el arte de salida.';
+ p.reply({ok:true,garmentLabel:{kind:'generated',message}});
+ assert.equal(p.ids.orderGarmentLabel.textContent,message);
+ assert.equal(p.ids['state-garmentLogo'].textContent,message);
+ assert.equal(p.ids['state-garmentLogo'].className,'state');
+});
 test('Cargar PNG usa el mismo bloqueo de licencia que asignar; las acciones gratuitas no lo invocan',()=>{
  const allowed=[],lic=require('../panel/license');const p=panel(false,null,{SFLicense:lic,SFLicenseConfig:{},SFLicenseUI:{create(){return {
   allow(action){allowed.push(action);return lic.isActionAllowed(action,{state:'not_activated'});},blocked(){return 'Bloqueado';}
