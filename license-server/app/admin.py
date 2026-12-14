@@ -44,6 +44,8 @@ def build_parser():
     c = g.add_parser("customers").add_subparsers(dest="cmd", required=True)
     a = c.add_parser("add"); a.add_argument("--name", required=True); a.add_argument("--email", required=True)
     c.add_parser("list")
+    c.add_parser("anonymize", help="irreversible: replace personal data, revoke licenses, keep payments") \
+        .add_argument("customer", type=int)
 
     lg = g.add_parser("licenses").add_subparsers(dest="cmd", required=True)
     i = lg.add_parser("issue")
@@ -142,6 +144,13 @@ def dispatch(args, conn, settings, now, out):
         if cmd == "add":
             cid = licenses.add_customer(conn, args.name, args.email, now, ACTOR)
             _w(out, "customer id:", cid)
+        elif cmd == "anonymize":
+            r = licenses.anonymize_customer(conn, args.customer, now, ACTOR)
+            if r["status"] == "already_anonymized":
+                _w(out, "customer", args.customer, "was already anonymized; nothing changed")
+            else:
+                _w(out, "customer", args.customer, "anonymized; licenses revoked:", r["revoked_licenses"],
+                   "activations released:", r["released_activations"], "(payments kept)")
         else:
             for r in conn.execute("SELECT * FROM customers ORDER BY id"):
                 _w(out, r["id"], r["name"], r["email"], fmt_ts(r["created_at"]))

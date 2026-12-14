@@ -31,7 +31,7 @@ Branch: `feat/free-tier` (unpushed; continues the free-tier/checkout work).
       still fulfil with Polar's interval and write an audit row (e.g. `polar.period_mismatch` with product id,
       map period, polar period) plus a WARNING log without personal data. One-time products keep using the map.
       Tests: mismatch → license/payment period follows Polar + audit row; match → no audit row; one-time → map.
-- [ ] T2 Anonymize customer (service + CLI). Function that, in one transaction: replaces customer name/email with
+- [x] T2 Anonymize customer (service + CLI). Function that, in one transaction: replaces customer name/email with
       non-identifying placeholders (unique, e.g. `anon-<public id>@invalid`), revokes every non-revoked license of
       that customer, releases its activations, clears any stored encrypted claim keys and free-signup usage that
       hold the email or its hash where applicable, keeps payments (amount/date/reference/period) and writes an audit
@@ -50,6 +50,17 @@ Branch: `feat/free-tier` (unpushed; continues the free-tier/checkout work).
 
 ## Progress / evidence
 - T1: RED 3 failed/309 passed (new tests: polar_interval_overrides..., mismatch_without_period_end..., renewal_with_polar_interval...); GREEN 312 passed (baseline 306 + 6 new). Commit: see T1 commit (feat(polar)). Route: delegated direct (single writer).
+- T2: RED 9 failed/312 passed (all of tests/test_anonymize.py; AttributeError + argparse invalid choice); GREEN 321 passed. Commit: feat(customers) anonymize.
+
+## Design decisions (T2)
+- Placeholder: name `Cliente anonimizado`, email `anon-<customers.id>@invalid`. The domain has no dot, so it can never pass
+  `normalize_email` (signup/webhook): no real person can collide, and the pattern is the "already anonymized" marker (no migration).
+- Also scrubbed: `polar_orders.customer_email` (same placeholder), activation `label` (free text such as "PC de Juan"),
+  pending `checkout_claims.key_enc`, and the name in the customer's `customer.add` audit detail. Kept: payments, license/activation
+  rows (revoked/deactivated), audit rows (no personal data in them), `generation_usage` (counters only, no personal data).
+- Re-signup: allowed as a brand-new customer. Free signup and Polar fulfilment look customers up by email, and the old email
+  no longer exists in the DB, so the existing "one free license per email" rule simply starts over. Tested for signup and purchase.
+- Not covered: data already held by Polar (their dashboard) and the DB backups (age out under the backup retention).
 
 ## Next step
 - T1.

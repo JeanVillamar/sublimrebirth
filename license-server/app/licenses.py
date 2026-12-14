@@ -117,3 +117,56 @@ def upsert_plan(conn, code, name, max_devices, features_json, now, actor="admin"
                      "ON CONFLICT(code) DO UPDATE SET name=excluded.name, max_devices=excluded.max_devices, "
                      "features_json=excluded.features_json", (code, name, max_devices, features_json))
         audit.log(conn, actor, "plan.set", "plan", code, now, {"max_devices": max_devices})
+
+
+ANON_NAME = "Cliente anonimizado"
+
+
+def anonymous_email(customer_id) -> str:
+    """Placeholder address of an anonymized customer.
+
+    The domain has no dot, so it can never pass the signup/webhook email check: no real person can ever collide with
+    it, and the pattern doubles as the "already anonymized" marker (no schema change needed).
+    """
+    return f"anon-{int(customer_id)}@invalid"
+
+
+def anonymize_customer(conn, customer_id, now, actor="admin") -> dict:
+    """Honour a data-deletion request: strip the personal data of a customer, keep the financial records.
+
+    One transaction. Name/email become placeholders (also in polar_orders), every non-revoked license is revoked, its
+    activations are released and lose their device label, pending claim keys are wiped, and the name stored in the
+    customer's `customer.add` audit rows is scrubbed. Payments (amount/date/reference/period) are kept for accounting.
+    Idempotent: a second call changes nothing and reports `already_anonymized`.
+    A new signup/purchase with the old email afterwards creates a brand-new customer (the old email is gone).
+    """
+    placeholder = anonymous_email(customer_id)
+    with db.tx(conn):
+        cust = conn.execute("SELECT * FROM customers WHERE id=?", (customer_id,)).fetchone()
+        if cust is None:
+            raise AdminError(f"customer not found: {customer_id}")
+        if cust["email"] == placeholder:
+            return {"status": "already_anonymized", "revoked_licenses": 0, "released_activations": 0}
+        lics = conn.execute("SELECT id, public_id, status FROM licenses WHERE customer_id=?", (customer_id,)).fetchall()
+        revoked = 0
+        for lic in lics:
+            if lic["status"] != "revoked":
+                conn.execute("UPDATE licenses SET status='revoked' WHERE id=?", (lic["id"],))
+                audit.log(conn, actor, "license.revoke", "license", lic["public_id"], now,
+                          {"from": lic["status"], "reason": "customer_anonymized"})
+                revoked += 1
+        released = 0
+        for lic in lics:
+            released += conn.execute(
+                "UPDATE activations SET status='deactivated', deactivated_at=? WHERE license_id=? AND status='active'",
+                (int(now), lic["id"])).rowcount
+            conn.execute("UPDATE activations SET label=NULL WHERE license_id=?", (lic["id"],))
+            conn.execute("UPDATE checkout_claims SET key_enc=NULL WHERE order_id IN "
+                         "(SELECT order_id FROM polar_orders WHERE license_id=?)", (lic["id"],))
+            conn.execute("UPDATE polar_orders SET customer_email=? WHERE license_id=?", (placeholder, lic["id"]))
+        conn.execute("UPDATE audit_log SET detail_json='{}' WHERE entity='customer' AND entity_id=? AND action='customer.add'",
+                     (str(customer_id),))
+        conn.execute("UPDATE customers SET name=?, email=? WHERE id=?", (ANON_NAME, placeholder, customer_id))
+        audit.log(conn, actor, "customer.anonymized", "customer", customer_id, now,
+                  {"revoked_licenses": revoked, "released_activations": released})
+    return {"status": "anonymized", "revoked_licenses": revoked, "released_activations": released}
