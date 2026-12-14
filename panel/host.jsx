@@ -73,7 +73,7 @@ var SFPanel=(function(){
    var r=roles[i],a=matches(d,r);bindings[r]=a;
    if(a.length>1)errors.push('Hay más de un objeto asignado a '+r+'.');
    if(!a.length){if(r==='front'||r==='back'||r==='name'||r==='number')errors.push('Falta asignar '+r+'.');else if(r!=='pantsLeft'&&r!=='pantsRight')warnings.push('Sin asignar: '+r+'.');}
-   if(a.length===1&&!acceptsBinding(r,a[0]))errors.push(r+(r==='name'||r==='number'?' debe ser un texto editable.':r==='strip'?' debe ser un grupo o un trazado.':' debe ser un grupo o un rectángulo cerrado.'));
+   if(a.length===1&&!acceptsBinding(r,a[0]))errors.push(r+(r==='name'||r==='number'?' debe ser un texto editable.':r==='strip'?' debe ser un grupo.':' debe ser un grupo o un rectángulo cerrado.'));
   }
   for(i=0;i<2;i++){var field=bindings[i===0?'name':'number'];if(field.length===1)for(var si=0;si<7;si++)if(roles[si]!=='back'&&bindings[roles[si]].length===1&&inside(field[0],bindings[roles[si]][0]))errors.push('El campo '+(i===0?'nombre':'dorsal')+' está dentro de otra pieza: '+roles[si]+'.');}
   var sections=roles.slice(0,7);
@@ -84,13 +84,36 @@ var SFPanel=(function(){
  function assign(d,role){
   validRole(role);var s=d.selection,field=role==='name'||role==='number';if(!field&&(!s||s.length!==1))throw new Error('Selecciona un solo objeto completo en Illustrator. Usa la flecha negra o el panel Capas.');
   var item=field?selectedText(s):s[0];
-  if(!acceptsBinding(role,item))throw new Error(field?'Selecciona el objeto de texto completo, no las letras en edición.':role==='strip'?'Selecciona un grupo completo o un trazado para la tira.':'Selecciona un grupo completo o un rectángulo cerrado como pieza completa.');
+  if(!acceptsBinding(role,item))throw new Error(field?'Selecciona el objeto de texto completo, no las letras en edición.':role==='strip'?'Selecciona un grupo completo de una sola pieza.':'Selecciona un grupo completo o un rectángulo cerrado como pieza completa.');
   var used=roleOf(item);if(used&&used!==role)throw new Error('Este objeto ya está asignado a '+used+'. Selecciona otro objeto o quita su vínculo.');
   if(field){var back=matches(d,'back');if(back.length!==1)throw new Error('Asigna primero el diseño de la espalda. El texto puede estar dentro o fuera de su grupo.');for(var section=0;section<7;section++)if(roles[section]!=='back'){var bound=matches(d,roles[section]);if(bound.length===1&&inside(item,bound[0]))throw new Error('El texto está dentro de otra pieza ('+roles[section]+'). Selecciona el texto de la espalda o un texto independiente.');}}
   var old=matches(d,role);for(var i=0;i<old.length;i++)remove(old[i]);
   var tag=item.tags.add();tag.name=key;tag.value=role;
   resetBindings();
   app.redraw();
+ }
+ function copyRectangularBack(back,fields,layer,target){
+  var siblings=[back],copies=[null];
+  function copy(item,placement){
+   if(layer===target)return item.duplicate(layer,placement);
+   var duplicate=item.duplicate(layer,ElementPlacement.PLACEATEND);duplicate.move(target,placement);return duplicate;
+  }
+  for(var i=0;i<fields.length;i++)if(fields[i].length===1){
+   var field=fields[i][0];
+   if(field.parent===back.parent)siblings.push(field);
+   else copies.push(copy(field,ElementPlacement.PLACEATBEGINNING));
+  }
+  if(siblings.length===1)copies[0]=copy(back,ElementPlacement.PLACEATEND);
+  else{
+   // Read the native stack, copying only the rectangle and its bound siblings, not other artwork.
+   var stack=back.parent.pageItems,remaining=siblings.length;
+   for(var j=0;j<stack.length&&remaining;j++)for(i=0;i<siblings.length;i++)if(stack[j]===siblings[i]){
+    var siblingCopy=copy(siblings[i],ElementPlacement.PLACEATEND);
+    if(i===0)copies[0]=siblingCopy;else copies.push(siblingCopy);
+    remaining--;break;
+   }
+  }
+  return copies;
  }
  function save(d){
   var check=validate(d);if(check.errors.length)throw new Error(check.errors.join('\n'));
@@ -102,13 +125,15 @@ var SFPanel=(function(){
    var ab=d.artboards[0].artboardRect;output=app.documents.add(d.documentColorSpace,ab[2]-ab[0],ab[1]-ab[3]);
    for(var i=0;i<7;i++){
     var a=matches(d,roles[i]);if(a.length!==1)continue;
-    var layer=output.layers.add();layer.name=roles[i];var piece=a[0].duplicate(layer,ElementPlacement.PLACEATEND);
+    var layer=output.layers.add();layer.name=roles[i];
+    if(roles[i]==='back'&&a[0].typename==='PathItem'){
+     copyRectangularBack(a[0],[matches(d,'name'),matches(d,'number')],layer,layer);continue;
+    }
+    var piece=a[0].duplicate(layer,ElementPlacement.PLACEATEND);
     if(roles[i]==='back')for(var fi=0;fi<2;fi++){
      var field=matches(d,fi===0?'name':'number');
      if(field.length!==1||inside(field[0],a[0]))continue;
-     if(piece.typename==='GroupItem'){
-      var copy=field[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.move(piece,ElementPlacement.PLACEATBEGINNING);
-     }else field[0].duplicate(layer,ElementPlacement.PLACEATBEGINNING);
+     var copy=field[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.move(piece,ElementPlacement.PLACEATBEGINNING);
     }
    }
    // Encuadrar por límites visibles del arte, manteniendo tamaño y posiciones.
@@ -210,7 +235,7 @@ var SFPanel=(function(){
    if(action==='restoreJob'){
     var lib=libraries(),file=role?new File(role):File.openDialog('Retomar un pedido SublimRebirth guardado en AI','*.ai');if(!file)return encode({ok:false,message:'Recuperación cancelada.'});
     if(!file.exists)throw new Error('El archivo del pedido no existe.');
-    var saved=app.open(file);lib=libraries();prepareBindings(saved);var restored=lib.jobs.restore(saved,matches,lib.registry,encode);lib=libraries();var check=validate(restored.document);
+    var saved=app.open(file);lib=libraries();prepareBindings(saved);var restored=lib.jobs.restore(saved,matches,lib.registry,encode,copyRectangularBack);lib=libraries();var check=validate(restored.document);
     try{
      if(check.errors.length)throw new Error(check.errors.join('\n'));
      var available=[];for(var si=0;si<lib.registry.sizes.length;si++)available.push(lib.registry.sizes[si].size);
@@ -255,7 +280,7 @@ var SFPanel=(function(){
     if(!reviewMemory||reviewMemory.source!==d||reviewMemory.signature!==signature)throw new Error('Pulsa Revisar pedido con esta plantilla y configuración antes de generar.');
     reviewMemory=null;templateSource=d;
     var result=lib.batch.render(d,lib.registry,plan,matches,$.global.SFPreviewLayout,{previewRenderer:lib.preview});
-    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:1,registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
+    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:1,registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
     return encode({ok:true,generated:true,report:result.report,message:(plan.layout.config.replacement?'Reposición generada: ':'Pedido generado: ')+result.report.uniforms+' uniformes, '+result.report.pieces.length+' piezas y '+result.report.pageCount+' mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.'});
    }
    if(action==='return'){if(!templateSource)throw new Error('Todavía no se ha creado una vista previa.');templateSource.activate();return encode({ok:true,state:snapshot(),message:'Plantilla de origen activa.'});}

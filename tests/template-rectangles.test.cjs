@@ -137,6 +137,24 @@ test('conserva la excepción de tira, los grupos y los campos de texto',()=>{
  assert.equal(f.dispatch('validate').ok,true);
 });
 
+test('rechaza asignar un texto como tira sin reemplazar los vínculos',()=>{
+ const f=fixture();f.fields();const text=f.item('TextFrame',f.layer);
+ const before=f.dispatch('status').state;
+ const result=f.assign('strip',text);
+ assert.deepEqual(result,{ok:false,state:before,message:'Selecciona un grupo completo de una sola pieza.',errorLine:null,errorFile:null});
+ assert.deepEqual(f.dispatch('status').state,before);
+ assert.deepEqual(f.items(f.source,'strip'),[f.originals.strip]);
+});
+
+test('rechaza validar una tira no permitida sin modificar los vínculos',()=>{
+ const f=fixture();f.fields();f.dispatch('clear','strip');
+ const invalid=f.bound('strip','TextFrame'),before=f.dispatch('status').state;
+ const result=f.dispatch('validate'),message='strip debe ser un grupo.';
+ assert.deepEqual(result,{ok:false,state:before,message,validation:{errors:[message],warnings:[]}});
+ assert.deepEqual(f.dispatch('status').state,before);
+ assert.deepEqual(f.items(f.source,'strip'),[invalid]);
+});
+
 function backFields(f,doc,parentFor,backType){
  const [back]=f.items(doc,'back');assert.equal(f.items(doc,'back').length,1);
  assert.equal(back.typename,backType);
@@ -145,16 +163,23 @@ function backFields(f,doc,parentFor,backType){
   const [p]=fields;assert.equal(p.typename,'TextFrame');assert.equal(p.contents,contents);
   assert.equal(p.tags.filter(t=>t.name===binding).length,1);
   assert.equal(p.parent,parentFor(back));
-  if(p.parent===back.parent)assert.ok(p.parent.children.indexOf(p)<p.parent.children.indexOf(back));
  }
+ if(backType==='PathItem')assert.deepEqual(backStack(f,doc),['number','name','back']);
  return back;
+}
+function backStack(f,doc){
+ const [back]=f.items(doc,'back');
+ const pieces=Object.fromEntries(['back','name','number'].map(role=>[role,f.items(doc,role)[0]]));
+ return back.parent.children.map(p=>Object.keys(pieces).find(role=>pieces[role]===p)).filter(Boolean);
 }
 const settings={widthMm:1200,heightMm:1200,marginMm:10,gapMm:8,mode:'material',labelsEnabled:false,labelFontPt:12,
  orderText:'nombre,numero,talla,cantidad\nPÉREZ,07,M,1',orderName:'fixture.csv'};
 for(const backType of ['PathItem','GroupItem']){
  function setup(){
   const f=fixture(),group=backType==='GroupItem',back=group?f.originals.back:f.path();
-  const [name,number]=f.fields(group?back:undefined);name.contents='PÉREZ';number.contents='07';
+  const nameParent=group?back:f.item('GroupItem',f.layer);
+  const [name,number]=f.fields(nameParent);name.contents='PÉREZ';number.contents='07';
+  if(!group)number.move(nameParent,'end');
   if(!group){f.dispatch('clear','back');tag(back,binding,'back');}
   return {f,back,parentFor:group?back=>back:back=>back.parent};
  }
@@ -164,7 +189,8 @@ for(const backType of ['PathItem','GroupItem']){
   const saved=f.files.get('plantilla.ai');assert.notEqual(saved,f.source);
   assert.equal(backFields(f,saved,parentFor,backType).parent.name,'back');
   assert.equal(f.dispatch('validate').ok,true);
-  assert.equal(f.items(f.source,'number')[0].parent,f.layer);assert.equal(back.parent,f.layer);
+  assert.equal(f.items(f.source,'number')[0].parent,backType==='GroupItem'?f.layer:f.items(f.source,'name')[0].parent);
+  assert.equal(back.parent,f.layer);
  });
  test(`Retomar pedido recupera los campos del maestro con espalda ${backType}`,()=>{
   const {f,parentFor}=setup(),review=f.dispatch('reviewOrder','',settings);
@@ -185,3 +211,45 @@ for(const backType of ['PathItem','GroupItem']){
   assert.equal(f.dispatch('validate').ok,true);
  });
 }
+
+function mixedBack(){
+ const f=fixture(),parent=f.item('GroupItem',f.layer),name=f.bound('name','TextFrame',parent);
+ const unrelated=f.item('GroupItem',parent,{name:'Arte no vinculado'}),nested=f.path(rectangle,{},unrelated);
+ const back=f.path(rectangle,{},parent),number=f.bound('number','TextFrame',parent);
+ name.contents='PÉREZ';number.contents='07';
+ const assigned=f.assign('back',back);assert.equal(assigned.ok,true,assigned.message);
+ const sourceChildren=[name,unrelated,back,number];
+ assert.deepEqual(parent.children,sourceChildren);
+ return {f,parent,sourceChildren,unrelated,nested};
+}
+
+test('Guardar copia conserva una pila mixta de textos y rectángulo sin aplanar arte ajeno',()=>{
+ const {f,parent,sourceChildren,unrelated,nested}=mixedBack();
+ const result=f.dispatch('save');assert.equal(result.ok,true,result.message);
+ const saved=f.files.get('plantilla.ai'),[back]=f.items(saved,'back');
+ assert.equal(back.parent.name,'back');
+ assert.deepEqual(backStack(f,saved),['name','back','number']);
+ assert.equal(back.parent.children.length,3);
+ assert.deepEqual(parent.children,sourceChildren);
+ assert.deepEqual(unrelated.children,[nested]);
+});
+
+test('el maestro oculto y el pedido recuperado conservan la pila mixta del rectángulo',()=>{
+ const {f,parent,sourceChildren,unrelated,nested}=mixedBack();
+ const review=f.dispatch('reviewOrder','',settings);assert.equal(review.ok,true,review.message);
+ const generated=f.dispatch('generateOrder','',settings);assert.equal(generated.ok,true,generated.message);
+ assert.equal(generated.report.recoverable,true);
+ const saved=f.app.activeDocument,root=saved.groupItems[0];
+ const hiddenStack=backStack(f,root);
+ assert.equal(root.parent.visible,false);
+ assert.equal(root.pageItems.some(p=>p.name===unrelated.name),false);
+ f.files.set('pedido.ai',saved);
+ const restored=f.dispatch('restoreJob','pedido.ai');assert.equal(restored.ok,true,restored.message);
+ const recovered=f.app.activeDocument;
+ assert.equal(f.items(recovered,'back')[0].parent.children.length,3);
+ assert.equal(restored.state.bindings.name.count,1);assert.equal(restored.state.bindings.number.count,1);
+ assert.deepEqual({hidden:hiddenStack,recovered:backStack(f,recovered)},
+  {hidden:['name','back','number'],recovered:['name','back','number']});
+ assert.deepEqual(parent.children,sourceChildren);
+ assert.deepEqual(unrelated.children,[nested]);
+});

@@ -2,18 +2,22 @@
 var SFJobs=(function(){
  var marker='SUBLIFLOW_JOB_CONTAINER_V1',dataName='SUBLIFLOW_JOB_V1',roles=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight'];
  function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
- function attach(output,source,data,matches,encode){
+ function attach(output,source,data,matches,encode,copyRectangularBack){
   var job=$.global.SFJob.validate(data),serialized=encode(job);if(serialized.length>200000)throw new Error('El pedido contiene demasiados datos para recuperarlo desde el AI.');
   var layer=output.layers.add();layer.name='SUBLIFLOW - DATOS DEL PEDIDO - NO IMPRIMIR';layer.printable=false;
   var root=layer.groupItems.add();root.name='SUBLIFLOW - MAESTRO Y DATOS';var tag=root.tags.add();tag.name=marker;tag.value='1';
   for(var i=0;i<roles.length;i++){
    var items=matches(source,roles[i]);if(items.length!==1)continue;
+   if(roles[i]==='back'&&items[0].typename==='PathItem'){
+    var rectangle=copyRectangularBack(items[0],[matches(source,'name'),matches(source,'number')],layer,root)[0];
+    rectangle.hidden=false;rectangle.locked=false;continue;
+   }
    var copy=items[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.move(root,ElementPlacement.PLACEATEND);copy.hidden=false;copy.locked=false;
    if(roles[i]==='back')for(var fi=0;fi<2;fi++){
     var field=matches(source,fi===0?'name':'number');
     if(field.length!==1||inside(field[0],items[0]))continue;
     var extra=field[0].duplicate(layer,ElementPlacement.PLACEATEND);
-    extra.move(copy.typename==='GroupItem'?copy:root,ElementPlacement.PLACEATBEGINNING);
+    extra.move(copy,ElementPlacement.PLACEATBEGINNING);
    }
   }
   var chunks=[],offset=0;while(offset<serialized.length){var end=Math.min(offset+120,serialized.length),last=serialized.charCodeAt(end-1);if(end<serialized.length&&last>=0xD800&&last<=0xDBFF)end--;chunks.push(serialized.slice(offset,end));offset=end;}
@@ -26,7 +30,7 @@ var SFJobs=(function(){
   if(!bounds)return [b[0],b[1],b[2],b[3]];
   return [Math.min(bounds[0],b[0]),Math.max(bounds[1],b[1]),Math.max(bounds[2],b[2]),Math.min(bounds[3],b[3])];
  }
- function restore(saved,matches,registry,encode){
+ function restore(saved,matches,registry,encode,copyRectangularBack){
   var roots=[],i;for(i=0;i<saved.groupItems.length;i++)try{if(saved.groupItems[i].tags.getByName(marker).value==='1')roots.push(saved.groupItems[i]);}catch(e){}
   if(roots.length!==1)throw new Error('Este AI no contiene un pedido recuperable de SublimRebirth, o sus datos están duplicados. Usa un pedido generado con esta versión.');
   var root=roots[0],frames=[];for(i=0;i<root.textFrames.length;i++)if(root.textFrames[i].name===dataName&&root.textFrames[i].parent===root)frames.push(root.textFrames[i]);
@@ -41,15 +45,21 @@ var SFJobs=(function(){
     var pantsRequired=false;if(roles[i]==='pantsLeft'||roles[i]==='pantsRight')for(var mi=0;mi<registry.sizes[0].pieces.length;mi++)if(registry.sizes[0].pieces[mi].key==='PANTALON_IZQ')pantsRequired=true;
     if(found.length>1||(!found.length&&(i<4||pantsRequired)))throw new Error('La copia del maestro está incompleta o duplicada: '+roles[i]);
     if(!found.length)continue;
-    var layer=working.layers.add();layer.name=roles[i];var copy=found[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.hidden=false;copy.locked=false;
-    bounds=extendBounds(bounds,copy);
-    // Rectangular backs cannot contain text. Only restore their siblings in the hidden master.
-    if(roles[i]==='back'&&copy.typename==='PathItem')for(var fi=0;fi<2;fi++){
-     var fieldRole=fi===0?'name':'number',allFields=matches(saved,fieldRole),fields=[];
-     for(var k=0;k<allFields.length;k++)if(allFields[k].parent===root)fields.push(allFields[k]);
-     if(fields.length!==1)throw new Error('La copia del maestro está incompleta o duplicada: '+fieldRole);
-     var field=fields[0].duplicate(layer,ElementPlacement.PLACEATBEGINNING);
-     bounds=extendBounds(bounds,field);
+    var layer=working.layers.add();layer.name=roles[i];
+    if(roles[i]==='back'&&found[0].typename==='PathItem'){
+     // Rectangular backs cannot contain text. Only restore their siblings in the hidden master.
+     var backFields=[];
+     for(var fi=0;fi<2;fi++){
+      var fieldRole=fi===0?'name':'number',allFields=matches(saved,fieldRole),fields=[];
+      for(var k=0;k<allFields.length;k++)if(allFields[k].parent===root)fields.push(allFields[k]);
+      if(fields.length!==1)throw new Error('La copia del maestro está incompleta o duplicada: '+fieldRole);
+      backFields.push(fields);
+     }
+     var copies=copyRectangularBack(found[0],backFields,layer,layer);copies[0].hidden=false;copies[0].locked=false;
+     for(var ci=0;ci<copies.length;ci++)bounds=extendBounds(bounds,copies[ci]);
+    }else{
+     var copy=found[0].duplicate(layer,ElementPlacement.PLACEATEND);copy.hidden=false;copy.locked=false;
+     bounds=extendBounds(bounds,copy);
     }
    }
    if(!bounds||bounds[2]-bounds[0]>15000||bounds[1]-bounds[3]>15000)throw new Error('El maestro recuperado supera el lienzo admitido.');
