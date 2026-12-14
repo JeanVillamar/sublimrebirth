@@ -154,6 +154,26 @@ test('Pedidos muestra un estado neutro en la salida, no valida el logo de recupe
  const review=f.run('reviewOrder');assert.equal(review.ok,false);
  assert.deepEqual(review.state.garmentLabel,invalid);
 });
+test('quitar vínculo en el pedido generado desvincula el PNG guardado sin borrar el ráster ni cambiar la salida',()=>{
+ const f=fixture();f.ok('importLogo');f.ok('reviewOrder');f.ok('generateOrder');
+ const output=f.app.activeDocument,items=output.pageItems,stored=items.find(p=>p.typename==='RasterItem'&&p.tags.length);
+ const master=stored.parent,layer=master.parent,storedBounds=stored.visibleBounds;
+ assert.notEqual(output,f.source);assert.equal(layer.visible,false);assert.equal(layer.printable,false);
+ const outputArt=()=>f.outputLabels().map(g=>g.pageItems.map(p=>[p.typename,p.contents,p.visibleBounds]));
+ const printed=outputArt(),boards=output.artboards.map(a=>Array.from(a.artboardRect));
+ const sizes=()=>f.outputLabels().map(g=>g.textFrames[0].contents);
+ assert.deepEqual(sizes(),['08','12']);
+ const state=f.ok('status').state,sourceItems=f.source.pageItems,sourceLogo=sourceItems.find(p=>p.typename==='RasterItem'&&p!==f.logo);
+ const result=f.ok('clear',role);
+ assert.deepEqual(result,{ok:true,state:{...state,bindings:{...state.bindings,[role]:{count:0}},garmentLabel:{kind:'missing',message:'Sin logo vinculado: no se imprimirá etiqueta integrada'}},message:'Vínculo retirado. El diseño se conserva.'});
+ assert.equal(f.app.activeDocument,output);assert.deepEqual(sizes(),['08','12']);
+ assert.deepEqual(outputArt(),printed);assert.deepEqual(output.artboards.map(a=>Array.from(a.artboardRect)),boards);
+ assert.equal(output.pageItems.includes(stored),true,'el maestro debe retener el ráster incrustado');
+ assert.deepEqual(output.pageItems,items);assert.equal(stored.parent,master);assert.equal(master.parent,layer);
+ assert.equal(layer.visible,false);assert.equal(layer.printable,false);assert.equal(stored.embedded,true);assert.deepEqual(stored.visibleBounds,storedBounds);
+ assert.equal(stored.tags.some(t=>t.name===binding),false);
+ assert.deepEqual(f.source.pageItems,sourceItems);assert.equal(sourceLogo.tags.getByName(binding).value,role);
+});
 test('cancelar, rechazar PNG o fallar al incrustar conserva logo, selección, capa y aprobación',()=>{
  for(const [picker,message] of [
   ['cancel','Carga de PNG cancelada.'],['invalid','Selecciona un archivo PNG válido.'],
