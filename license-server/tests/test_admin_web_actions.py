@@ -47,20 +47,21 @@ POSTS = [("/customers/new", {"name": "N", "email": "n@x.com"}),
          ("/licenses/{pid}/payment", {"amount": "10", "currency": "USD", "period": "monthly"}),
          ("/licenses/{pid}/suspend", {}), ("/licenses/{pid}/reactivate", {}),
          ("/licenses/{pid}/revoke", {"understand": "on"}), ("/activations/act_1/release", {}),
-         ("/licenses/{pid}/regenerate-key", {"understand": "on", "token": "t"})]
+         ("/licenses/{pid}/regenerate-key", {"understand": "on", "token": "t"}),
+         ("/customers/{cid}/anonymize", {"understand": "on"})]
 
 
 @pytest.mark.parametrize("url,data", POSTS)
 def test_post_without_csrf_is_403_and_changes_nothing(logged, db_, lic, url, data):
     before = db_.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
-    assert logged.post(url.format(pid=lic["pid"]), data=data).status_code == 403
-    assert logged.post(url.format(pid=lic["pid"]), data={**data, "csrf_token": "bad"}).status_code == 403
+    assert logged.post(url.format(pid=lic["pid"], cid=lic["cid"]), data=data).status_code == 403
+    assert logged.post(url.format(pid=lic["pid"], cid=lic["cid"]), data={**data, "csrf_token": "bad"}).status_code == 403
     assert db_.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == before
 
 
 @pytest.mark.parametrize("url,data", POSTS)
 def test_post_without_session_redirects_to_login(web, lic, url, data):
-    r = web.post(url.format(pid=lic["pid"]), data=data)
+    r = web.post(url.format(pid=lic["pid"], cid=lic["cid"]), data=data)
     assert r.status_code == 303 and r.headers["location"] == "/login"
 
 
@@ -311,3 +312,45 @@ def test_issue_free_license_without_expiry_gets_long_expiry(logged, db_, lic):
     assert r.status_code == 200, r.text[:300]
     row = db_.execute("SELECT expires_at, plan_code FROM licenses ORDER BY id DESC LIMIT 1").fetchone()
     assert row["plan_code"] == "free" and row["expires_at"] == T0 + 3650 * DAY
+
+
+# ---- anonymize customer ---------------------------------------------------------------------------------
+def test_anonymize_confirm_page_and_button(logged, lic):
+    detail = logged.get(f"/customers/{lic['cid']}")
+    assert f"/customers/{lic['cid']}/anonymize" in detail.text and "Anonimizar cliente" in detail.text
+    page = logged.get(f"/customers/{lic['cid']}/anonymize")
+    assert page.status_code == 200 and "no se puede deshacer" in page.text
+    assert 'name="understand"' in page.text and "csrf_token" in page.text and "Ana Pérez" in page.text
+
+
+def test_anonymize_post_success(logged, db_, lic):
+    url = f"/customers/{lic['cid']}/anonymize"
+    r = logged.post_form(url, {"understand": "on"}, url)
+    assert r.status_code == 303 and r.headers["location"] == f"/customers/{lic['cid']}?msg=anonymized"
+    c = db_.execute("SELECT * FROM customers WHERE id=?", (lic["cid"],)).fetchone()
+    assert c["name"] == "Cliente anonimizado" and c["email"] == f"anon-{lic['cid']}@invalid"
+    assert status_of(db_, lic["pid"]) == "revoked"
+    a = last_audit(db_, "customer.anonymized")
+    assert a["actor"] == ACTOR and a["entity_id"] == str(lic["cid"])
+    page = logged.get(r.headers["location"])
+    assert "anonimizado" in page.text and "ana@example.com" not in page.text
+    assert f"/customers/{lic['cid']}/anonymize" not in page.text  # no button once anonymized
+
+
+def test_anonymize_requires_the_checkbox(logged, db_, lic):
+    url = f"/customers/{lic['cid']}/anonymize"
+    r = logged.post_form(url, {}, url)
+    assert r.status_code == 422 and "Marca la casilla" in r.text
+    assert db_.execute("SELECT email FROM customers WHERE id=?", (lic["cid"],)).fetchone()[0] == "ana@example.com"
+    assert last_audit(db_, "customer.anonymized") is None
+
+
+def test_anonymize_already_anonymized_and_unknown(logged, db_, lic):
+    url = f"/customers/{lic['cid']}/anonymize"
+    logged.post_form(url, {"understand": "on"}, url)
+    g = logged.get(url)
+    assert g.status_code == 303 and "msg=already_anonymized" in g.headers["location"]
+    p = logged.post_form(url, {"understand": "on"}, f"/customers/{lic['cid']}")
+    assert p.status_code == 303 and "msg=already_anonymized" in p.headers["location"]
+    assert db_.execute("SELECT COUNT(*) FROM audit_log WHERE action='customer.anonymized'").fetchone()[0] == 1
+    assert logged.get("/customers/999/anonymize").status_code == 404

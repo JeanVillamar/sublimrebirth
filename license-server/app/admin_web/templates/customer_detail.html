@@ -4,7 +4,12 @@
 {% if msg %}<p class="alert {{ msg.kind }}">{{ msg.text }}</p>{% endif %}
 <h1>{{ c.name }}</h1>
 <dl class="kv"><dt>Correo</dt><dd>{{ c.email }}</dd><dt>Cliente desde</dt><dd>{{ c.created_at|fdate }}</dd></dl>
-<p><a class="button primary" href="/licenses/new?customer={{ c.id }}">Emitir licencia a este cliente</a></p>
+{% if anonymized %}
+<p class="muted">Este cliente fue anonimizado: sus datos personales se borraron y sus licencias están revocadas.</p>
+{% else %}
+<p><a class="button primary" href="/licenses/new?customer={{ c.id }}">Emitir licencia a este cliente</a>
+<a class="button" href="/customers/{{ c.id }}/anonymize">Anonimizar cliente</a></p>
+{% endif %}
 <h2>Licencias</h2>
 {% if rows %}{% include "_license_rows.html" %}{% else %}<p class="muted">Este cliente aún no tiene licencias.</p>{% endif %}
 {% endblock %}
