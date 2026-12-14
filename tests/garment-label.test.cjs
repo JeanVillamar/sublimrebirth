@@ -176,7 +176,8 @@ test('los dos diseños se aplican al frente: logo proporcional, texto exacto, RG
   assert.equal(t.textRange.characterAttributes.textFont.name,'Brand-Medium');
   assert.deepEqual({...t.textRange.characterAttributes.fillColor},{red:254,green:220,blue:186});
   assert.equal(bg.filled,true);assert.deepEqual({...bg.fillColor},{red:18,green:52,blue:86});
-  assert.ok(Math.abs(bg.geometricBounds[2]-bg.geometricBounds[0]-45*pt)<.001);
+  assert.ok(Math.abs(bg.geometricBounds[2]-bg.geometricBounds[0]-50*pt)<.001);
+  assert.ok(Math.abs(bg.geometricBounds[1]-bg.geometricBounds[3]-20*pt)<.001);
   assert.equal(t.textRange.characterAttributes.size,12);
   assert.ok(b[2]<t.visibleBounds[0]);assert.ok(Math.abs((b[2]-b[0])/(b[1]-b[3])-2)<.001);
  }
@@ -228,8 +229,8 @@ test('TALLA INFANTIL 08 conserva el texto y cabe en un frente amplio en vista pr
   const [l,top,r,bottom]=g.pathItems[0].geometricBounds,[ml,mt,mr,mb]=g.parent.pathItems.find(p=>p.clipping).geometricBounds;
   const [al,at,ar,ab]=art.visibleBounds,[tl,tt,tr,tb]=t.visibleBounds;
   assert.equal(t.textRange.characterAttributes.textFont.name,'ArialMT');
-  assert.equal(t.textRange.characterAttributes.size,8);
-  assert.ok(r-l>45*pt&&l>ml&&top<mt&&r<mr&&bottom>mb);
+  assert.ok(t.textRange.characterAttributes.size>=8&&t.textRange.characterAttributes.size<12);
+  assert.ok(r-l>=50*pt-.001&&l>ml&&top<mt&&r<mr&&bottom>mb);
   assert.ok(al>l&&at<top&&ab>bottom&&ar<tl&&tt<top&&tr<r&&tb>bottom);
   assert.ok(Math.abs((ar-al)/(at-ab)-2)<.001);
  }

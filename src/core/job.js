@@ -23,7 +23,7 @@
   if(clean.marginMm*2>=clean.widthMm||clean.marginMm*2>=clean.heightMm||typeof config.mode!=='string'||!/^(fast|material|player|section)$/.test(config.mode)||typeof config.labelsEnabled!=='boolean'||(config.labelFontPt!==8&&config.labelFontPt!==10&&config.labelFontPt!==12))fail();
   clean.mode=config.mode;clean.labelsEnabled=config.labelsEnabled;clean.labelFontPt=config.labelFontPt;clean.replacement=null;
   if(config.replacement!==undefined&&config.replacement!==null&&typeof config.replacement!=='object')fail();
-  if(config.replacement){var r=config.replacement;if(typeof r.row!=='number'||r.row<2||Math.floor(r.row)!==r.row||typeof r.unit!=='number'||r.unit<1||r.unit>10||Math.floor(r.unit)!==r.unit||typeof r.role!=='string'||!/^(all|front|back|sleeveLeft|sleeveRight|sleeves|strip|pantsLeft|pantsRight|pants)$/.test(r.role))fail();clean.replacement={row:r.row,unit:r.unit,role:r.role};}
+  if(config.replacement){var r=config.replacement;if(typeof r.row!=='number'||r.row<2||Math.floor(r.row)!==r.row||typeof r.unit!=='number'||r.unit<1||r.unit>30||Math.floor(r.unit)!==r.unit||typeof r.role!=='string'||!/^(all|front|back|sleeveLeft|sleeveRight|sleeves|strip|pantsLeft|pantsRight|pants)$/.test(r.role))fail();clean.replacement={row:r.row,unit:r.unit,role:r.role};}
   var registryData=null;if(job.registryData)registryData=Model.validate(job.registryData);
   var result={format:'SUBLIFLOW_JOB',schemaVersion:1,registry:job.registry,registryFingerprint:job.registryFingerprint,csvText:job.csvText,csvName:typeof job.csvName==='string'?job.csvName.slice(0,200):'Pedido recuperado',settings:clean};if(registryData)result.registryData=registryData;return result;
  }

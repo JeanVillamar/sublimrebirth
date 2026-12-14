@@ -9,7 +9,7 @@ test('lector JSON soporta escapes y rechaza código, datos truncados y claves pe
  for(const bad of ['{"a":1};throw 1','{"a":1,}','[1,]','{"a":1,"a":2}','{"__proto__":{}}','{"constructor":1}','{"hasOwnProperty":1}','01','1e999','"\n"','{"x":'])assert.throws(()=>J.parse(bad));
 });
 test('pedido rechaza esquemas, tamaños y selección incompatibles',()=>{
- for(const patch of [{schemaVersion:2},{registry:'otro'},{csvText:''},{csvText:'x'.repeat(50001)},{settings:{...P.defaults(),mode:['material']}},{settings:{...P.defaults(),replacement:false}},{settings:{...P.defaults(),replacement:{row:2,unit:11,role:'back'}}}])assert.throws(()=>J.validate({...job(),...patch}));
+ for(const patch of [{schemaVersion:2},{registry:'otro'},{csvText:''},{csvText:'x'.repeat(50001)},{settings:{...P.defaults(),mode:['material']}},{settings:{...P.defaults(),replacement:false}},{settings:{...P.defaults(),replacement:{row:2,unit:31,role:'back'}}}])assert.throws(()=>J.validate({...job(),...patch}));
 });
 test('lector de pedidos funciona sin JSON ni métodos modernos en ES3',()=>{
  const c=vm.createContext({text:JSON.stringify(job())});vm.runInContext('JSON=undefined;Array.prototype.indexOf=undefined;Array.prototype.map=undefined;',c);vm.runInContext(fs.readFileSync('src/core/job.js','utf8'),c);assert.equal(vm.runInContext('SFJob.decode(text).settings.replacement.role',c),'back');

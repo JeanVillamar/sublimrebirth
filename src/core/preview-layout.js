@@ -1,7 +1,8 @@
 /* Plan de filas para vistas previas; agranda la mesa, nunca las piezas. Unidades mm. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.SFPreviewLayout=factory();}(typeof $!=='undefined'&&$.global?$.global:this,function(){
- function plan(pieces){
-  var width=1900,left=30,right=30,header=90,bottom=25,gap=25,x=left,y=header,rowHeight=0,placements=[];
+ function plan(pieces,width){
+  width=width||1900;
+  var left=30,right=30,header=90,bottom=25,gap=25,x=left,y=header,rowHeight=0,placements=[];
   for(var i=0;i<pieces.length;i++){
    var p=pieces[i],w=p.widthMm,h=p.heightMm;
    if(typeof w!=='number'||typeof h!=='number'||!isFinite(w)||!isFinite(h)||w<=0||h<=0)throw new Error('Medidas inválidas de la pieza '+p.role);
@@ -12,5 +13,16 @@
   }
   return {widthMm:width,heightMm:Math.max(1200,Math.ceil((y+rowHeight+bottom)/10)*10),placements:placements};
  }
- return {plan:plan};
+ function arrange(measurements,boardEngine){
+  var widths=[1900,1800,2730,3600,5500],failure;
+  for(var i=0;i<widths.length;i++){
+   var plans=[],height=1200,width=widths[i];
+   try{
+    for(var j=0;j<measurements.length;j++){var next=plan(measurements[j],width);plans.push(next);height=Math.max(height,next.heightMm);}
+    return {plans:plans,widthMm:width,heightMm:height,boards:boardEngine.arrange(plans.length,width,height)};
+   }catch(e){if(!failure)failure=e;}
+  }
+  throw new Error('Las tallas seleccionadas no caben juntas en la vista previa. Elige menos tallas. '+failure.message);
+ }
+ return {plan:plan,arrange:arrange};
 }));

@@ -3,7 +3,7 @@ $.global.SFLabelDesign=(function(){
  var layerName='SUBLIFLOW - DISEÑO DE ETIQUETA - NO IMPRIMIR',
      invalid='Configuración de etiqueta inválida.', damaged='Los datos del diseño de etiqueta están dañados o duplicados.';
  function legacy(){return {layout:'legacy',background:'solid',backgroundColor:'#FFFFFF',textColor:'#000000',font:'Arial-BoldMT'};}
- function fontName(name){return typeof name==='string'&&name.length>0&&name.length<=127&&!/[^!-~]|[\[\](){}<>/%|]/.test(name);}
+ function fontName(name){return typeof name==='string'&&name.length>0&&name.length<=127&&!/[^!-~]|[\[\](){}<>\x2F%|]/.test(name);}
  function hex(value){return typeof value==='string'&&value.length===7&&/^#[0-9a-f]{6}$/i.test(value);}
  function packed(design){return ['1',design.layout,design.background,design.backgroundColor,design.textColor,design.font].join('|');}
  function validate(value){

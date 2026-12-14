@@ -2,7 +2,7 @@
 
 > Nota: los identificadores técnicos (`subliflow-license`, `com.subliflow.designer`, claves `subliflow.*`, marcadores `SUBLIFLOW_*`, prefijo de licencia `SUBF-`, rutas de despliegue) conservan a propósito el nombre histórico `subliflow` por compatibilidad con instalaciones, archivos .ai y activaciones existentes. El nombre visible del producto es SublimRebirth.
 
-Extensión CEP para preparar uniformes deportivos en Adobe Illustrator. Versión **0.9.3**, desarrollada y comprobada en **Windows con Illustrator CC 2017 / CEP 7**. No se anuncia compatibilidad con otras versiones sin probarlas.
+Extensión CEP para preparar uniformes deportivos en Adobe Illustrator. Versión **0.9.4**, desarrollada y comprobada en **Windows con Illustrator CC 2017 / CEP 7**. No se anuncia compatibilidad con otras versiones sin probarlas.
 
 Permite gestionar moldes editables por talla, vincular diseños y textos, introducir jugadores manualmente o desde CSV, previsualizar y generar pedidos en un documento con varias mesas. Incluye pantalones opcionales, cuatro distribuciones, etiquetas, reposiciones y recuperación de pedidos guardados.
 
@@ -78,7 +78,7 @@ El panel incluye una pestaña **Licencia** que activa el equipo contra `license-
 
 ## Límites actuales
 
-- 10 uniformes por generación, tabla de 100 filas y lista de 50 000 caracteres.
+- 30 uniformes por pedido, tabla de 100 filas y lista de 50 000 caracteres.
 - Acomodo rectangular; sin nesting por contornos.
 - Adaptación proporcional del arte, con revisión visual de cobertura y logos.
 - Una talla por fila para todo el conjunto; sin tallas independientes entre camiseta y pantalón.

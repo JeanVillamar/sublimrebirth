@@ -35,7 +35,7 @@ var SFPreview=(function(){
    if(!options.loadGarmentLabel)throw new Error('Falta el componente de la etiqueta integrada. Actualiza la extensión.');
    garmentLabel=options.loadGarmentLabel();customLabel=options.customLabel?options.customLabel():null;
   }
-  var plans=[],pageHeight=1200;
+  var measurements=[];
   for(i=0;i<selected.length;i++){
    var measured=[];
    for(j=0;j<roles.length;j++){
@@ -46,10 +46,10 @@ var SFPreview=(function(){
     if(Math.abs(foundTemplate.rotation)%180===90){var swap=mw;mw=mh;mh=swap;}
     measured.push({role:roles[j][1],widthMm:mw,heightMm:mh});
    }
-   var planned=options.layoutPlanner.plan(measured);plans.push(planned);pageHeight=Math.max(pageHeight,planned.heightMm);
+   measurements.push(measured);
   }
-  var boards=boardEngine.arrange(selected.length,1900,pageHeight);
-  report.pageWidthMm=1900;report.pageHeightMm=pageHeight;
+  var layout=options.layoutPlanner.arrange(measurements,boardEngine),plans=layout.plans,boards=layout.boards,pageHeight=layout.heightMm;
+  report.pageWidthMm=layout.widthMm;report.pageHeightMm=pageHeight;
   function fieldOf(group,role){function find(parent){for(var q=0;q<parent.pageItems.length;q++){var item=parent.pageItems[q];try{if(item.tags.getByName('SUBLIFLOW_BINDING_V1').value===role)return item;}catch(e){}if(item.typename==='GroupItem'&&item.parent===parent){var nested=find(item);if(nested)return nested;}}return null;}var found=find(group);if(found)return found;throw new Error('No se pudo recuperar el campo '+role+' en la copia.');}
   function contour(group,template){
    var p=group.pathItems.add(),nodes=template.nodes,anchors=[],b=template.boundsPt;
@@ -61,7 +61,7 @@ var SFPreview=(function(){
    var r=bounds(p);p.translate(-r[0],-r[1]);return p;
   }
   try{
-   doc=app.documents.add(source.documentColorSpace,1900*PT,pageHeight*PT);
+   doc=app.documents.add(source.documentColorSpace,layout.widthMm*PT,pageHeight*PT);
    for(i=0;i<selected.length;i++){
     var rect=boards.rects[i],ab=[rect[0]*PT,rect[1]*PT,rect[2]*PT,rect[3]*PT];
     if(i===0)doc.artboards[0].artboardRect=ab;else doc.artboards.add(ab);

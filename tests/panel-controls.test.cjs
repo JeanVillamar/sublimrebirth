@@ -30,6 +30,37 @@ function panel(throwBridge=false,storage=null,licensing={}){
  return {ids,requests,interests,events,document,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
 }
 
+test('revisión muestra la capacidad y genera únicamente el lote seleccionado',()=>{
+ const p=panel();p.reply({ok:true});
+ const batches=[{uniforms:14,pieces:98,pages:12},{uniforms:14,pieces:98,pages:12},{uniforms:2,pieces:14,pages:2}];
+ p.ids.reviewOrder.onclick();
+ p.reply({ok:true,reviewed:true,summary:{...batches[0],batches}});
+ assert.match(p.ids.orderSummary.textContent,/Caben 14 uniformes/);
+ assert.equal(p.ids.batchControls.hidden,false);
+ assert.equal(p.ids.orderBatch.children.length,3);
+ p.ids.orderBatch.value='1';
+ p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();
+ p.ids.generateOrder.onclick();
+ assert.match(p.requests.at(-1).code,/"batchIndex":1/);
+ p.reply({ok:true,generated:true,batchIndex:1,batchCount:3});
+ assert.equal(p.ids.confirmOrder.checked,false);
+ assert.equal(p.ids.orderBatch.value,'2');
+ assert.equal(p.ids.returnFromOrder.hidden,false);
+ p.ids.returnFromOrder.onclick();
+ assert.match(p.requests.at(-1).code,/dispatch\("return"/);
+ p.reply({ok:true});
+ assert.equal(p.ids.returnFromOrder.hidden,true);
+ p.ids.reviewOrder.onclick();
+ assert.equal(p.ids.batchControls.hidden,true);
+ p.reply({ok:false,message:'Falta vincular el frente.'});
+ assert.equal(p.ids.batchControls.hidden,true);
+ assert.equal(p.ids.orderSummary.textContent,'');
+ p.ids.reviewOrder.onclick();
+ p.reply({ok:true,reviewed:true,summary:{...batches[0],batches}});
+ assert.equal(p.ids.orderBatch.value,'2');
+ assert.equal(p.ids.generateOrder.disabled,true);
+});
+
 test('los seis módulos ofrecen ayuda contextual vinculada y conservan avisos y controles fuera de la ayuda',()=>{
  const html=fs.readFileSync('panel/index.html','utf8'),topics={
   models:{model:/biblioteca.*Aplicar modelo/i},
@@ -54,7 +85,7 @@ test('los seis módulos ofrecen ayuda contextual vinculada y conservan avisos y 
  for(const id of ['activeModel','captureModel','garmentLabel','importLogo','validate','preview','csvName','csvErrors','orderWarnings','orderGarmentLabel','preflight','confirmOrder','generateOrder','licenseRequired','freeTemplateActions','licKeyHint','licMessage','licActivationTransport','licConnectionResult']){
   assert.ok(hintsRemoved.includes('id="'+id+'"'),id);
  }
- assert.match(hintsRemoved,/Máximo 10 uniformes por prueba/);
+ assert.match(hintsRemoved,/Hasta 30 uniformes por pedido/);
  const css=fs.readFileSync('panel/style.css','utf8');
  assert.match(css,/\.help-button:focus\s*\{[^}]*outline:/);
 });
@@ -208,6 +239,18 @@ test('el borrador usa familias y estilos nativos, colores HEX y modo transparent
  ids.applyLabelDesign.onclick();
  assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"transparent","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Work-Bold"},"labelDesignTarget":"editor-A"})');
 });
+test('reentrar a Etiqueta descarta la respuesta de la visita anterior y consulta otra vez',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});
+ ids['nav-label'].onclick();
+ ids['nav-template'].onclick();
+ ids['nav-label'].onclick();
+ labelStatus(p,{labelDesignTarget:'editor-A'});
+ assert.equal(p.requests.length,3);
+ assert.equal(ids.applyLabelDesign.disabled,true);
+ labelStatus(p,{labelDesign:{...legacyLabel,layout:'size'},labelDesignTarget:'editor-B'});
+ ids.applyLabelDesign.onclick();
+ assert.match(p.requests.at(-1).code,/"labelDesignTarget":"editor-B"/);
+});
 test('fuente ausente y documento no editable enseñan cómo continuar sin aplicar',()=>{
  const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();
  labelStatus(p,{labelDesign:{...legacyLabel,layout:'size',font:'Missing-PS'}});
@@ -234,8 +277,8 @@ for(const outcome of ['reject','noop','changed','transport'])test('aplicar etiqu
  else if(outcome==='reject')p.reply({ok:false,changed:true,message:'Illustrator rechazó los ajustes.'});
  else p.reply({ok:true,labelDesign:design,labelDesignEditable:true,labelDesignTarget:'editor-A',changed:outcome==='changed'});
  assert.equal(ids['module-order'].hidden,false);
- assert.equal(ids.confirmOrder.checked,outcome!=='changed');
- assert.equal(ids.generateOrder.disabled,outcome==='changed');
+ assert.equal(ids.confirmOrder.checked,outcome!=='changed'&&outcome!=='transport');
+ assert.equal(ids.generateOrder.disabled,outcome==='changed'||outcome==='transport');
  assert.equal(p.requests.length,n);
  assert.equal(ids.feedback.hidden,false);
  assert.match(ids.feedback.textContent,{reject:/Illustrator rechazó/,noop:/se realizaron cambios/,changed:/aplicado/,transport:/Illustrator/}[outcome]);

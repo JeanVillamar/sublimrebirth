@@ -8,7 +8,7 @@
 (function (root) {
   root.SFLicenseConfig = {
     apiBase: 'https://licencias.sublimrebirth.com',
-    appVersion: '0.9.3',
+    appVersion: '0.9.4',
     // Server lease-signing public keys the panel trusts (base64url raw Ed25519). A lease with any other kid is rejected.
     pinnedKeys: {
       'k4374a663': '3sUvVmCuKi45bwFRUnh5Yg15qyk8ZaVDDehsjG_fwTc'

@@ -100,6 +100,8 @@ Las **etiquetas** incluyen jugador, dorsal, talla, pieza e identificador. Se imp
 
 Pulsa **Revisar datos y distribución**, comprueba las advertencias, marca la confirmación y genera. La revisión no crea uniformes temporales. Al generar se adapta el arte y se comprueban textos y etiquetas. Cualquier cambio invalida la aprobación. Los resultados anteriores no se actualizan automáticamente.
 
+Si el pedido supera el lienzo, la revisión indica cuántos uniformes consecutivos caben en el primer archivo y muestra los lotes propuestos. Elige un lote, confirma y genera su AI. Guárdalo, pulsa **Volver a plantilla** en Pedidos y revisa de nuevo para generar el siguiente lote. Los lotes conservan el orden y los identificadores del pedido. La capacidad depende del modelo, las tallas, el tamaño de mesa, el margen, la separación y las etiquetas.
+
 Durante operaciones de Illustrator la tabla queda bloqueada temporalmente; las medidas siguen editables. Espera a que termine antes de enviar otra operación y completa o cancela los diálogos de archivos abiertos.
 
 ### Reponer y retomar
@@ -112,7 +114,7 @@ Guarda desde **Archivo → Guardar como** en Illustrator. El pedido incluye dato
 
 ## Límites
 
-- 10 uniformes por generación; tabla de 100 filas y lista de 50 000 caracteres.
+- 30 uniformes por pedido; tabla de 100 filas y lista de 50 000 caracteres.
 - Hasta 20 mesas por pedido; áreas de hasta 5000 mm por lado, sujetas a cabida en el lienzo admitido.
 - Una talla por fila para todo el conjunto; sin tallas independientes entre prendas ni modelos autónomos de solo pantalón.
 - Nombre y dorsal variables en espalda; no se reemplazan automáticamente en pantalones.

@@ -13,7 +13,11 @@
             var score=Math.max(w,h);
             if(!best||score<best.score||(score===best.score&&w*h<best.widthMm*best.heightMm))best={columns:columns,rows:rows,widthMm:w,heightMm:h,score:score};
         }
-        if(!best)throw new Error('Las '+count+' mesas de '+width+' × '+height+' mm no caben en un solo lienzo clásico. Ajusta el largo por tramo o reduce el pedido. No se reducirán los moldes.');
+        if(!best){
+            var error=new Error('Las '+count+' mesas de '+width+' × '+height+' mm no caben en un solo lienzo clásico. Ajusta el largo por tramo o reduce el pedido. No se reducirán los moldes.');
+            error.code='ORDER_AREA_CAPACITY';
+            throw error;
+        }
         var rects=[],left=width/2-best.widthMm/2,top=height/2+best.heightMm/2;
         for(var i=0;i<count;i++){
             var x=left+(i%best.columns)*(width+gap),y=top-Math.floor(i/best.columns)*(height+gap);

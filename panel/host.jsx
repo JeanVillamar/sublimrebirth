@@ -346,6 +346,16 @@ var SFPanel=(function(){
   }
   return {registry:custom||SFSizeRegistry,preview:{render:renderPreview},batch:SFBatch,preflight:SFPreflight,jobs:jobs,models:SFModels};
  }
+ var bundledModelId='bundled-shirt-shorts';
+ function bundledModelFile(){return new File(panelHome+'/assets/models/ejemplo-camiseta-pantaloneta.json');}
+ function loadLibraryModel(models,id){return id===bundledModelId?models.read(bundledModelFile()):models.load(id);}
+ function listLibraryModels(models){
+  var list=models.list(),file=bundledModelFile();
+  if(!file.exists)return list;
+  var example=models.read(file),result=[{id:bundledModelId,name:example.name,sizes:example.sizes.length}];
+  for(var i=0;i<list.length;i++)if(list[i].id!=='ejemplo-camiseta-pantaloneta.json'||list[i].name!==example.name)result.push(list[i]);
+  return result;
+ }
  function checkPants(d,registry){
   var has=false;if(registry.sizes.length)for(var i=0;i<registry.sizes[0].pieces.length;i++)if(registry.sizes[0].pieces[i].key==='PANTALON_IZQ')has=true;
   var left=matches(d,'pantsLeft').length,right=matches(d,'pantsRight').length;
@@ -370,6 +380,7 @@ var SFPanel=(function(){
   var registry={schemaVersion:1,sizes:[]},includeStrip=matches(d,'strip').length===1;
   if(lib.registry.name&&includeStrip){for(var ci=0;ci<lib.registry.sizes.length;ci++){var hasStrip=false;for(var cj=0;cj<lib.registry.sizes[ci].pieces.length;cj++)if(lib.registry.sizes[ci].pieces[cj].key==='TIRA')hasStrip=true;if(!hasStrip)throw new Error('El modelo no incluye tira. Quita el vínculo del diseño de tira o registra su molde en todas las tallas.');}}
   for(var i=0;i<lib.registry.sizes.length;i++){var s=lib.registry.sizes[i],pieces=[];for(var j=0;j<s.pieces.length;j++)if(includeStrip||s.pieces[j].key!=='TIRA')pieces.push(s.pieces[j]);registry.sizes.push({size:s.size,pieces:pieces});}
+  config.splitBatches=true;
   return $.global.SFOrder.plan(csvMemory.text,registry,config);
  }
  function dispatch(action,role,extensionRoot,settings){
@@ -390,7 +401,8 @@ var SFPanel=(function(){
     var ml=libraries(),md=doc();
     if(action==='newModel'){if(!settings||!settings.modelName||!settings.modelName.replace(/\s/g,''))throw new Error('Escribe un nombre para el modelo.');modelDraft={schemaVersion:1,name:settings.modelName.slice(0,80),sizes:[]};modelDraftId=null;modelDraftFingerprint=null;message='Modelo nuevo. Asigna los contornos de cada talla.';}
     if(action==='editModel'){
-     var editing=role?ml.models.load(role):ml.models.fromDocument(md);if(!editing)throw new Error('Selecciona un modelo de la biblioteca para editarlo, o aplica primero un modelo propio al documento.');
+     var editing=role?loadLibraryModel(ml.models,role):ml.models.fromDocument(md);if(!editing)throw new Error('Selecciona un modelo de la biblioteca para editarlo, o aplica primero un modelo propio al documento.');
+     if(role===bundledModelId)role='';
      modelDraft=editing;modelDraftId=role||null;modelDraftFingerprint=role?$.global.SFJob.fingerprint(encode(editing)):null;
      message=role?'Modelo cargado para editar. Puedes registrar, sustituir o quitar contornos y tallas. El original no cambia hasta guardar.':'Modelo activo cargado para editar. Al guardar se creará una entrada nueva en la biblioteca; las plantillas anteriores conservan su copia.';
     }
@@ -422,12 +434,12 @@ var SFPanel=(function(){
      modelDraft=null;modelDraftId=null;modelDraftFingerprint=null;csvMemory=null;reviewMemory=null;
      message=(wasUpdate?'Modelo actualizado':'Modelo guardado')+' en la biblioteca y aplicado al documento. Guarda tu AI y revisa las tallas del pedido. Otras plantillas y pedidos conservan su copia anterior.';
     }
-    if(action==='useModel'||action==='importModel'){var model;if(action==='importModel'){var input=File.openDialog('Importar modelo SublimRebirth','*.json');if(!input)return encode({ok:false,message:'Importación cancelada.'});model=ml.models.read(input);ml.models.store(model,encode);}else model=ml.models.load(role);ml.models.writeDocument(md,model,encode);csvMemory=null;reviewMemory=null;message='Modelo aplicado. Guarda tu plantilla y revisa las tallas de la lista.';}
+    if(action==='useModel'||action==='importModel'){var model;if(action==='importModel'){var input=File.openDialog('Importar modelo SublimRebirth','*.json');if(!input)return encode({ok:false,message:'Importación cancelada.'});model=ml.models.read(input);ml.models.store(model,encode);}else model=loadLibraryModel(ml.models,role);ml.models.writeDocument(md,model,encode);csvMemory=null;reviewMemory=null;message='Modelo aplicado. Guarda tu plantilla y revisa las tallas de la lista.';}
     if(action==='defaultModel'){var frames=md.textFrames;for(var fi=frames.length-1;fi>=0;fi--)if(frames[fi].name==='SUBLIFLOW_MODEL_V1'){frames[fi].layer.locked=false;frames[fi].layer.visible=true;frames[fi].remove();}csvMemory=null;reviewMemory=null;message='Modelo de ejemplo activado. Revisa las tallas de la lista.';}
     var current=ml.models.fromDocument(md);
     if(action==='exportModel'){if(!current)throw new Error('Aplica primero un modelo propio.');var dest=File.saveDialog('Exportar modelo SublimRebirth','*.json');if(!dest)return encode({ok:false,message:'Exportación cancelada.'});if(!/\.json$/i.test(dest.name))dest=new File(dest.fsName+'.json');if(dest.exists)throw new Error('Elige un nombre nuevo para conservar el archivo existente.');ml.models.write(dest,current,encode);message='Modelo exportado.';}
     var active=current||ml.registry,modelSizes=[];for(var ai=0;ai<active.sizes.length;ai++)modelSizes.push(active.sizes[ai].size);
-    return encode({ok:true,modelChanged:action==='saveModel'||action==='useModel'||action==='defaultModel'||action==='importModel',savedModelId:savedModelId,models:ml.models.list(),activeModel:{name:current?current.name:'Ejemplo · Hombre cuello redondo',sizes:modelSizes},modelDraft:modelDraft,modelDraftUpdating:!!modelDraftId,draftLoaded:action==='newModel'||action==='editModel',message:message||'Biblioteca actualizada.'});
+    return encode({ok:true,modelChanged:action==='saveModel'||action==='useModel'||action==='defaultModel'||action==='importModel',savedModelId:savedModelId,models:listLibraryModels(ml.models),activeModel:{name:current?current.name:'Ejemplo · Hombre cuello redondo',sizes:modelSizes},modelDraft:modelDraft,modelDraftUpdating:!!modelDraftId,draftLoaded:action==='newModel'||action==='editModel',message:message||'Biblioteca actualizada.'});
    }
    if(action==='open'){var f=File.openDialog('Abrir plantilla Illustrator','*.ai');if(f){app.open(f);reviewMemory=null;}return encode({ok:true,state:snapshot()});}
    if(action==='restoreJob'){
@@ -478,14 +490,25 @@ var SFPanel=(function(){
     }
     var signature=encode({config:plan.layout.config,labelDesign:custom,mode:plan.layout.distributionMode,source:inspection.signature,registry:$.global.SFJob.fingerprint(encode(lib.registry)),order:csvMemory.text});
     if(action==='reviewOrder'){
+     var reviewedBatches=plan.batches||[plan],batchSummary=[];
+     for(var bi=0;bi<reviewedBatches.length;bi++){
+      var candidate=reviewedBatches[bi];
+      batchSummary.push({uniforms:candidate.uniforms||candidate.order.uniforms,pieces:candidate.pieces.length,pages:candidate.layout.pageCount});
+     }
      reviewMemory=null;templateSource=d;
-     reviewMemory={source:d,signature:signature};return encode({ok:true,reviewed:true,garmentLabel:garmentLabelState(d),preflight:{errors:[],warnings:inspection.warnings},order:plan.order,summary:{uniforms:plan.uniforms||plan.order.uniforms,pieces:plan.pieces.length,pages:plan.layout.pageCount,method:plan.layout.distributionMode,replacement:plan.layout.config.replacement},message:'Datos, recursos y distribución revisados. Al generar se adaptarán las piezas y se comprobará que los textos y etiquetas caben. Revisa la lista y confirma para continuar.'});
+     reviewMemory={source:d,signature:signature};return encode({ok:true,reviewed:true,garmentLabel:garmentLabelState(d),preflight:{errors:[],warnings:inspection.warnings},order:plan.order,summary:{uniforms:plan.uniforms||plan.order.uniforms,pieces:plan.pieces.length,pages:plan.layout.pageCount,method:plan.layout.distributionMode,replacement:plan.layout.config.replacement,batches:batchSummary},message:batchSummary.length>1?'Pedido dividido en '+batchSummary.length+' lotes. Confirma y genera un lote por archivo.':'Datos, recursos y distribución revisados. Confirma para generar.'});
     }
     if(!reviewMemory||reviewMemory.source!==d||reviewMemory.signature!==signature)throw new Error('Pulsa Revisar pedido con esta plantilla y configuración antes de generar.');
+    var available=plan.batches||[plan],batchIndex=0;
+    if(available.length>1){
+     if(!settings||typeof settings.batchIndex!=='number'||Math.floor(settings.batchIndex)!==settings.batchIndex||settings.batchIndex<0||settings.batchIndex>=available.length)throw new Error('Selecciona un lote válido del pedido revisado.');
+     batchIndex=settings.batchIndex;
+    }
+    plan=available[batchIndex];
     reviewMemory=null;templateSource=d;
     var result=lib.batch.render(d,lib.registry,plan,matches,$.global.SFPreviewLayout,{previewRenderer:lib.preview});
     try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:1,registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack,parkImportedLogo);copyLabelDesign(result.document,design);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
-    return encode({ok:true,generated:true,report:result.report,message:(plan.layout.config.replacement?'Reposición generada: ':'Pedido generado: ')+result.report.uniforms+' uniformes, '+result.report.pieces.length+' piezas y '+result.report.pageCount+' mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.'});
+    return encode({ok:true,generated:true,report:result.report,batchIndex:batchIndex,batchCount:available.length,message:(available.length>1?'Lote '+(batchIndex+1)+' de '+available.length+': ':plan.layout.config.replacement?'Reposición generada: ':'Pedido generado: ')+result.report.uniforms+' uniformes, '+result.report.pieces.length+' piezas y '+result.report.pageCount+(available.length>1?' mesas. Guarda el archivo desde Illustrator.':' mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.')});
    }
    if(action==='return'){if(!templateSource)throw new Error('Todavía no se ha creado una vista previa.');templateSource.activate();return encode({ok:true,state:snapshot(),message:'Plantilla de origen activa.'});}
    if(action==='preview'){
