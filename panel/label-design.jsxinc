@@ -1,0 +1,61 @@
+/* Diseño por plantilla. El registro del AI no depende del logo ni de los ajustes de corte. */
+$.global.SFLabelDesign=(function(){
+ var layerName='SUBLIFLOW - DISEÑO DE ETIQUETA - NO IMPRIMIR',
+     invalid='Configuración de etiqueta inválida.', damaged='Los datos del diseño de etiqueta están dañados o duplicados.';
+ function legacy(){return {layout:'legacy',background:'solid',backgroundColor:'#FFFFFF',textColor:'#000000',font:'Arial-BoldMT'};}
+ function fontName(name){return typeof name==='string'&&name.length>0&&name.length<=127&&!/[^!-~]|[\[\](){}<>/%|]/.test(name);}
+ function hex(value){return typeof value==='string'&&value.length===7&&/^#[0-9a-f]{6}$/i.test(value);}
+ function packed(design){return ['1',design.layout,design.background,design.backgroundColor,design.textColor,design.font].join('|');}
+ function validate(value){
+  if(!value||typeof value!=='object'||value instanceof Array)throw new Error(invalid);
+  var keys=['layout','background','backgroundColor','textColor','font'],count=0,i;
+  for(var k in value)if(Object.prototype.hasOwnProperty.call(value,k))count++;
+  if(count!==keys.length)throw new Error(invalid);
+  for(i=0;i<keys.length;i++)if(!Object.prototype.hasOwnProperty.call(value,keys[i]))throw new Error(invalid);
+  var layout=value.layout,background=value.background;
+  if((layout!=='legacy'&&layout!=='talla'&&layout!=='size')||(background!=='solid'&&background!=='transparent')||
+     !hex(value.backgroundColor)||!hex(value.textColor)||!fontName(value.font))throw new Error(invalid);
+  var design={layout:layout,background:background,backgroundColor:value.backgroundColor.toUpperCase(),textColor:value.textColor.toUpperCase(),font:value.font};
+  if(layout==='legacy'&&packed(design)!==packed(legacy()))throw new Error(invalid);
+  return design;
+ }
+ function read(frame){
+  try{
+   var layer=frame.parent,text=frame.contents;
+   if(layer.typename!=='Layer'||layer.name!==layerName||layer.printable||typeof text!=='string'||text.length>170)throw new Error(damaged);
+   var fields=text.split('|');if(fields.length!==6||fields[0]!=='1')throw new Error(damaged);
+   return validate({layout:fields[1],background:fields[2],backgroundColor:fields[3],textColor:fields[4],font:fields[5]});
+  }catch(e){throw new Error(damaged);}
+ }
+ function write(doc,name,design,frame){
+  var text=packed(design),previousLayer=doc.activeLayer,selection=doc.selection;
+  var layer=frame?frame.parent:null,old=frame?frame.contents:null,visible=layer?layer.visible:false,locked=layer?layer.locked:false;
+  try{
+   if(!layer){layer=doc.layers.add();layer.name=layerName;layer.printable=false;}
+   layer.locked=false;layer.visible=true;
+   if(!frame){
+    frame=layer.textFrames.add();frame.name=name;frame.textRange.characterAttributes.size=1;
+    var ab=doc.artboards[0].artboardRect;frame.position=[ab[0]+2,ab[1]-2];
+   }
+   frame.contents=text;if(frame.contents!==text)throw new Error(damaged);
+  }catch(e){
+   if(layer){if(old===null){layer.remove();layer=null;}else frame.contents=old;}
+   throw e;
+  }finally{
+   if(layer){layer.visible=old===null?false:visible;layer.locked=locked;}
+   doc.activeLayer=previousLayer;doc.selection=selection;
+  }
+ }
+ function fonts(){
+  var result=[];
+  for(var i=0;i<app.textFonts.length;i++){
+   var f=app.textFonts[i];if(fontName(f.name))result.push({name:f.name,family:f.family,style:f.style});
+  }
+  return result;
+ }
+ function installed(name){
+  try{var font=app.textFonts.getByName(name);if(font.name===name)return font;}catch(e){}
+  throw new Error('Instala o activa la fuente '+name+' en Illustrator, o elige otra fuente para la etiqueta.');
+ }
+ return {legacy:legacy,validate:validate,packed:packed,read:read,write:write,fonts:fonts,installed:installed};
+})();

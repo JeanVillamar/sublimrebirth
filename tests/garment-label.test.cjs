@@ -12,7 +12,9 @@ for(var i=0;i<2;i++){
  SFSizeRegistry.sizes.push({size:['08','12'][i],pieces:pieces});
 }`;
 function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png'}={}){
- const docs=[],saved=new Map(),app={documents:docs,redraw(){},textFonts:{getByName:name=>({name})},open(f){const d=saved.get(f.fsName);if(!docs.includes(d))docs.push(d);d.activate();return d;}};
+ const docs=[],saved=new Map(),fonts=[{name:'Arial-BoldMT',family:'Arial',style:'Bold'},{name:'ArialMT',family:'Arial',style:'Regular'}, {name:'Brand-Medium',family:'Brand',style:'Medium'}];
+ fonts.getByName=name=>{const font=fonts.find(f=>f.name===name);if(!font)throw Error('Missing font');return font;};
+ const app={documents:docs,redraw(){},textFonts:fonts,open(f){const d=saved.get(f.fsName);if(!docs.includes(d))docs.push(d);d.activate();return d;}};
  let labelFileChecks=0,dialogs=0;
  const pngHeader='\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00P\x00\x00\x00(';
  const ab=[0,0,600,-700];
@@ -46,13 +48,13 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker=
   function insert(target,placement){placement==='begin'?target.children.unshift(p):target.children.push(p);}
   p.move=(target,placement)=>{p.parent.children.splice(p.parent.children.indexOf(p),1);p.parent=target;insert(target,placement);};p.zOrder=()=>p.move(p.parent,'begin');
   p.duplicate=(target,placement)=>{
-   const out=item(typename,target,placement);for(const k of ['name','position','box','pathPoints','contents','textRange','closed','clipped','clipping','embedded','hidden'])out[k]=structuredClone(p[k]);
+   const out=item(typename,target,placement);for(const k of ['name','position','box','pathPoints','contents','textRange','closed','clipped','clipping','filled','stroked','fillColor','embedded','hidden'])out[k]=structuredClone(p[k]);
    for(const t of p.tags)Object.assign(out.tags.add(),{name:t.name,value:t.value});for(const child of p.children)child.duplicate(out,'end');return out;
   };
   if(parent)insert(parent,where);return p;
  }
- docs.add=()=>{
-  const d=item('Document');d.name='synthetic.ai';d.documentColorSpace='RGB';d.selection=[];d.layers.add();
+ docs.add=(colorSpace='RGB')=>{
+  const d=item('Document');d.name='synthetic.ai';d.documentColorSpace=colorSpace;d.selection=[];d.layers.add();
   d.artboards=[{artboardRect:ab.slice()}];d.artboards.add=r=>d.artboards.push({artboardRect:r});d.artboards.setActiveArtboardIndex=()=>{};
   d.activate=()=>{app.activeDocument=d;};d.close=()=>docs.splice(docs.indexOf(d),1);d.saveAs=f=>saved.set(f.fsName,d);docs.push(d);d.activate();return d;
  };
@@ -84,6 +86,100 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker=
  function ok(action,r,extra){const result=run(action,r,extra);assert.equal(result.ok,true,result.message);return result;}
  return {source,layer,app,logo,pieces,saved,context,run,ok,bind,item,get labelFileChecks(){return labelFileChecks;},get dialogs(){return dialogs;},setPicker(value){picker=value;},assign(p=logo){source.selection=[p];return run('assign',role);},outputLabels(){return app.activeDocument.groupItems.filter(g=>g.name===labelName);}};
 }
+
+const legacyDesign={layout:'legacy',background:'solid',backgroundColor:'#FFFFFF',textColor:'#000000',font:'Arial-BoldMT'};
+const customDesign={layout:'talla',background:'solid',backgroundColor:'#123456',textColor:'#FEDCBA',font:'Brand-Medium'};
+const staleReview='Pulsa Revisar pedido con esta plantilla y configuración antes de generar.';
+const apply=(f,labelDesign)=>f.run('applyLabelDesign','',{labelDesign});
+const metadata=d=>d.textFrames.find(t=>t.name==='SUBLIFLOW_LABEL_DESIGN_V1');
+
+test('el diseño de etiqueta enumera fuentes nativas y solo cambia con una aplicación explícita y válida',()=>{
+ const f=fixture();assert.deepEqual(f.ok('labelDesignStatus'),{ok:true,labelDesign:legacyDesign,labelDesignEditable:true,labelFonts:Array.from(f.app.textFonts,({name,family,style})=>({name,family,style}))});
+ const state=f.ok('status').state,items=f.source.pageItems,layers=f.source.layers.slice();
+ f.source.selection=[f.logo];f.ok('reviewOrder');
+ for(const input of [undefined,null,[],{...customDesign,layout:'wide'},{...customDesign,background:'none'},
+  {...customDesign,textColor:'#1234'},{...customDesign,backgroundColor:'#123456\n'},
+  {...customDesign,font:'X'.repeat(128)},{...customDesign,extra:true},{...customDesign,layout:'legacy'}]){
+  assert.deepEqual(apply(f,input),{ok:false,state,message:'Configuración de etiqueta inválida.',errorLine:null,errorFile:null});
+  assert.deepEqual(f.source.pageItems,items);assert.deepEqual(f.source.layers.slice(),layers);
+ }
+ assert.equal(apply(f,{...customDesign,font:'Brand-Missing'}).message,'Instala o activa la fuente Brand-Missing en Illustrator, o elige otra fuente para la etiqueta.');
+ assert.deepEqual(apply(f,legacyDesign),{ok:true,labelDesign:legacyDesign,labelDesignEditable:true,changed:false});
+ assert.deepEqual(f.source.pageItems,items);assert.deepEqual(f.source.layers.slice(),layers);
+ f.ok('generateOrder');assert.equal(f.outputLabels().length,0);
+ f.source.activate();f.ok('reviewOrder');
+ assert.deepEqual(apply(f,customDesign),{ok:true,labelDesign:customDesign,labelDesignEditable:true,changed:true});
+ assert.deepEqual(f.source.selection,[f.logo]);assert.equal(f.source.activeLayer,f.layer);
+ assert.equal(f.run('generateOrder').message,staleReview);
+ f.ok('reviewOrder');const stored=metadata(f.source),encoded=stored.contents;
+ assert.deepEqual(apply(f,{...customDesign,textColor:'#fedcba'}),{ok:true,labelDesign:customDesign,labelDesignEditable:true,changed:false});
+ assert.equal(apply(f,{...customDesign,font:48}).ok,false);assert.equal(metadata(f.source),stored);assert.equal(stored.contents,encoded);
+ f.ok('generateOrder');assert.equal(f.outputLabels().length,0);
+});
+
+test('los dos diseños se aplican al frente: logo proporcional, texto exacto, RGB/CMYK y fondo opcional',()=>{
+ const f=fixture(),config={labelsEnabled:true};
+ f.ok('reviewOrder','',config);const baseline=f.ok('generateOrder','',config).report;
+ f.source.activate();assert.equal(f.assign().ok,true);
+ f.ok('preview','08,12',{labelDesign:customDesign});assert.deepEqual(f.outputLabels().map(g=>g.textFrames[0].contents).sort(),['08','12']);
+ f.source.activate();assert.equal(apply(f,customDesign).changed,true);
+ f.ok('reviewOrder','',config);assert.deepEqual(f.ok('generateOrder','',config).report,baseline);
+ for(const [i,g] of f.outputLabels().entries()){
+  const t=g.textFrames[0],art=g.children.find(p=>p.typename==='RasterItem'),bg=g.pathItems[0],b=art.visibleBounds;
+  assert.equal(t.contents,['TALLA 08','TALLA 12'][i]);assert.match(g.parent.name,/-FRENTE-1 \|/);
+  assert.equal(t.textRange.characterAttributes.textFont.name,'Brand-Medium');
+  assert.deepEqual({...t.textRange.characterAttributes.fillColor},{red:254,green:220,blue:186});
+  assert.equal(bg.filled,true);assert.deepEqual({...bg.fillColor},{red:18,green:52,blue:86});
+  assert.ok(b[2]<t.visibleBounds[0]);assert.ok(Math.abs((b[2]-b[0])/(b[1]-b[3])-2)<.001);
+ }
+ f.source.activate();f.source.documentColorSpace='CMYK';
+ const solid={...customDesign,layout:'size'};assert.equal(apply(f,solid).changed,true);
+ f.ok('preview','08,12');const c=f.outputLabels()[0].pathItems[0].fillColor;
+ assert.equal(typeof c.black,'number');assert.ok([c.cyan,c.magenta,c.yellow,c.black].every(v=>v>=0&&v<=100));
+ f.source.activate();assert.equal(apply(f,{...solid,background:'transparent'}).changed,true);
+ f.ok('preview','08,12');assert.deepEqual(f.outputLabels().map(g=>g.textFrames[0].contents).sort(),['08','12']);
+ for(const g of f.outputLabels()){
+  assert.equal(g.pathItems.length,0);const art=g.children.find(p=>p.typename==='RasterItem');
+  assert.equal(art.embedded,true);assert.ok(art.visibleBounds[2]<g.textFrames[0].visibleBounds[0]);
+ }
+});
+
+test('el diseño se guarda aparte en plantilla y pedido, se recupera sin la fuente instalada y no se edita en salida',()=>{
+ const f=fixture();assert.equal(apply(f,customDesign).changed,true);f.ok('save');
+ const copy=f.app.activeDocument;f.saved.set('portable.ai',copy);copy.close();f.source.activate();f.ok('open');
+ assert.deepEqual(f.ok('labelDesignStatus').labelDesign,customDesign);assert.deepEqual(Array.from(copy.artboards[0].artboardRect),[-30,30,110,-70]);
+ assert.equal(metadata(copy).parent.visible,false);assert.equal(metadata(copy).parent.printable,false);
+ f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');const noLogo=f.app.activeDocument;
+ assert.equal(f.ok('labelDesignStatus').labelDesignEditable,false);assert.equal(apply(f,legacyDesign).ok,false);
+ assert.deepEqual(f.ok('labelDesignStatus').labelDesign,customDesign);assert.equal(f.outputLabels().length,0);
+ f.source.activate();assert.equal(f.assign().ok,true);f.ok('reviewOrder');f.ok('generateOrder');
+ const job=f.app.activeDocument;f.saved.set('job.ai',job);
+ const jobData=JSON.parse(job.textFrames.find(t=>t.name==='SUBLIFLOW_JOB_V1').contents.replace(/\r/g,''));
+ assert.equal(jobData.schemaVersion,1);assert.equal(Object.hasOwn(jobData.settings,'labelDesign'),false);
+ const missing='Instala o activa la fuente Brand-Medium en Illustrator, o elige otra fuente para la etiqueta.';
+ f.app.textFonts.pop();f.ok('restoreJob','job.ai');const restored=f.app.activeDocument;
+ const status=f.ok('labelDesignStatus');assert.equal(status.labelDesignEditable,true);assert.deepEqual(status.labelDesign,customDesign);
+ assert.equal(status.labelFonts.some(font=>font.name==='Brand-Medium'),false);
+ assert.equal(f.run('preview','08').message,missing);assert.equal(f.app.activeDocument,restored);
+ assert.equal(f.run('reviewOrder').message,missing);assert.equal(f.run('generateOrder').message,missing);
+ assert.equal(apply(f,{...customDesign,font:'ArialMT'}).changed,true);f.ok('preview','08');
+ assert.equal(f.outputLabels()[0].textFrames[0].textRange.characterAttributes.textFont.name,'ArialMT');
+ job.activate();const stored=metadata(job),original=stored.contents,documents=f.app.documents.length;
+ for(const bad of ['2|size|solid|#FFFFFF|#000000|ArialMT','X'.repeat(1000)]){
+  stored.contents=bad;assert.equal(f.run('restoreJob','job.ai').ok,false);assert.equal(f.app.documents.length,documents);
+  assert.equal(apply(f,legacyDesign).ok,false);assert.equal(stored.contents,bad);
+ }
+ stored.contents=original;
+});
+
+test('la revisión usa el diseño guardado, no ajustes propuestos, y nota cambios nativos tras revisar',()=>{
+ const f=fixture();assert.equal(f.assign().ok,true);
+ assert.equal(apply(f,customDesign).changed,true);f.ok('reviewOrder','',{labelDesign:legacyDesign});
+ const record=metadata(f.source),encoded=record.contents;
+ record.contents=encoded.replace('#FEDCBA','#000000');assert.equal(f.run('generateOrder').message,staleReview);
+ record.contents=encoded;f.ok('reviewOrder');
+ f.ok('generateOrder','',{labelDesign:{layout:'size'}});assert.equal(f.outputLabels()[0].textFrames[0].contents,'TALLA 08');
+});
 
 test('importa PNG local, conserva 08 y no cambia el corte, la identificación ni las mesas',()=>{
  const f=fixture(),config={labelsEnabled:true};f.source.selection=[f.logo];const active=f.source.activeLayer;
@@ -234,13 +330,14 @@ test('la previsualización conserva recortes y muestra tallas exactas solo dentr
 
 test('busca hacia adentro de una base curva y rechaza un frente insuficiente sin tocar el maestro',()=>{
  const f=fixture();assert.equal(f.assign().ok,true);f.ok('preview','08');f.source.activate();
+ assert.equal(apply(f,customDesign).changed,true);
  // Replace only the synthetic registry loader; the preview still builds and clips its actual contour.
  f.context.$.evalFile=(()=>{const original=f.context.$.evalFile;return file=>{
   original(file);if(!file.name.startsWith('moldes-'))return;
   vm.runInContext(`var nodes=SFSizeRegistry.sizes[0].pieces[0].nodes;nodes[2].left=[400,-390];nodes[3].right=[210,-500];`,f.context);
  };})();
  f.ok('preview','08');const label=f.outputLabels()[0],mask=label.parent.pathItems.find(p=>p.clipping).geometricBounds,bg=label.pathItems[0].geometricBounds;
- assert.ok(mask[2]-bg[2]>5*pt||bg[3]-mask[3]>5*pt);
+ assert.ok(mask[2]-bg[2]>5*pt||bg[3]-mask[3]>5*pt);assert.equal(label.textFrames[0].contents,'TALLA 08');
  f.source.activate();const load=f.context.$.evalFile;
  f.context.$.evalFile=file=>{load(file);if(file.name.startsWith('moldes-'))vm.runInContext(`var piece=SFSizeRegistry.sizes[0].pieces[0];piece.boundsPt=[0,0,100,-500];for(var j=0;j<4;j++){var a=piece.nodes[j].anchor;piece.nodes[j].left=piece.nodes[j].right=piece.nodes[j].anchor=[a[0]/4,a[1]];}`,f.context);};
  const before=f.app.documents.length,result=f.run('preview','08');assert.equal(result.ok,false);assert.equal(result.message,'Talla 08: no cabe la etiqueta integrada dentro del borde inferior derecho del frente. Revisa el molde o quita el vínculo del logo.');

@@ -31,8 +31,14 @@ var SFJobs=(function(){
   if(!bounds)return [b[0],b[1],b[2],b[3]];
   return [Math.min(bounds[0],b[0]),Math.max(bounds[1],b[1]),Math.max(bounds[2],b[2]),Math.min(bounds[3],b[3])];
  }
+ function jobRoots(saved,requireVersion){
+  var groups=saved.groupItems,roots=[];
+  for(var i=0;i<groups.length;i++)try{var tag=groups[i].tags.getByName(marker);if(!requireVersion||tag.value==='1')roots.push(groups[i]);}catch(e){}
+  return roots;
+ }
+ function isGenerated(saved){return jobRoots(saved,false).length>0;}
  function readJob(saved){
-  var roots=[],i;for(i=0;i<saved.groupItems.length;i++)try{if(saved.groupItems[i].tags.getByName(marker).value==='1')roots.push(saved.groupItems[i]);}catch(e){}
+  var roots=jobRoots(saved,true),i;
   if(roots.length!==1)throw new Error('Este AI no contiene un pedido recuperable de SublimRebirth, o sus datos están duplicados. Usa un pedido generado con esta versión.');
   var root=roots[0],frames=[];for(i=0;i<root.textFrames.length;i++)if(root.textFrames[i].name===dataName&&root.textFrames[i].parent===root)frames.push(root.textFrames[i]);
   if(frames.length!==1)throw new Error('Faltan los datos del pedido.');
@@ -75,5 +81,5 @@ var SFJobs=(function(){
    working.artboards[0].artboardRect=[bounds[0]-30,bounds[1]+30,bounds[2]+30,bounds[3]-30];working.artboards[0].name='MAESTRO RECUPERADO';if(png)parkImportedLogo(working,png,pngLayer);if(job.registryData)SFModels.writeDocument(working,job.registryData,encode);working.activate();return {document:working,job:job};
   }catch(e){if(working){working.activate();working.close(SaveOptions.DONOTSAVECHANGES);}saved.activate();throw e;}
  }
- return {attach:attach,isRecoveryLogo:isRecoveryLogo,restore:restore};
+ return {attach:attach,isGenerated:isGenerated,isRecoveryLogo:isRecoveryLogo,restore:restore};
 })();

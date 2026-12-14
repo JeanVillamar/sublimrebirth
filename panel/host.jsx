@@ -70,6 +70,42 @@ var SFPanel=(function(){
   if(!label||typeof label.draw!=='function')throw new Error(missing);
   return label;
  }
+ var labelDesignFrame='SUBLIFLOW_LABEL_DESIGN_V1';
+ function loadLabelDesign(){
+  var missing='Falta el componente del diseño de etiqueta. Actualiza la extensión.';
+  var file=new File(panelHome+'/label-design.jsxinc');if(!file.exists)throw new Error(missing);
+  $.global.SFLabelDesign=null;
+  try{$.evalFile(file);}catch(e){throw new Error(missing);}
+  if(!$.global.SFLabelDesign)throw new Error(missing);
+  return $.global.SFLabelDesign;
+ }
+ function labelDesignRecord(d){
+  var frame=null,frames=d&&d.textFrames;
+  for(var i=0;frames&&i<frames.length;i++)if(frames[i].name===labelDesignFrame){
+   if(frame)throw new Error('Los datos del diseño de etiqueta están dañados o duplicados.');
+   frame=frames[i];
+  }
+  return frame;
+ }
+ function readLabelDesign(d){
+  var frame=labelDesignRecord(d);return frame?loadLabelDesign().read(frame):null;
+ }
+ function copyLabelDesign(d,design){
+  if(design)loadLabelDesign().write(d,labelDesignFrame,design,null);
+ }
+ function labelDesignAction(action,d,settings){
+  var designLib=loadLabelDesign(),editable=!!d&&!loadJobs().isGenerated(d);
+  if(action==='applyLabelDesign'&&!editable)throw new Error('Abre la plantilla de origen o recupera el pedido antes de editar el diseño de etiqueta.');
+  var frame=labelDesignRecord(d),current=frame?designLib.read(frame):designLib.legacy();
+  if(action==='labelDesignStatus')return {ok:true,labelDesign:current,labelDesignEditable:editable,labelFonts:designLib.fonts()};
+  var next=designLib.validate(settings&&settings.labelDesign),changed=designLib.packed(current)!==designLib.packed(next);
+  if(changed){
+   if(next.layout!=='legacy')designLib.installed(next.font);
+   designLib.write(d,labelDesignFrame,next,frame);
+   reviewMemory=null;
+  }
+  return {ok:true,labelDesign:next,labelDesignEditable:true,changed:changed};
+ }
  function logoArtworkProblem(logo){
   if(!logo.parent||logo.parent.typename!=='Layer'||logo.clipping||logo.guides)return 'Selecciona un logo independiente en una capa, no dentro de una pieza ni como máscara.';
   function check(p){
@@ -239,7 +275,7 @@ var SFPanel=(function(){
  }
  function save(d){
   var check=validate(d);if(check.errors.length)throw new Error(check.errors.join('\n'));
-  var logos=matches(d,'garmentLogo');
+  var logos=matches(d,'garmentLogo'),design=readLabelDesign(d);
   var file=File.saveDialog('Guardar una copia de la plantilla','*.ai');if(!file)return 'Guardado cancelado.';
   if(!/\.ai$/i.test(file.name))file=new File(file.fsName+'.ai');
   if(file.exists)throw new Error('Ese archivo ya existe. Elige otro nombre para conservarlo.');
@@ -267,6 +303,7 @@ var SFPanel=(function(){
    if(importedCopy)parkImportedLogo(output,importedCopy,importedLayer);
    var result=validate(output);if(result.errors.length||matches(output,'garmentLogo').length!==logos.length)throw new Error('No se conservaron todos los vínculos al copiar. '+result.errors.join(' '));
    var modelLib=libraries(),custom=modelLib.models.fromDocument(d);if(custom)modelLib.models.writeDocument(output,custom,encode);
+   copyLabelDesign(output,design);
    var opts=new IllustratorSaveOptions();opts.pdfCompatible=true;output.saveAs(file,opts);
    output.activate();return 'Copia de plantilla guardada: '+file.fsName;
   }catch(e){if(output){output.activate();output.close(SaveOptions.DONOTSAVECHANGES);}d.activate();throw e;}
@@ -288,6 +325,10 @@ var SFPanel=(function(){
   // Batch uses this same entry point and must not depend on validation having loaded the label.
   function renderPreview(source,registry,boards,sizes,getBindings,options){
    options.loadGarmentLabel=loadGarmentLabel;
+   options.customLabel=function(){
+    var design=readLabelDesign(source);
+    return design&&design.layout!=='legacy'?{design:design,font:loadLabelDesign().installed(design.font)}:null;
+   };
    return preview.render(source,registry,boards,sizes,getBindings,options);
   }
   return {registry:custom||SFSizeRegistry,preview:{render:renderPreview},batch:SFBatch,preflight:SFPreflight,jobs:jobs,models:SFModels};
@@ -324,6 +365,7 @@ var SFPanel=(function(){
    if(extensionRoot){var resolved=new Folder(extensionRoot);if(!resolved.exists||!new File(resolved.fsName+'/host.jsx').exists||!new File(resolved.fsName+'/CSXS/manifest.xml').exists)throw new Error('La carpeta de la extensión no es válida: '+extensionRoot);panelHome=resolved;}
    var message='',d;
    if(action==='status')return encode({ok:true,state:snapshot()});
+   if(action==='labelDesignStatus'||action==='applyLabelDesign')return encode(labelDesignAction(action,app.documents.length?doc():null,settings));
    if(action==='orderStatus'){
     var ol=libraries(),os=[];for(var oi=0;oi<ol.registry.sizes.length;oi++)os.push(ol.registry.sizes[oi].size);
     d=app.documents.length?doc():null;var logos=d?matches(d,'garmentLogo'):[];
@@ -378,8 +420,9 @@ var SFPanel=(function(){
    if(action==='restoreJob'){
     var lib=libraries(),file=role?new File(role):File.openDialog('Retomar un pedido SublimRebirth guardado en AI','*.ai');if(!file)return encode({ok:false,message:'Recuperación cancelada.'});
     if(!file.exists)throw new Error('El archivo del pedido no existe.');
-    var saved=app.open(file);lib=libraries();prepareBindings(saved);var restored=lib.jobs.restore(saved,matches,lib.registry,encode,copyRectangularBack,imported,parkImportedLogo);
+    var saved=app.open(file),recoveredDesign=readLabelDesign(saved);lib=libraries();prepareBindings(saved);var restored=lib.jobs.restore(saved,matches,lib.registry,encode,copyRectangularBack,imported,parkImportedLogo);
     try{
+     copyLabelDesign(restored.document,recoveredDesign);
      lib=libraries();var check=validate(restored.document);
      if(check.errors.length)throw new Error(check.errors.join('\n'));
      var available=[];for(var si=0;si<lib.registry.sizes.length;si++)available.push(lib.registry.sizes[si].size);
@@ -416,7 +459,11 @@ var SFPanel=(function(){
     if(action==='reviewOrder'){reviewMemory=null;}
     var lib=libraries(),plan=orderPlan(d,settings,lib),inspection=lib.preflight.inspect(d,matches);
     if(inspection.errors.length){reviewMemory=null;return encode({ok:false,garmentLabel:garmentLabelState(d),preflight:{errors:inspection.errors,warnings:inspection.warnings},message:'Corrige los problemas de la revisión antes de producir.'});}
-    var signature=encode({config:plan.layout.config,mode:plan.layout.distributionMode,source:inspection.signature,registry:$.global.SFJob.fingerprint(encode(lib.registry)),order:csvMemory.text});
+    var design=readLabelDesign(d),custom=design&&design.layout!=='legacy'?design:null;
+    if(custom&&matches(d,'garmentLogo').length===1)for(var pi=0;pi<plan.pieces.length;pi++)if(plan.pieces[pi].key==='FRENTE'){
+     loadLabelDesign().installed(custom.font);break;
+    }
+    var signature=encode({config:plan.layout.config,labelDesign:custom,mode:plan.layout.distributionMode,source:inspection.signature,registry:$.global.SFJob.fingerprint(encode(lib.registry)),order:csvMemory.text});
     if(action==='reviewOrder'){
      reviewMemory=null;templateSource=d;
      reviewMemory={source:d,signature:signature};return encode({ok:true,reviewed:true,garmentLabel:garmentLabelState(d),preflight:{errors:[],warnings:inspection.warnings},order:plan.order,summary:{uniforms:plan.uniforms||plan.order.uniforms,pieces:plan.pieces.length,pages:plan.layout.pageCount,method:plan.layout.distributionMode,replacement:plan.layout.config.replacement},message:'Datos, recursos y distribución revisados. Al generar se adaptarán las piezas y se comprobará que los textos y etiquetas caben. Revisa la lista y confirma para continuar.'});
@@ -424,7 +471,7 @@ var SFPanel=(function(){
     if(!reviewMemory||reviewMemory.source!==d||reviewMemory.signature!==signature)throw new Error('Pulsa Revisar pedido con esta plantilla y configuración antes de generar.');
     reviewMemory=null;templateSource=d;
     var result=lib.batch.render(d,lib.registry,plan,matches,$.global.SFPreviewLayout,{previewRenderer:lib.preview});
-    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:1,registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack,parkImportedLogo);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
+    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:1,registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack,parkImportedLogo);copyLabelDesign(result.document,design);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
     return encode({ok:true,generated:true,report:result.report,message:(plan.layout.config.replacement?'Reposición generada: ':'Pedido generado: ')+result.report.uniforms+' uniformes, '+result.report.pieces.length+' piezas y '+result.report.pageCount+' mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.'});
    }
    if(action==='return'){if(!templateSource)throw new Error('Todavía no se ha creado una vista previa.');templateSource.activate();return encode({ok:true,state:snapshot(),message:'Plantilla de origen activa.'});}

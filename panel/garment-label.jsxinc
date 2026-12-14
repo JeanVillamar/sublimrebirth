@@ -42,28 +42,63 @@ $.global.SFGarmentLabel=(function(){
  function center(item,left,top,right,bottom){
   var b=item.visibleBounds;item.translate((left+right-b[0]-b[2])/2,(top+bottom-b[1]-b[3])/2);
  }
- function draw(doc,layer,piece,mask,logo,size,stripTags){
+ function background(label,b,color){
+  var bg=label.pathItems.add();bg.setEntirePath([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]);bg.closed=true;bg.stroked=false;bg.filled=true;bg.fillOverprint=false;bg.fillColor=color;
+ }
+ function copyLogo(logo,layer,label,stripTags){
+  // As with other template art, duplicate into a layer before moving across groups (CC 2017).
+  var copy=logo.duplicate(layer,ElementPlacement.PLACEATEND);copy.move(label,ElementPlacement.PLACEATBEGINNING);stripTags(copy);try{copy.tags.getByName('SUBLIFLOW_IMPORTED_PNG_V1').remove();}catch(ignored){}app.redraw();return copy;
+ }
+ function color(doc,hex){
+  var r=parseInt(hex.substr(1,2),16),g=parseInt(hex.substr(3,2),16),b=parseInt(hex.substr(5,2),16),out;
+  if(doc.documentColorSpace!==DocumentColorSpace.CMYK){out=new RGBColor();out.red=r;out.green=g;out.blue=b;return out;}
+  var max=Math.max(r,g,b);out=new CMYKColor();out.black=100*(255-max)/255;
+  out.cyan=max?100*(max-r)/max:0;out.magenta=max?100*(max-g)/max:0;out.yellow=max?100*(max-b)/max:0;return out;
+ }
+ function contourError(size){return new Error('Talla '+size+': no cabe la etiqueta integrada dentro del borde inferior derecho del frente. Revisa el molde o quita el vínculo del logo.');}
+ function fitError(size){return new Error('Talla '+size+': el logo o el texto no cabe en la etiqueta integrada. Revisa el logo o quita su vínculo.');}
+ function fits(bounds,slot){return dimensions(bounds)&&bounds[0]>=slot[0]-.1&&bounds[1]<=slot[1]+.1&&bounds[2]<=slot[2]+.1&&bounds[3]>=slot[3]-.1;}
+ function slotScale(bounds,slot){return dimensions(bounds)?Math.min((slot[2]-slot[0])/(bounds[2]-bounds[0]),(slot[1]-slot[3])/(bounds[1]-bounds[3])):0;}
+ function drawCustom(doc,layer,label,mask,logo,size,stripTags,custom){
+  var design=custom.design,b=placement(mask,45*PT,20*PT);if(!b)throw contourError(size);
+  var padding=2*PT,divider=b[0]+17*PT;
+  var logoSlot=[b[0]+padding,b[1]-padding,divider-padding,b[3]+padding];
+  var textSlot=[divider+padding,b[1]-padding,b[2]-padding,b[3]+padding];
+  if(design.background==='solid')background(label,b,color(doc,design.backgroundColor));
+  var text=label.textFrames.add();text.contents=(design.layout==='talla'?'TALLA ':'')+size;
+  var attrs=text.textRange.characterAttributes;
+  attrs.textFont=custom.font;attrs.size=12;attrs.fillColor=color(doc,design.textColor);attrs.overprintFill=false;app.redraw();
+  var factor=slotScale(text.visibleBounds,textSlot);
+  if(factor<1){attrs.size=Math.max(8,12*factor);app.redraw();}
+  var copy=copyLogo(logo,layer,label,stripTags),scale=100*slotScale(copy.visibleBounds,logoSlot);
+  if(!scale||!factor)throw fitError(size);
+  copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);app.redraw();
+  center(copy,logoSlot[0],logoSlot[1],logoSlot[2],logoSlot[3]);
+  center(text,textSlot[0],textSlot[1],textSlot[2],textSlot[3]);app.redraw();
+  if(!fits(copy.visibleBounds,logoSlot)||!fits(text.visibleBounds,textSlot))throw fitError(size);
+  text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
+ }
+ function draw(doc,layer,piece,mask,logo,size,stripTags,custom){
   var label=piece.groupItems.add();label.name='Etiqueta integrada';
+  if(custom)return drawCustom(doc,layer,label,mask,logo,size,stripTags,custom);
   var text=label.textFrames.add();text.contents=size;
   var attrs=text.textRange.characterAttributes;
   try{attrs.textFont=app.textFonts.getByName('Arial-BoldMT');}catch(e){throw new Error('Instala o activa Arial Bold para crear la etiqueta integrada.');}
   attrs.size=12;attrs.fillColor=neutral(doc,false);app.redraw();
   var tb=text.visibleBounds,padding=2*PT,w=Math.max(45*PT,tb[2]-tb[0]+2*padding),h=20*PT;
   var b=placement(mask,w,h);
-  if(!b)throw new Error('Talla '+size+': no cabe la etiqueta integrada dentro del borde inferior derecho del frente. Revisa el molde o quita el vínculo del logo.');
-  var bg=label.pathItems.add();bg.setEntirePath([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]);bg.closed=true;bg.stroked=false;bg.filled=true;bg.fillOverprint=false;bg.fillColor=neutral(doc,true);
-  // As with other template art, duplicate into a layer before moving across groups (CC 2017).
-  var copy=logo.duplicate(layer,ElementPlacement.PLACEATEND);copy.move(label,ElementPlacement.PLACEATBEGINNING);stripTags(copy);try{copy.tags.getByName('SUBLIFLOW_IMPORTED_PNG_V1').remove();}catch(ignored){}app.redraw();
+  if(!b)throw contourError(size);
+  background(label,b,neutral(doc,true));
+  var copy=copyLogo(logo,layer,label,stripTags);
   var cb=copy.visibleBounds,logoTop=b[1]-padding,logoBottom=b[3]+8*PT;
-  var fitError='Talla '+size+': el logo o el texto no cabe en la etiqueta integrada. Revisa el logo o quita su vínculo.';
-  if(!dimensions(cb)||!dimensions(tb)||tb[1]-tb[3]>5.5*PT)throw new Error(fitError);
+  if(!dimensions(cb)||!dimensions(tb)||tb[1]-tb[3]>5.5*PT)throw fitError(size);
   var scale=100*Math.min((w-2*padding)/(cb[2]-cb[0]),(logoTop-logoBottom)/(cb[1]-cb[3]));
   copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);app.redraw();
   center(copy,b[0],logoTop,b[2],logoBottom);center(text,b[0],b[3]+7*PT,b[2],b[3]+padding);app.redraw();
   for(var i=0;i<2;i++){
    var finalBounds=(i?text:copy).visibleBounds;
    if(!dimensions(finalBounds)||finalBounds[0]<b[0]+padding-0.1||finalBounds[2]>b[2]-padding+0.1||
-      finalBounds[1]>(i?b[3]+7.5*PT:logoTop)+0.1||finalBounds[3]<(i?b[3]+1.5*PT:logoBottom)-0.1)throw new Error(fitError);
+      finalBounds[1]>(i?b[3]+7.5*PT:logoTop)+0.1||finalBounds[3]<(i?b[3]+1.5*PT:logoBottom)-0.1)throw fitError(size);
   }
   text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
  }
