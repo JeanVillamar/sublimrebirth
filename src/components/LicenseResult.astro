@@ -4,6 +4,11 @@
  * Markup only: behavior lives in src/scripts/license-ui.ts (imported by each page).
  */
 import { site, mailtoUrl, whatsappLink } from '../config/site';
+interface Props {
+  /** Show the animated thank-you angel in the success card (purchase flow only). */
+  mascot?: boolean;
+}
+const { mascot = false } = Astro.props;
 const supportWa = whatsappLink('Hola, necesito ayuda con mi licencia de SublimRebirth.');
 const steps = [
   'Cierra Adobe Illustrator.',
@@ -29,8 +34,18 @@ const steps = [
 
   <!-- Success: new license (key shown once) or extended -->
   <div class="lr-card frame" data-lr-ok hidden>
-    <span class="tag text-ember" data-lr-badge>Pago confirmado</span>
-    <h2 class="display text-3xl md:text-5xl" data-lr-ok-title></h2>
+    <div class="flex flex-col-reverse items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-3">
+        <span class="tag text-ember" data-lr-badge>Pago confirmado</span>
+        <h2 class="display text-3xl md:text-5xl" data-lr-ok-title></h2>
+      </div>
+      {mascot && (
+        <picture class="lr-mascot">
+          <source srcset="/img/gracias-angel-still.webp" media="(prefers-reduced-motion: reduce)" type="image/webp" />
+          <img src="/img/gracias-angel.webp" width="200" height="320" alt="" decoding="async" />
+        </picture>
+      )}
+    </div>
     <dl class="grid grid-cols-2 gap-4 border-y border-line py-4">
       <div><dt class="tag">Plan</dt><dd class="mt-1 text-lg" data-lr-plan></dd></div>
       <div><dt class="tag">Vence</dt><dd class="mt-1 text-lg" data-lr-expiry></dd></div>
@@ -76,6 +91,8 @@ const steps = [
   @media (min-width: 768px) { .lr-card { padding: 2rem; } }
   [hidden] { display: none !important; }
   .lr-key { flex: 1; min-width: 0; padding: 0.9rem 1rem; background: #000; border: 1px solid var(--color-line); font-family: var(--font-mono); font-size: 1rem; letter-spacing: 0.06em; color: var(--color-bone); overflow-wrap: anywhere; user-select: all; }
+  .lr-mascot { flex: none; align-self: center; }
+  .lr-mascot img { display: block; width: clamp(8.5rem, 30vw, 11rem); height: auto; }
   .lr-link { color: var(--color-bone); text-decoration: underline; text-decoration-color: var(--color-ember); text-underline-offset: 3px; }
   .lr-link:hover { color: var(--color-ember); }
   .lr-spinner { width: 1.75rem; height: 1.75rem; border: 2px solid var(--color-line); border-top-color: var(--color-ember); border-radius: 50%; animation: lr-spin 0.9s linear infinite; }
