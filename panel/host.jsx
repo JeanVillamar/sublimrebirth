@@ -70,7 +70,8 @@ var SFPanel=(function(){
   if(!label||typeof label.draw!=='function')throw new Error(missing);
   return label;
  }
- var labelDesignFrame='SUBLIFLOW_LABEL_DESIGN_V1';
+ var labelDesignFrame='SUBLIFLOW_LABEL_DESIGN_V1',labelEditor=null,labelEditorSequence=0;
+ var labelEditorSession=(new Date()).getTime().toString(36)+'-'+Math.random().toString(36).slice(2);
  function loadLabelDesign(){
   var missing='Falta el componente del diseño de etiqueta. Actualiza la extensión.';
   var file=new File(panelHome+'/label-design.jsxinc');if(!file.exists)throw new Error(missing);
@@ -93,18 +94,30 @@ var SFPanel=(function(){
  function copyLabelDesign(d,design){
   if(design)loadLabelDesign().write(d,labelDesignFrame,design,null);
  }
- function labelDesignAction(action,d,settings){
-  var designLib=loadLabelDesign(),editable=!!d&&!loadJobs().isGenerated(d);
-  if(action==='applyLabelDesign'&&!editable)throw new Error('Abre la plantilla de origen o recupera el pedido antes de editar el diseño de etiqueta.');
-  var frame=labelDesignRecord(d),current=frame?designLib.read(frame):designLib.legacy();
-  if(action==='labelDesignStatus')return {ok:true,labelDesign:current,labelDesignEditable:editable,labelFonts:designLib.fonts()};
-  var next=designLib.validate(settings&&settings.labelDesign),changed=designLib.packed(current)!==designLib.packed(next);
+ function labelDesignAction(action,settings){
+  var d=null;try{if(app.documents.length)d=app.activeDocument;}catch(ignored){}
+  var editable=!!d&&!loadJobs().isGenerated(d);
+  // The handle lives only in this host session and is bound to a live Document, not its name or file.
+  if(labelEditor&&(!editable||labelEditor.document!==d))labelEditor=null;
+  if(action==='applyLabelDesign'){
+   var message=!editable?'Abre la plantilla de origen o recupera el pedido y pulsa Actualizar antes de editar el diseño de etiqueta.':
+    !labelEditor||!settings||settings.labelDesignTarget!==labelEditor.target?
+     'La plantilla activa ya no coincide con el editor de etiqueta. Selecciona la plantilla que quieras editar y pulsa Actualizar antes de aplicar.':'';
+   if(message)return {ok:false,labelDesignEditable:false,labelDesignTarget:null,message:message};
+  }
+  var designLib=loadLabelDesign(),frame=labelDesignRecord(d),current=frame?designLib.read(frame):designLib.legacy();
+  if(action==='labelDesignStatus'){
+   var fonts=designLib.fonts();
+   if(editable&&!labelEditor)labelEditor={document:d,target:labelEditorSession+'-'+(++labelEditorSequence).toString(36)};
+   return {ok:true,labelDesign:current,labelDesignEditable:editable,labelDesignTarget:labelEditor?labelEditor.target:null,labelFonts:fonts};
+  }
+  var next=designLib.validate(settings.labelDesign),changed=designLib.packed(current)!==designLib.packed(next);
   if(changed){
    if(next.layout!=='legacy')designLib.installed(next.font);
    designLib.write(d,labelDesignFrame,next,frame);
    reviewMemory=null;
   }
-  return {ok:true,labelDesign:next,labelDesignEditable:true,changed:changed};
+  return {ok:true,labelDesign:next,labelDesignEditable:true,labelDesignTarget:labelEditor.target,changed:changed};
  }
  function logoArtworkProblem(logo){
   if(!logo.parent||logo.parent.typename!=='Layer'||logo.clipping||logo.guides)return 'Selecciona un logo independiente en una capa, no dentro de una pieza ni como máscara.';
@@ -365,7 +378,7 @@ var SFPanel=(function(){
    if(extensionRoot){var resolved=new Folder(extensionRoot);if(!resolved.exists||!new File(resolved.fsName+'/host.jsx').exists||!new File(resolved.fsName+'/CSXS/manifest.xml').exists)throw new Error('La carpeta de la extensión no es válida: '+extensionRoot);panelHome=resolved;}
    var message='',d;
    if(action==='status')return encode({ok:true,state:snapshot()});
-   if(action==='labelDesignStatus'||action==='applyLabelDesign')return encode(labelDesignAction(action,app.documents.length?doc():null,settings));
+   if(action==='labelDesignStatus'||action==='applyLabelDesign')return encode(labelDesignAction(action,settings));
    if(action==='orderStatus'){
     var ol=libraries(),os=[];for(var oi=0;oi<ol.registry.sizes.length;oi++)os.push(ol.registry.sizes[oi].size);
     d=app.documents.length?doc():null;var logos=d?matches(d,'garmentLogo'):[];

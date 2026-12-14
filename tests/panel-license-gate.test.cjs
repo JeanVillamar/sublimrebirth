@@ -148,6 +148,17 @@ test('with a valid license gated actions run; an in-flight call is never interru
  const n=p.requests.length;p.reply({ok:true,settings:{widthMm:1200,heightMm:900,marginMm:10,gapMm:5,mode:'material',labelFontPt:10},reviewed:true,summary:{uniforms:1,pieces:1,pages:1}});
  assert.equal(p.requests.length,n);assert.equal(p.ids['module-order'].hidden,true);assert.equal(p.ids['module-license'].hidden,false);
 });
+test('tener un destino cargado no permite aplicar cuando vence la licencia',()=>{
+ const s={state:'valid_offline'},p=panel(s),ids=p.ids;p.reply({ok:true});
+ ids['nav-label'].onclick();assert.match(p.requests.at(-1).code,/^SFPanel\.dispatch\("labelDesignStatus",/);
+ p.reply({ok:true,labelDesignEditable:true,labelDesignTarget:'current-editor',labelDesign:{layout:'size',font:'Arial-BoldMT'},labelFonts:[{name:'Arial-BoldMT',family:'Arial',style:'Bold'}]});
+ assert.equal(ids.applyLabelDesign.disabled,false);
+ s.state='expired';p.windowEvents.focus();
+ const n=p.requests.length;ids.applyLabelDesign.onclick();ids['nav-label'].onclick();
+ assert.equal(p.requests.length,n);assert.equal(p.blocked(),1);
+ assert.equal(ids['module-license'].hidden,false);assert.equal(ids['module-label'].hidden,true);
+ assert.match(ids.feedback.textContent,/licencia activa/);
+});
 for(const transition of ['switch','expire'])test('la respuesta de vincular el logo sigue visible después de '+transition,()=>{
  const s={state:'valid_offline'},p=panel(s);p.reply({ok:true});
  p.ids['nav-label'].onclick();p.reply({ok:true,labelDesignEditable:true,labelFonts:[]});

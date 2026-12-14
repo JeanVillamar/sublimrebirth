@@ -90,11 +90,57 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker=
 const legacyDesign={layout:'legacy',background:'solid',backgroundColor:'#FFFFFF',textColor:'#000000',font:'Arial-BoldMT'};
 const customDesign={layout:'talla',background:'solid',backgroundColor:'#123456',textColor:'#FEDCBA',font:'Brand-Medium'};
 const staleReview='Pulsa Revisar pedido con esta plantilla y configuración antes de generar.';
-const apply=(f,labelDesign)=>f.run('applyLabelDesign','',{labelDesign});
+const apply=(f,labelDesign,labelDesignTarget=f.run('labelDesignStatus').labelDesignTarget)=>f.run('applyLabelDesign','',{labelDesign,labelDesignTarget});
 const metadata=d=>d.textFrames.find(t=>t.name==='SUBLIFLOW_LABEL_DESIGN_V1');
+const staleTarget='La plantilla activa ya no coincide con el editor de etiqueta. Selecciona la plantilla que quieras editar y pulsa Actualizar antes de aplicar.';
+const noSource='Abre la plantilla de origen o recupera el pedido y pulsa Actualizar antes de editar el diseño de etiqueta.';
+
+for(const approved of ['A','B'])test('un borrador de A no escribe en B ni invalida la aprobación de '+approved,()=>{
+ const f=fixture(),a=f.source,b=f.app.documents.add();
+ for(const item of f.layer.children)item.duplicate(b.activeLayer,'end');
+ assert.equal(a.name,b.name);
+ const approvedDoc=approved==='A'?a:b;
+ approvedDoc.activate();f.ok('reviewOrder');
+ a.activate();const statusA=f.ok('labelDesignStatus');
+ const reject=target=>f.run('applyLabelDesign','',{labelDesign:customDesign,labelDesignTarget:target});
+ const snapshot=()=>[a,b].map(d=>({layers:d.layers.length,items:d.pageItems.map(p=>[p.name,p.contents])}));
+ b.activate();const previous=snapshot(),result=reject(statusA.labelDesignTarget);
+ assert.deepEqual(snapshot(),previous,'un rechazo no escribe en ninguna plantilla');
+ assert.deepEqual(result,{ok:false,labelDesignEditable:false,labelDesignTarget:null,message:staleTarget});
+ assert.equal(typeof statusA.labelDesignTarget,'string');assert.ok(statusA.labelDesignTarget);
+ approvedDoc.activate();f.ok('generateOrder');
+ b.activate();const statusB=f.ok('labelDesignStatus');
+ assert.deepEqual(statusB.labelDesign,legacyDesign);assert.notEqual(statusB.labelDesignTarget,statusA.labelDesignTarget);
+ assert.deepEqual(reject(statusA.labelDesignTarget),result,'aunque B sea el destino cargado, el token de A no sirve');
+ assert.deepEqual(f.ok('labelDesignStatus'),statusB);
+ a.activate();f.ok('labelDesignStatus');
+ b.activate();assert.deepEqual(reject(statusB.labelDesignTarget),result,'cargar A revoca el token anterior de B');
+ assert.deepEqual(snapshot(),previous);
+ const refreshed=f.ok('labelDesignStatus').labelDesignTarget;
+ assert.notEqual(refreshed,statusB.labelDesignTarget);
+ assert.deepEqual(apply(f,customDesign,refreshed),{ok:true,labelDesign:customDesign,labelDesignEditable:true,labelDesignTarget:refreshed,changed:true});
+ assert.equal(metadata(a),undefined);assert.ok(metadata(b));
+});
+
+test('aplicar rechaza un destino ausente o de una plantilla cerrada y reabierta',()=>{
+ const f=fixture(),a=f.source,status=f.ok('labelDesignStatus');
+ const reject=fields=>f.run('applyLabelDesign','',{labelDesign:customDesign,...fields});
+ const expected={ok:false,labelDesignEditable:false,labelDesignTarget:null,message:staleTarget};
+ f.ok('reviewOrder');
+ for(const fields of [{},{labelDesignTarget:null},{labelDesignTarget:17},{labelDesignTarget:''}])assert.deepEqual(reject(fields),expected);
+ assert.equal(metadata(a),undefined);f.ok('generateOrder');f.app.activeDocument.close();
+ a.close();f.app.activeDocument=null;
+ const reopened=f.app.documents.add();assert.equal(reopened.name,a.name);
+ assert.deepEqual(reject({labelDesignTarget:status.labelDesignTarget}),expected);
+ assert.equal(metadata(reopened),undefined);
+ reopened.close();f.app.activeDocument=null;
+ assert.deepEqual(reject({labelDesignTarget:status.labelDesignTarget}),{...expected,message:noSource});
+ assert.deepEqual(f.ok('labelDesignStatus'),{...status,labelDesignEditable:false,labelDesignTarget:null});
+});
 
 test('el diseño de etiqueta enumera fuentes nativas y solo cambia con una aplicación explícita y válida',()=>{
- const f=fixture();assert.deepEqual(f.ok('labelDesignStatus'),{ok:true,labelDesign:legacyDesign,labelDesignEditable:true,labelFonts:Array.from(f.app.textFonts,({name,family,style})=>({name,family,style}))});
+ const f=fixture(),first=f.ok('labelDesignStatus'),target=first.labelDesignTarget;
+ assert.deepEqual(first,{ok:true,labelDesign:legacyDesign,labelDesignEditable:true,labelDesignTarget:target,labelFonts:Array.from(f.app.textFonts,({name,family,style})=>({name,family,style}))});
  const state=f.ok('status').state,items=f.source.pageItems,layers=f.source.layers.slice();
  f.source.selection=[f.logo];f.ok('reviewOrder');
  for(const input of [undefined,null,[],{...customDesign,layout:'wide'},{...customDesign,background:'none'},
@@ -104,15 +150,15 @@ test('el diseño de etiqueta enumera fuentes nativas y solo cambia con una aplic
   assert.deepEqual(f.source.pageItems,items);assert.deepEqual(f.source.layers.slice(),layers);
  }
  assert.equal(apply(f,{...customDesign,font:'Brand-Missing'}).message,'Instala o activa la fuente Brand-Missing en Illustrator, o elige otra fuente para la etiqueta.');
- assert.deepEqual(apply(f,legacyDesign),{ok:true,labelDesign:legacyDesign,labelDesignEditable:true,changed:false});
+ assert.deepEqual(apply(f,legacyDesign),{ok:true,labelDesign:legacyDesign,labelDesignEditable:true,labelDesignTarget:target,changed:false});
  assert.deepEqual(f.source.pageItems,items);assert.deepEqual(f.source.layers.slice(),layers);
  f.ok('generateOrder');assert.equal(f.outputLabels().length,0);
  f.source.activate();f.ok('reviewOrder');
- assert.deepEqual(apply(f,customDesign),{ok:true,labelDesign:customDesign,labelDesignEditable:true,changed:true});
+ assert.deepEqual(apply(f,customDesign),{ok:true,labelDesign:customDesign,labelDesignEditable:true,labelDesignTarget:target,changed:true});
  assert.deepEqual(f.source.selection,[f.logo]);assert.equal(f.source.activeLayer,f.layer);
  assert.equal(f.run('generateOrder').message,staleReview);
  f.ok('reviewOrder');const stored=metadata(f.source),encoded=stored.contents;
- assert.deepEqual(apply(f,{...customDesign,textColor:'#fedcba'}),{ok:true,labelDesign:customDesign,labelDesignEditable:true,changed:false});
+ assert.deepEqual(apply(f,{...customDesign,textColor:'#fedcba'}),{ok:true,labelDesign:customDesign,labelDesignEditable:true,labelDesignTarget:target,changed:false});
  assert.equal(apply(f,{...customDesign,font:48}).ok,false);assert.equal(metadata(f.source),stored);assert.equal(stored.contents,encoded);
  f.ok('generateOrder');assert.equal(f.outputLabels().length,0);
 });
@@ -150,7 +196,9 @@ test('el diseño se guarda aparte en plantilla y pedido, se recupera sin la fuen
  assert.deepEqual(f.ok('labelDesignStatus').labelDesign,customDesign);assert.deepEqual(Array.from(copy.artboards[0].artboardRect),[-30,30,110,-70]);
  assert.equal(metadata(copy).parent.visible,false);assert.equal(metadata(copy).parent.printable,false);
  f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');const noLogo=f.app.activeDocument;
- assert.equal(f.ok('labelDesignStatus').labelDesignEditable,false);assert.equal(apply(f,legacyDesign).ok,false);
+ const readOnly=f.ok('labelDesignStatus');
+ assert.equal(readOnly.labelDesignEditable,false);assert.equal(readOnly.labelDesignTarget,null);
+ assert.deepEqual(apply(f,legacyDesign),{ok:false,labelDesignEditable:false,labelDesignTarget:null,message:noSource});
  assert.deepEqual(f.ok('labelDesignStatus').labelDesign,customDesign);assert.equal(f.outputLabels().length,0);
  f.source.activate();assert.equal(f.assign().ok,true);f.ok('reviewOrder');f.ok('generateOrder');
  const job=f.app.activeDocument;f.saved.set('job.ai',job);

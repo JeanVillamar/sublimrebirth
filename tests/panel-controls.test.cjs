@@ -168,7 +168,7 @@ const legacyLabel={layout:'legacy',background:'solid',backgroundColor:'#FFFFFF',
 const nativeFonts=[{name:'Arial-BoldMT',family:'Arial',style:'Bold'},{name:'Work-Regular',family:'Work Sans',style:'Regular'},{name:'Work-Bold',family:'Work Sans',style:'Bold'}];
 function labelStatus(p,extra={}){
  assert.match(p.requests.at(-1).code,/^SFPanel\.dispatch\("labelDesignStatus","",[^,]+,null\)$/);
- p.reply({ok:true,labelDesign:legacyLabel,labelDesignEditable:true,labelFonts:nativeFonts,...extra});
+ p.reply({ok:true,labelDesign:legacyLabel,labelDesignEditable:true,labelDesignTarget:'editor-A',labelFonts:nativeFonts,...extra});
 }
 test('Etiqueta mueve los controles de logo, conserva seis nombres y muestra las dos muestras esquemáticas',()=>{
  const html=fs.readFileSync('panel/index.html','utf8');
@@ -206,7 +206,7 @@ test('el borrador usa familias y estilos nativos, colores HEX y modo transparent
  assert.equal(ids.labelSampleTalla.style.backgroundColor,'transparent');
  assert.equal(ids.labelSampleSize.style.color,'#123ABC');
  ids.applyLabelDesign.onclick();
- assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"transparent","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Work-Bold"}})');
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"transparent","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Work-Bold"},"labelDesignTarget":"editor-A"})');
 });
 test('fuente ausente y documento no editable enseñan cómo continuar sin aplicar',()=>{
  const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();
@@ -225,20 +225,44 @@ for(const outcome of ['reject','noop','changed','transport'])test('aplicar etiqu
  ids.labelLayout.value='size';ids.labelLayout.events.change();
  assert.equal(ids.generateOrder.disabled,false);
  ids.applyLabelDesign.onclick();assert.equal(ids.generateOrder.disabled,true);
- assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"size","background":"solid","backgroundColor":"#FFFFFF","textColor":"#000000","font":"Arial-BoldMT"}})');
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"size","background":"solid","backgroundColor":"#FFFFFF","textColor":"#000000","font":"Arial-BoldMT"},"labelDesignTarget":"editor-A"})');
  const n=p.requests.length;
  ids['nav-order'].onclick();
  assert.equal(p.requests.length,n);
  const design={...legacyLabel,layout:'size'};
  if(outcome==='transport'){p.expire();assert.equal(ids.applyLabelDesign.disabled,true);assert.equal(p.requests.length,n);p.reply('sin respuesta JSON');}
  else if(outcome==='reject')p.reply({ok:false,changed:true,message:'Illustrator rechazó los ajustes.'});
- else p.reply({ok:true,labelDesign:design,labelDesignEditable:true,changed:outcome==='changed'});
+ else p.reply({ok:true,labelDesign:design,labelDesignEditable:true,labelDesignTarget:'editor-A',changed:outcome==='changed'});
  assert.equal(ids['module-order'].hidden,false);
  assert.equal(ids.confirmOrder.checked,outcome!=='changed');
  assert.equal(ids.generateOrder.disabled,outcome==='changed');
  assert.equal(p.requests.length,n);
  assert.equal(ids.feedback.hidden,false);
  assert.match(ids.feedback.textContent,{reject:/Illustrator rechazó/,noop:/se realizaron cambios/,changed:/aplicado/,transport:/Illustrator/}[outcome]);
+});
+test('un destino rechazado conserva el borrador bloqueado hasta Actualizar; la plantilla nueva carga su propio diseño',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});ids['nav-label'].onclick();labelStatus(p);
+ ids.labelLayout.value='talla';ids.labelLayout.events.change();
+ ids.labelTextColor.value='#123ABC';ids.labelTextColor.events.input();
+ ids.applyLabelDesign.onclick();
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"solid","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Arial-BoldMT"},"labelDesignTarget":"editor-A"})');
+ const message='La plantilla activa ya no coincide con el editor de etiqueta. Selecciona la plantilla que quieras editar y pulsa Actualizar antes de aplicar.';
+ p.reply({ok:false,labelDesignEditable:false,labelDesignTarget:null,message});
+ assert.equal(ids.labelDesignMessage.textContent,'Error\n'+message);
+ assert.equal(ids.labelLayout.value,'talla');assert.equal(ids.labelTextColor.value,'#123ABC');
+ assert.equal(ids.applyLabelDesign.disabled,true);assert.equal(ids.refresh.disabled,false);
+ const n=p.requests.length;ids.applyLabelDesign.onclick();assert.equal(p.requests.length,n);
+ ids.refresh.onclick();assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("status","","C:/extension",null)');
+ p.reply({ok:true});labelStatus(p,{labelDesign:{...legacyLabel,layout:'size'},labelDesignTarget:'editor-B'});
+ assert.equal(p.requests.length,n+2);assert.equal(ids.labelLayout.value,'size');assert.equal(ids.labelTextColor.value,'#000000');
+ ids.applyLabelDesign.onclick();
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"size","background":"solid","backgroundColor":"#FFFFFF","textColor":"#000000","font":"Arial-BoldMT"},"labelDesignTarget":"editor-B"})');
+});
+test('el editor no aplica con una respuesta de estado sin destino',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});ids['nav-label'].onclick();
+ labelStatus(p,{labelDesign:{...legacyLabel,layout:'size'},labelDesignTarget:undefined});
+ assert.equal(ids.applyLabelDesign.disabled,true);assert.match(ids.labelDesignStatus.textContent,/Actualizar/);
+ const n=p.requests.length;ids.applyLabelDesign.onclick();assert.equal(p.requests.length,n);
 });
 test('entrar en Etiqueta durante otra acción espera su resultado antes de consultar el diseño',()=>{
  const p=panel();const first=p.requests[0];p.ids['nav-label'].onclick();assert.equal(p.requests.length,1);
