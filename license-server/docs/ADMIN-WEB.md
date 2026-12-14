@@ -78,6 +78,19 @@ Desde la terminal: `licenses regenerate-key <código de licencia>`.
 - Antes de ejecutar cualquiera de las tres, el panel pide una confirmación (en revocar, además, marcar una casilla).
 - El efecto llega al programa del cliente cuando este renueva su permiso (hasta unos 7 días como máximo).
 
+## Anonimizar cliente (pedido de borrado de datos)
+
+Úsalo cuando una persona pide que borremos sus datos personales (ver la política de privacidad). En la ficha del cliente pulsa
+**Anonimizar cliente**; el panel pide confirmación y marcar una casilla. **No se puede deshacer.**
+
+- El nombre y el correo pasan a `Cliente anonimizado` y `anon-<número>@invalid`; también se limpian el correo guardado en los
+  pedidos de Polar, los nombres de las computadoras y las claves pendientes de mostrar.
+- Todas sus licencias quedan **revocadas** y sus computadoras liberadas.
+- Los pagos se conservan (monto, fecha, referencia, período), sin datos personales, por obligaciones contables.
+- Queda una fila `customer.anonymized` en la auditoría. Repetirlo no hace nada.
+- Si la misma persona vuelve a registrarse con ese correo, se crea un cliente nuevo.
+- Desde la terminal: `docker compose run --rm admin customers anonymize <id>`. Si tenía una suscripción activa, cancélala aparte en Polar.
+
 ## Cambio de computadora
 
 Cada plan permite un número de computadoras (Individual: 1, Taller: 3). Si el cliente cambia de PC:

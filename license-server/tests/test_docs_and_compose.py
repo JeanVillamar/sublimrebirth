@@ -130,3 +130,11 @@ def test_pagos_guide_is_spanish_complete_and_has_no_secrets():
                    "downloads.json", "/etc/subliflow-license/polar-webhook-secret", "NO ejecutado", "already_registered"):
         assert needle in d, needle
     assert "PAGOS.md" in read("README.md") and not re.search(r"whsec_[A-Za-z0-9+/=]{10,}|[0-9a-f]{40,}", d)
+
+
+def test_docs_cover_period_source_refund_protocol_and_anonymize():
+    pagos, web = read("docs", "PAGOS.md"), read("docs", "ADMIN-WEB.md").lower()
+    for needle in ("recurring_interval", "polar.period_mismatch", "Protocolo de reembolso", "customers anonymize"):
+        assert needle in pagos, needle
+    for needle in ("anonimizar cliente", "no se puede deshacer", "customers anonymize", "pagos se conservan"):
+        assert needle in web, needle

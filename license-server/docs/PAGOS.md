@@ -97,6 +97,17 @@ Si el hash del archivo no coincide con el manifiesto el servidor **se niega a se
 Para una nueva versión: sube el archivo nuevo, actualiza `downloads.json` y listo (no hace falta reiniciar; el hash se
 revalida cuando cambia el archivo). Los enlaces duran 24 h; se emiten al reclamar la compra y en el registro gratis.
 
+**De dónde sale el período.** En una suscripción, el período (`monthly`/`annual`) de la licencia y del pago es el
+`recurring_interval` (`month`/`year`) que Polar envía en la suscripción del pedido, no el del mapa. Si no coinciden, la
+licencia se entrega igual con el período de Polar y queda una fila `polar.period_mismatch` en la auditoría (producto, período
+del mapa y de Polar) más un aviso WARNING en el log: es la señal de que el mapa tiene un ID cruzado; corrígelo y reinicia `api`.
+Los productos de pago único siguen usando el período del mapa.
+
+**Protocolo de reembolso.** Reembolsa siempre sobre la **orden** en Polar: eso dispara `order.refunded` y la licencia queda
+revocada. Después cancela la suscripción de inmediato en Polar (si no, seguirá cobrando). Para una solicitud de borrado de
+datos usa `python -m app.admin customers anonymize <id>` (o el botón del panel): reemplaza nombre y correo por datos
+genéricos, revoca sus licencias y conserva los pagos; los datos que viven en Polar se borran desde el panel de Polar.
+
 ## 5. Probar en sandbox antes de abrir al público
 
 1. Tarjeta de prueba de Polar en el checkout de sandbox; comprueba que la página `/gracias` muestra la clave y el botón.
