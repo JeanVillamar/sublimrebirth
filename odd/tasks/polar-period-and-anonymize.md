@@ -49,10 +49,10 @@ Branch: `feat/free-tier` (unpushed; continues the free-tier/checkout work).
 - One Conventional Commit per task on `feat/free-tier`, ending with the Co-Authored-By trailer.
 
 ## Progress / evidence
-- T1: RED 3 failed/309 passed (new tests: polar_interval_overrides..., mismatch_without_period_end..., renewal_with_polar_interval...); GREEN 312 passed (baseline 306 + 6 new). Commit: see T1 commit (feat(polar)). Route: delegated direct (single writer).
-- T2: RED 9 failed/312 passed (all of tests/test_anonymize.py; AttributeError + argparse invalid choice); GREEN 321 passed. Commit: feat(customers) anonymize.
-- T3: RED 6 failed/321 passed (2 CSRF/session parametrized + 4 anonymize web tests); GREEN 327 passed. Commit: feat(admin-web) anonymize.
-- T4: RED 1 failed/327 passed (docs content test); GREEN 328 passed. Commit: docs(license-server) period source, refund protocol, anonymize.
+- T1: RED 3 failed/309 passed (new tests: polar_interval_overrides..., mismatch_without_period_end..., renewal_with_polar_interval...); GREEN 312 passed (baseline 306 + 6 new). Commit: b37acb8. Route: delegated direct (single writer).
+- T2: RED 9 failed/312 passed (all of tests/test_anonymize.py; AttributeError + argparse invalid choice); GREEN 321 passed. Commit: 97d4dd9.
+- T3: RED 6 failed/321 passed (2 CSRF/session parametrized + 4 anonymize web tests); GREEN 327 passed. Commit: 542890b.
+- T4: RED 1 failed/327 passed (docs content test); GREEN 328 passed. Commit: bcf56c7.
 
 ## Design decisions (T2)
 - Placeholder: name `Cliente anonimizado`, email `anon-<customers.id>@invalid`. The domain has no dot, so it can never pass
