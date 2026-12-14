@@ -172,3 +172,59 @@ def test_audit_and_logs_never_contain_the_key_or_full_checkout_id(pay_client, pa
     assert any(r["action"] == "polar.order_fulfilled" for r in rows)
     dump = json.dumps([tuple(r) for r in rows]) + caplog.text
     assert "chk_secret_value_123" not in dump and "SUBF-" not in dump.replace("SUBF-…", "")
+
+
+# ---- billing period comes from Polar's subscription, not only from the product map --------------------------
+def _audit(conn, action):
+    return conn.execute("SELECT * FROM audit_log WHERE action=?", (action,)).fetchall()
+
+
+def test_polar_interval_overrides_a_wrong_product_map_and_is_audited(pay_client, pay_conn, clock, caplog):
+    # prod_ind_month is mapped as "month", but Polar says this subscription bills yearly (map mistake).
+    end = datetime.fromtimestamp(T0 + 365 * 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000000Z")
+    with caplog.at_level(logging.WARNING, logger="license.polar"):
+        r = post_event(pay_client, clock, order_event(order_id="o_mm", sub="sub_mm", period_end=end, interval="year",
+                                                      reason="subscription_create"))
+    assert r.status_code == 200
+    assert licenses_of(pay_conn)[0]["period"] == "annual"
+    assert pay_conn.execute("SELECT period FROM payments").fetchone()[0] == "annual"
+    rows = _audit(pay_conn, "polar.period_mismatch")
+    assert len(rows) == 1 and rows[0]["entity_id"] == "o_mm"
+    detail = json.loads(rows[0]["detail_json"])
+    assert detail == {"map_period": "monthly", "polar_period": "annual", "product_id": "prod_ind_month"}
+    assert any("period" in m and "o_mm" in m for m in caplog.messages)
+    assert "buyer@example.com" not in caplog.text and "buyer@example.com" not in rows[0]["detail_json"]
+
+
+def test_mismatch_without_period_end_uses_polar_interval_duration(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o_mm2", sub="sub_mm2", interval="year"))
+    assert licenses_of(pay_conn)[0]["expires_at"] == T0 + 365 * 86400 + GRACE
+
+
+def test_matching_interval_writes_no_mismatch_audit(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o_ok", sub="sub_ok", interval="month"))
+    assert licenses_of(pay_conn)[0]["period"] == "monthly"
+    assert _audit(pay_conn, "polar.period_mismatch") == []
+
+
+def test_unknown_interval_falls_back_to_the_map(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o_u", sub="sub_u", interval="week"))
+    assert licenses_of(pay_conn)[0]["period"] == "monthly"
+    assert _audit(pay_conn, "polar.period_mismatch") == []
+
+
+def test_one_time_product_keeps_using_the_map(pay_client, pay_conn, clock):
+    # A one-time order has no subscription interval; even a stray one must not override the map.
+    ev = order_event(product="prod_ind_year_once", order_id="o_ot", interval="month")
+    post_event(pay_client, clock, ev)
+    assert licenses_of(pay_conn)[0]["period"] == "annual"
+    assert _audit(pay_conn, "polar.period_mismatch") == []
+
+
+def test_renewal_with_polar_interval_updates_license_period(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o1", sub="sub_r", interval="year"))
+    clock.advance(10 * 86400)
+    post_event(pay_client, clock, order_event(order_id="o2", checkout=None, sub="sub_r", interval="year",
+                                              reason="subscription_cycle"))
+    assert licenses_of(pay_conn)[0]["period"] == "annual"
+    assert len(_audit(pay_conn, "polar.period_mismatch")) == 2

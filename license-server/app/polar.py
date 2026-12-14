@@ -152,6 +152,14 @@ def _order_paid(conn, settings, now, data):
     sub = data.get("subscription") or {}
     sub_id = data.get("subscription_id") or sub.get("id")
     period = PERIOD_CODE[spec["period"]]
+    interval = sub.get("recurring_interval") if spec["billing"] == "subscription" else None
+    if interval in PERIOD_CODE and PERIOD_CODE[interval] != period:
+        # Polar's subscription is the source of truth for what was charged; a disagreeing map is a config mistake.
+        audit.log(conn, "polar", "polar.period_mismatch", "order", order_id, now,
+                  {"product_id": product_id, "map_period": period, "polar_period": PERIOD_CODE[interval]})
+        log.warning("order %s: product map says %s but Polar bills %s; using Polar's period (product %s)",
+                    order_id, period, PERIOD_CODE[interval], product_id)
+        period = PERIOD_CODE[interval]
     seconds = licenses.PERIOD_SECONDS[period]
     grace = settings.license_grace_seconds
     period_end = _ts(sub.get("current_period_end")) if spec["billing"] == "subscription" else None
