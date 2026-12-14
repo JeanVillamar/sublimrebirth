@@ -176,6 +176,8 @@ test('los dos diseños se aplican al frente: logo proporcional, texto exacto, RG
   assert.equal(t.textRange.characterAttributes.textFont.name,'Brand-Medium');
   assert.deepEqual({...t.textRange.characterAttributes.fillColor},{red:254,green:220,blue:186});
   assert.equal(bg.filled,true);assert.deepEqual({...bg.fillColor},{red:18,green:52,blue:86});
+  assert.ok(Math.abs(bg.geometricBounds[2]-bg.geometricBounds[0]-45*pt)<.001);
+  assert.equal(t.textRange.characterAttributes.size,12);
   assert.ok(b[2]<t.visibleBounds[0]);assert.ok(Math.abs((b[2]-b[0])/(b[1]-b[3])-2)<.001);
  }
  f.source.activate();f.source.documentColorSpace='CMYK';
@@ -187,6 +189,66 @@ test('los dos diseños se aplican al frente: logo proporcional, texto exacto, RG
  for(const g of f.outputLabels()){
   assert.equal(g.pathItems.length,0);const art=g.children.find(p=>p.typename==='RasterItem');
   assert.equal(art.embedded,true);assert.ok(art.visibleBounds[2]<g.textFrames[0].visibleBounds[0]);
+ }
+});
+
+function longSize(f,frontWidth){
+ const load=f.context.$.evalFile;
+ f.context.$.evalFile=file=>{
+  load(file);if(!file.name.startsWith('moldes-'))return;
+  const entry=f.context.SFSizeRegistry.sizes[0];entry.size='INFANTIL 08';
+  if(frontWidth!==undefined){
+   const front=entry.pieces[0];front.boundsPt[2]=frontWidth;
+   for(const n of front.nodes)for(const key of ['anchor','left','right'])if(n[key][0]===400)n[key][0]=frontWidth;
+  }
+ };
+}
+const longOrder={orderText:'nombre,numero,talla,cantidad\nANA,01,INFANTIL 08,1'};
+const longDesign={...customDesign,font:'ArialMT'};
+
+test('TALLA INFANTIL 08 conserva el texto y cabe en un frente amplio en vista previa y generación',()=>{
+ const f=fixture(),size='INFANTIL 08';longSize(f);assert.equal(f.assign().ok,true);
+ const legacyPreview=f.ok('preview',size).previewReport;
+ assert.deepEqual(f.outputLabels().map(g=>g.textFrames[0].contents),[size]);
+ f.source.activate();f.ok('reviewOrder','',longOrder);
+ const legacyOrder=f.ok('generateOrder','',longOrder).report;
+ f.source.activate();assert.equal(apply(f,longDesign).changed,true);
+ const preview=f.run('preview',size),previewLabels=f.outputLabels();
+ f.source.activate();f.ok('reviewOrder','',longOrder);
+ const order=f.run('generateOrder','',longOrder),orderLabels=f.outputLabels();
+ assert.deepEqual([preview,order].map(r=>[r.ok,r.message]),[
+  [true,'Vista previa creada: 4 piezas en 1 mesas.\nGuarda el documento nuevo si deseas conservarlo.\nRevisa el recorte, la cobertura, logos y textos.\nUsa Volver a plantilla para continuar.'],
+  [true,'Pedido generado: 1 uniformes, 4 piezas y 1 mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.']
+ ]);
+ assert.equal(order.generated,true);
+ assert.deepEqual(preview.previewReport,legacyPreview);assert.deepEqual(order.report,legacyOrder);
+ for(const labels of [previewLabels,orderLabels]){
+  assert.deepEqual(labels.map(g=>g.textFrames[0].contents),['TALLA INFANTIL 08']);
+  const [g]=labels,t=g.textFrames[0],art=g.children.find(p=>p.typename==='RasterItem');
+  const [l,top,r,bottom]=g.pathItems[0].geometricBounds,[ml,mt,mr,mb]=g.parent.pathItems.find(p=>p.clipping).geometricBounds;
+  const [al,at,ar,ab]=art.visibleBounds,[tl,tt,tr,tb]=t.visibleBounds;
+  assert.equal(t.textRange.characterAttributes.textFont.name,'ArialMT');
+  assert.equal(t.textRange.characterAttributes.size,8);
+  assert.ok(r-l>45*pt&&l>ml&&top<mt&&r<mr&&bottom>mb);
+  assert.ok(al>l&&at<top&&ab>bottom&&ar<tl&&tt<top&&tr<r&&tb>bottom);
+  assert.ok(Math.abs((ar-al)/(at-ab)-2)<.001);
+ }
+});
+
+test('si solo cabe el ancho normal, no genera TALLA INFANTIL 08 fuera del frente ni por debajo de 8 pt',()=>{
+ const f=fixture();longSize(f,165);assert.equal(f.assign().ok,true);
+ assert.equal(apply(f,longDesign).changed,true);
+ const before=f.source.pageItems.slice(),logoBounds=f.logo.visibleBounds;
+ const message='Talla INFANTIL 08: no cabe la etiqueta integrada dentro del borde inferior derecho del frente. Revisa el molde o quita el vínculo del logo.';
+ function checkSource(){
+  assert.equal(f.app.activeDocument,f.source);assert.deepEqual(f.app.documents.slice(),[f.source]);
+  assert.deepEqual(f.source.pageItems,before);assert.deepEqual(f.logo.visibleBounds,logoBounds);
+ }
+ const preview=f.run('preview','INFANTIL 08');checkSource();
+ f.ok('reviewOrder','',longOrder);
+ const order=f.run('generateOrder','',longOrder);checkSource();
+ for(const result of [preview,order]){
+  assert.equal(result.ok,false);assert.equal(result.message,message);assert.equal(result.state.bindings[role].count,1);
  }
 });
 

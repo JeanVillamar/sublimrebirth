@@ -57,21 +57,28 @@ $.global.SFGarmentLabel=(function(){
  }
  function contourError(size){return new Error('Talla '+size+': no cabe la etiqueta integrada dentro del borde inferior derecho del frente. Revisa el molde o quita el vínculo del logo.');}
  function fitError(size){return new Error('Talla '+size+': el logo o el texto no cabe en la etiqueta integrada. Revisa el logo o quita su vínculo.');}
- function fits(bounds,slot){return dimensions(bounds)&&bounds[0]>=slot[0]-.1&&bounds[1]<=slot[1]+.1&&bounds[2]<=slot[2]+.1&&bounds[3]>=slot[3]-.1;}
+ var FIT_TOLERANCE=.1;
+ function fits(bounds,slot){return dimensions(bounds)&&bounds[0]>=slot[0]-FIT_TOLERANCE&&bounds[1]<=slot[1]+FIT_TOLERANCE&&bounds[2]<=slot[2]+FIT_TOLERANCE&&bounds[3]>=slot[3]-FIT_TOLERANCE;}
  function slotScale(bounds,slot){return dimensions(bounds)?Math.min((slot[2]-slot[0])/(bounds[2]-bounds[0]),(slot[1]-slot[3])/(bounds[1]-bounds[3])):0;}
  function drawCustom(doc,layer,label,mask,logo,size,stripTags,custom){
-  var design=custom.design,b=placement(mask,45*PT,20*PT);if(!b)throw contourError(size);
-  var padding=2*PT,divider=b[0]+17*PT;
-  var logoSlot=[b[0]+padding,b[1]-padding,divider-padding,b[3]+padding];
-  var textSlot=[divider+padding,b[1]-padding,b[2]-padding,b[3]+padding];
-  if(design.background==='solid')background(label,b,color(doc,design.backgroundColor));
+  var design=custom.design,w=45*PT,h=20*PT,padding=2*PT,split=17*PT,textLeft=split+padding;
   var text=label.textFrames.add();text.contents=(design.layout==='talla'?'TALLA ':'')+size;
   var attrs=text.textRange.characterAttributes;
   attrs.textFont=custom.font;attrs.size=12;attrs.fillColor=color(doc,design.textColor);attrs.overprintFill=false;app.redraw();
-  var factor=slotScale(text.visibleBounds,textSlot);
+  var factor=slotScale(text.visibleBounds,[textLeft,h-padding,w-padding,padding]);
+  if(!factor)throw fitError(size);
   if(factor<1){attrs.size=Math.max(8,12*factor);app.redraw();}
+  var tb=text.visibleBounds,required=tb[2]-tb[0]+textLeft+padding;
+  if(!dimensions(tb)||tb[1]-tb[3]>h-2*padding+2*FIT_TOLERANCE)throw fitError(size);
+  // Keep the usual width when centered text fits; otherwise request only the measured
+  // width needed at this point size. Placement bounds it to the inset and actual contour.
+  if(required>w+2*FIT_TOLERANCE)w=required;
+  var b=placement(mask,w,h);if(!b)throw contourError(size);
+  var logoSlot=[b[0]+padding,b[1]-padding,b[0]+split-padding,b[3]+padding];
+  var textSlot=[b[0]+textLeft,b[1]-padding,b[2]-padding,b[3]+padding];
+  if(design.background==='solid')background(label,b,color(doc,design.backgroundColor));
   var copy=copyLogo(logo,layer,label,stripTags),scale=100*slotScale(copy.visibleBounds,logoSlot);
-  if(!scale||!factor)throw fitError(size);
+  if(!scale)throw fitError(size);
   copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);app.redraw();
   center(copy,logoSlot[0],logoSlot[1],logoSlot[2],logoSlot[3]);
   center(text,textSlot[0],textSlot[1],textSlot[2],textSlot[3]);app.redraw();
