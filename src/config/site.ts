@@ -6,9 +6,9 @@
 /** Public contact channels. Shown in the footer; WhatsApp is also the purchase channel (payment is verified manually). */
 const contact = {
   email: 'contacto@sublimrebirth.com',
-  whatsappDisplay: '+593 98 170 0234',
+  whatsappDisplay: '+593 96 931 5320',
   /** International number, digits only, for wa.me links. */
-  whatsappNumber: '593981700234',
+  whatsappNumber: '593969315320',
   whatsappMessage: 'Hola, quiero información sobre el plugin SublimRebirth.',
 } as const;
 
