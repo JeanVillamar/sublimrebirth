@@ -13,27 +13,27 @@
   var buttons=document.querySelectorAll('.help-button');
   if(!buttons.length)return;
   Array.prototype.forEach.call(buttons,function(button){
-   var anchor=button.parentNode,copy=el(button.getAttribute('aria-controls')),hovered=false,pinned=false;
-   var help={button:button,copy:copy,hide:function(){
-    pinned=false;copy.hidden=true;button.setAttribute('aria-expanded','false');
+   var anchor=button.parentNode,copy=el(button.getAttribute('aria-controls')),hovered=false;
+   var help={button:button,copy:copy,pinned:false,hide:function(){
+    help.pinned=false;copy.hidden=true;button.setAttribute('aria-expanded','false');
    }};
-   function show(){
-    if(activeHelp===help)return;
-    closeHelp();activeHelp=help;copy.hidden=false;button.setAttribute('aria-expanded','true');
-    copy.setAttribute('data-side','below');
-    var bounds=el('panel-content').getBoundingClientRect(),box=copy.getBoundingClientRect();
-    if(box.bottom>bounds.bottom&&anchor.getBoundingClientRect().top-box.height>=bounds.top)copy.setAttribute('data-side','above');
+   function show(pin){
+    if(!pin&&activeHelp&&activeHelp.pinned)return;
+    if(activeHelp!==help){
+     closeHelp();activeHelp=help;copy.hidden=false;button.setAttribute('aria-expanded','true');
+    }
+    help.pinned=pin;
    }
-   button.addEventListener('mouseenter',function(){hovered=true;show();});
+   button.addEventListener('mouseenter',function(){hovered=true;show(false);});
    anchor.addEventListener('mouseleave',function(){
-    hovered=false;if(activeHelp===help&&!pinned&&document.activeElement!==button)closeHelp();
+    hovered=false;if(activeHelp===help&&!help.pinned&&document.activeElement!==button)closeHelp();
    });
-   button.addEventListener('focus',show);
-   button.addEventListener('blur',function(){if(activeHelp===help&&(pinned||!hovered))closeHelp();});
-   button.addEventListener('click',function(){if(pinned){closeHelp();}else{show();pinned=true;}});
+   button.addEventListener('focus',function(){show(false);});
+   button.addEventListener('blur',function(){if(activeHelp===help&&!help.pinned&&!hovered)closeHelp();});
+   button.addEventListener('click',function(){if(help.pinned)closeHelp();else show(true);});
   });
   document.addEventListener('click',function(e){
-   if(activeHelp&&!activeHelp.button.contains(e.target)&&!activeHelp.copy.contains(e.target))closeHelp();
+   if(activeHelp&&!activeHelp.pinned&&!activeHelp.button.contains(e.target)&&!activeHelp.copy.contains(e.target))closeHelp();
   });
   document.addEventListener('keydown',function(e){
    if(activeHelp&&(e.key==='Escape'||e.keyCode===27)){

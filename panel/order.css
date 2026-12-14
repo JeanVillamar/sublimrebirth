@@ -15,10 +15,10 @@
 @media(min-width:520px){.settings label{width:25%}.model-fields label:last-child{width:50%}.replacement-fields{display:flex;margin:0 -5px}.replacement-fields label{width:50%;padding:0 5px}}
 .settings .distribution{width:100%;padding:0 5px}
 .distribution label{display:block;width:auto;padding:3px 34px 3px 0;margin:0}
-.distribution .help-button,.distribution .help-copy{right:5px}
-.distribution .help-copy{left:5px}
+.distribution .help-button{right:5px}
 .label-options.help-anchor{padding-right:34px}
 .label-options .help-button{top:8px}
+.label-options .help-copy{flex:0 0 100%;min-width:0}
 
 /* Match shared panel typography without inheriting bold labels in editable values. */
 .settings label,.label-size,.check,.replacement summary,.replacement-fields label,.model-fields label{font-size:13px;font-weight:600}

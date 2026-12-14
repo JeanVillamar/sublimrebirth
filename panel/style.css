@@ -69,7 +69,7 @@ main input,main select,.primary{font-size:14px}
 #licenseRequired strong{font-size:16px}
 #licenseRequiredMessage{margin-top:4px}
 
-/* Bounded to the control's row; overlay help does not reflow the panel. */
+/* The button sits in reserved space; help text expands the scrolling content. */
 .help-anchor{position:relative}
 .help-heading{padding-top:18px;margin-bottom:8px}
 .help-heading h2{margin:0;padding-right:34px}
@@ -77,5 +77,4 @@ main input,main select,.primary{font-size:14px}
 .help-button{position:absolute;top:0;right:0;width:26px;height:26px;padding:0;border-radius:50%;font:700 13px/1 'Space Grotesk',Arial,sans-serif;color:#C5C5C5}
 .help-button:focus{outline:2px solid #FF6B00;outline-offset:2px}
 .help-button[aria-expanded="true"]{background:#26272A;border-color:#66676A;color:#F5F5F5}
-.help-copy{position:absolute;top:100%;left:0;right:0;z-index:3;padding:8px 10px;background:#1B1C1F;border:1px solid #66676A;border-radius:4px;color:#F5F5F5;font-size:13px;line-height:1.5;word-wrap:break-word}
-.help-copy[data-side="above"]{top:auto;bottom:100%}
+.help-copy{margin-top:6px;padding:8px 10px;background:#1B1C1F;border:1px solid #66676A;border-radius:4px;color:#F5F5F5;font-size:13px;line-height:1.5;word-wrap:break-word}

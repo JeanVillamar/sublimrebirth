@@ -56,8 +56,24 @@ test('los cinco módulos ofrecen ayuda contextual vinculada y conservan avisos y
  assert.match(hintsRemoved,/Máximo 10 uniformes por prueba/);
  const css=fs.readFileSync('panel/style.css','utf8');
  assert.match(css,/\.help-button:focus\s*\{[^}]*outline:/);
- assert.match(css,/\.help-copy\s*\{[^}]*position:absolute[^}]*left:0[^}]*right:0[^}]*word-wrap:break-word/);
 });
+
+test('la ayuda ocupa espacio en el contenido desplazable, nunca sobre los avisos o controles',()=>{
+ const html=fs.readFileSync('panel/index.html','utf8');
+ const shell=html.match(/<\/header>\s*<nav class="modules"[^>]*>.*?<\/nav>\s*<main id="panel-content">([\s\S]*?)<\/main>/);
+ assert.ok(shell,'el encabezado y las pestañas quedan fuera del área desplazable');
+ assert.equal([...shell[1].matchAll(/class="help-copy"/g)].length,[...html.matchAll(/class="help-copy"/g)].length);
+ const css=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)]
+  .map(([,sheet])=>fs.readFileSync('panel/'+sheet,'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g,'');
+ assert.match(css,/header,\.modules\s*\{[^}]*flex:\s*none/);
+ assert.match(css,/\bmain\s*\{[^}]*overflow-y:\s*(?:scroll|auto)/);
+ const copyRules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([,selector])=>/\.help-copy\b/.test(selector));
+ assert.ok(copyRules.some(([, ,declarations])=>/(?:word-wrap|overflow-wrap):\s*break-word/.test(declarations)),'el texto largo se ajusta al ancho');
+ for(const [rule,selector,declarations] of copyRules){
+  assert.doesNotMatch(declarations,/\b(?:position:\s*(?:absolute|fixed|sticky)\b|float:\s*(?:left|right)\b)/,selector.trim()+' saca la ayuda del flujo: '+rule.trim());
+ }
+});
+
 test('ayuda: hover legible y transitorio, foco, Escape y activación nativa por teclado o toque',()=>{
  const p=panel(),button=p.ids['help-logo'],tip=p.ids['hint-logo'];
  function visible(expected){
@@ -68,13 +84,10 @@ test('ayuda: hover legible y transitorio, foco, Escape y activación nativa por 
  function click(target=button){if(target===button)button.events.click();p.events.click({target});}
  function escape(){let prevented=false;p.events.keydown({keyCode:27,preventDefault(){prevented=true;}});return prevented;}
  visible(false);assert.equal(button.disabled,false); // available during Illustrator work
- p.ids['panel-content'].bounds={top:0,bottom:180,height:180};
- button.parentNode.bounds={top:120,bottom:150,height:30};
- tip.bounds={top:150,bottom:210,height:60};
- button.events.mouseenter();visible(true);assert.equal(tip.getAttribute('data-side'),'above');
- button.parentNode.events.mouseleave();visible(false);
- tip.bounds={top:150,bottom:180,height:30};
- button.events.mouseenter();visible(true);assert.equal(tip.getAttribute('data-side'),'below');assert.equal(escape(),false);visible(false);
+ button.events.mouseenter();visible(true);button.parentNode.events.mouseleave();visible(false);
+ button.events.mouseenter();visible(true);assert.equal(escape(),false);visible(false);
+ button.parentNode.events.mouseleave();
+ button.events.mouseenter();visible(true);click(p.ids.document);visible(false);
  button.parentNode.events.mouseleave();
  focus();visible(true);blur();visible(false);
  focus();visible(true);assert.equal(escape(),true);visible(false);
@@ -82,10 +95,35 @@ test('ayuda: hover legible y transitorio, foco, Escape y activación nativa por 
  click();visible(false); // toggling does not reopen just because focus remains
  blur();click();visible(true); // touch can produce click without focus
  button.parentNode.events.mouseleave();visible(true);
- click(tip);visible(true);click(p.ids.document);visible(false);
+ click(tip);visible(true);
  assert.equal(p.requests.length,1);assert.deepEqual(p.interests,[]);
- p.reply({ok:true});focus();click();p.ids['nav-order'].onclick();visible(false);
+ p.reply({ok:true});p.ids['nav-order'].onclick();visible(false);
  p.reply({ok:true});p.ids['nav-template'].onclick();visible(false);
+});
+
+test('la ayuda fijada solo cambia por activación explícita, Escape o cambio de módulo',()=>{
+ const p=panel(),logo=p.ids['help-logo'],text=p.ids['help-text'];
+ function visible(expected,step){
+  for(const button of [logo,text]){
+   assert.equal(p.ids[button.getAttribute('aria-controls')].hidden,button!==expected,step+': '+button.id+' hidden');
+   assert.equal(button.getAttribute('aria-expanded'),String(button===expected),step+': '+button.id+' aria-expanded');
+  }
+ }
+ function click(target){if(target===logo||target===text)target.events.click();p.events.click({target});}
+ function focus(button){p.document.activeElement=button;button.events.focus();}
+ function blur(button){p.document.activeElement=null;button.events.blur();}
+ click(logo);visible(logo,'fijar con toque');
+ text.events.mouseenter();visible(logo,'pasar sobre otro botón no cambia la ayuda fijada');
+ text.parentNode.events.mouseleave();visible(logo,'retirar el puntero');
+ focus(logo);blur(logo);visible(logo,'salir del foco del botón fijado');
+ focus(text);visible(logo,'enfocar otro botón no cambia la ayuda fijada');
+ click(p.ids.document);visible(logo,'pulsar fuera no cierra la ayuda fijada');
+ p.reply({ok:true});p.ids['nav-template'].onclick();click(p.ids['nav-template']);visible(logo,'la pestaña activa no cambia el módulo');
+ click(text);visible(text,'activar otro botón mueve la ayuda fijada');
+ let prevented=false;p.events.keydown({key:'Escape',preventDefault(){prevented=true;}});
+ assert.equal(prevented,true);visible(null,'Escape cierra la ayuda fijada');
+ blur(text);focus(logo);visible(logo,'el foco vuelve a mostrar ayuda transitoria');
+ click(logo);p.ids['nav-order'].onclick();visible(null,'el cambio de módulo cierra la ayuda fijada');
 });
 
 test('PNG local: el estado se ve en Plantilla y Pedidos, solo importar con éxito invalida la aprobación',()=>{
