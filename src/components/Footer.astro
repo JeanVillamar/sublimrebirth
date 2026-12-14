@@ -1,5 +1,5 @@
 ---
-import { site, mailtoUrl, whatsappUrl } from '../config/site';
+import { site, mailtoUrl, supportMailtoUrl, whatsappUrl } from '../config/site';
 import logoSvg from '../assets/logo.svg?raw';
 const year = new Date().getFullYear();
 ---
@@ -32,6 +32,7 @@ const year = new Date().getFullYear();
     <address class="flex flex-col gap-3 not-italic md:col-span-3" aria-label="Contacto">
       <span class="tag text-bone">Contacto</span>
       <a href={mailtoUrl} class="text-sm text-ash hover:text-bone">{site.contact.email}</a>
+      <a href={supportMailtoUrl} class="text-sm text-ash hover:text-bone">Soporte: {site.contact.supportEmail}</a>
       <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" class="text-sm text-ash hover:text-bone">WhatsApp {site.contact.whatsappDisplay}</a>
     </address>
   </div>

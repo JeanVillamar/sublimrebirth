@@ -1,7 +1,7 @@
 ---
 import Simple from '../layouts/Simple.astro';
 import LicenseResult from '../components/LicenseResult.astro';
-import { payments, site, mailtoUrl, whatsappLink } from '../config/site';
+import { payments, site, supportMailtoUrl, whatsappLink } from '../config/site';
 const supportWa = whatsappLink('Hola, hice un pago y necesito ayuda con mi licencia de SublimRebirth.');
 ---
 <Simple title="Gracias por tu compra" description="Confirmación de compra y entrega de tu licencia de SublimRebirth." noindex>
@@ -23,7 +23,7 @@ const supportWa = whatsappLink('Hola, hice un pago y necesito ayuda con mi licen
     <LicenseResult mascot />
 
     <p class="tag normal-case tracking-normal">
-      ¿Algún problema? <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp {site.contact.whatsappDisplay}</a> o <a href={mailtoUrl} class="lr-link">{site.contact.email}</a>.
+      ¿Algún problema? <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp {site.contact.whatsappDisplay}</a> o <a href={supportMailtoUrl} class="lr-link">{site.contact.supportEmail}</a>.
     </p>
   </div>
 </Simple>

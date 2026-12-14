@@ -3,7 +3,7 @@
  * Shared status + result UI for /gracias and /descargar.
  * Markup only: behavior lives in src/scripts/license-ui.ts (imported by each page).
  */
-import { site, mailtoUrl, whatsappLink } from '../config/site';
+import { site, supportMailtoUrl, whatsappLink } from '../config/site';
 interface Props {
   /** Show the animated thank-you angel in the success card (purchase flow only). */
   mascot?: boolean;
@@ -28,7 +28,7 @@ const steps = [
     </div>
     <p class="text-sm text-ash" data-lr-support hidden>
       Soporte: <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp {site.contact.whatsappDisplay}</a>
-      o <a href={mailtoUrl} class="lr-link">{site.contact.email}</a>.
+      o <a href={supportMailtoUrl} class="lr-link">{site.contact.supportEmail}</a>.
     </p>
   </div>
 
@@ -67,7 +67,7 @@ const steps = [
         <span>Descargar instalador para Windows (.rar)</span><span class="arrow" aria-hidden="true">↓</span>
       </a>
       <p class="text-sm text-ash" data-lr-nodownload hidden>
-        El instalador aún no está disponible para descarga. Escríbenos por <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp</a> o a <a href={mailtoUrl} class="lr-link">{site.contact.email}</a> y te lo enviamos.
+        El instalador aún no está disponible para descarga. Escríbenos por <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp</a> o a <a href={supportMailtoUrl} class="lr-link">{site.contact.supportEmail}</a> y te lo enviamos.
       </p>
     </div>
 

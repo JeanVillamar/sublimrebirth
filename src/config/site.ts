@@ -5,7 +5,12 @@
  */
 /** Public contact channels. Shown in the footer; WhatsApp is also the purchase channel (payment is verified manually). */
 const contact = {
+  /** General enquiries, legal/privacy requests and refunds. */
   email: 'contacto@sublimrebirth.com',
+  /** Technical problems: installation, activation, plugin errors. */
+  supportEmail: 'soporte@sublimrebirth.com',
+  /** Sales outreach (reserved for the planned prospect e-mail automation; not shown on the site yet). */
+  salesEmail: 'ventas@sublimrebirth.com',
   whatsappDisplay: '+593 96 931 5320',
   /** International number, digits only, for wa.me links. */
   whatsappNumber: '593969315320',
@@ -17,6 +22,7 @@ export const whatsappUrl = `https://wa.me/${contact.whatsappNumber}?text=${encod
 export const whatsappLink = (message: string) =>
   `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(message)}`;
 export const mailtoUrl = `mailto:${contact.email}`;
+export const supportMailtoUrl = `mailto:${contact.supportEmail}`;
 
 export const site = {
   name: 'SublimRebirth',
