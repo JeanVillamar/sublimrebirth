@@ -59,12 +59,21 @@ var SFPanel=(function(){
   if(role==='name'||role==='number')return item.typename==='TextFrame';
   return item.typename==='GroupItem'||(role==='strip'&&(item.typename==='PathItem'||item.typename==='CompoundPathItem'))||isRectangle(item);
  }
+ function loadGarmentLabel(){
+  var missing='Falta el componente de la etiqueta integrada. Actualiza la extensión.';
+  var file=new File(panelHome+'/garment-label.jsxinc');if(!file.exists)throw new Error(missing);
+  // An earlier dispatch must not mask a file that no longer registers the module.
+  $.global.SFGarmentLabel=null;
+  try{$.evalFile(file);}catch(e){throw new Error(missing);}
+  var label=$.global.SFGarmentLabel;
+  if(!label||typeof label.problem!=='function'||typeof label.draw!=='function')throw new Error(missing);
+  return label;
+ }
  function garmentLogoProblem(d,item){
   for(var i=0;i<roles.length;i++)if(roles[i]!=='garmentLogo'){
    var other=matches(d,roles[i]);for(var j=0;j<other.length;j++)if(inside(item,other[j])||inside(other[j],item))return 'Vincula un logo independiente, separado de las piezas, el nombre y el dorsal.';
   }
-  var file=new File(panelHome+'/garment-label.jsxinc');if(!file.exists)throw new Error('Falta el componente de la etiqueta integrada. Actualiza la extensión.');
-  $.evalFile(file);return SFGarmentLabel.problem(item);
+  return loadGarmentLabel().problem(item);
  }
  function snapshot(){
   if(!app.documents.length)return {document:null,bindings:{}};
@@ -170,8 +179,13 @@ var SFPanel=(function(){
   var pf=new File(panelHome+'/preview.jsxinc'),bf=new File(panelHome+'/batch.jsxinc'),vf=new File(panelHome+'/preflight.jsxinc');if(!pf.exists||!bf.exists||!vf.exists)throw new Error('Faltan componentes de generación. Actualiza la extensión.');$.evalFile(pf);$.evalFile(bf);$.evalFile(vf);
   var jf=new File(panelHome+'/jobs.jsxinc');if(!jf.exists)throw new Error('Falta el componente de recuperación de pedidos.');$.evalFile(jf);
   var mf=new File(panelHome+'/models.jsxinc');if(!mf.exists)throw new Error('Falta el componente de modelos.');$.evalFile(mf);
-  var custom=app.documents.length?SFModels.fromDocument(doc()):null;
-  return {registry:custom||SFSizeRegistry,preview:SFPreview,batch:SFBatch,preflight:SFPreflight,jobs:SFJobs,models:SFModels};
+  var custom=app.documents.length?SFModels.fromDocument(doc()):null,preview=SFPreview;
+  // Batch uses this same entry point and must not depend on validation having loaded the label.
+  function renderPreview(source,registry,boards,sizes,getBindings,options){
+   options.loadGarmentLabel=loadGarmentLabel;
+   return preview.render(source,registry,boards,sizes,getBindings,options);
+  }
+  return {registry:custom||SFSizeRegistry,preview:{render:renderPreview},batch:SFBatch,preflight:SFPreflight,jobs:SFJobs,models:SFModels};
  }
  function checkPants(d,registry){
   var has=false;if(registry.sizes.length)for(var i=0;i<registry.sizes[0].pieces.length;i++)if(registry.sizes[0].pieces[i].key==='PANTALON_IZQ')has=true;

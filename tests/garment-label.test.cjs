@@ -11,8 +11,9 @@ for(var i=0;i<2;i++){
  }
  SFSizeRegistry.sizes.push({size:['08','12'][i],pieces:pieces});
 }`;
-function fixture(){
- const docs=[],saved=new Map(),app={documents:docs,redraw(){},textFonts:{getByName:name=>({name})},open(f){const d=saved.get(f.fsName);d.activate();return d;}};
+function fixture({reopenLogo=false,privateLabel=false,missingLabel=false}={}){
+ const docs=[],saved=new Map(),app={documents:docs,redraw(){},textFonts:{getByName:name=>({name})},open(f){const d=saved.get(f.fsName);if(!docs.includes(d))docs.push(d);d.activate();return d;}};
+ let labelFileChecks=0;
  const ab=[0,0,600,-700];
  function collect(items,add){return Object.assign(items,{add,getByName(name){const found=items.find(i=>i.name===name);if(!found)throw Error('Missing '+name);return found;}});}
  function descendants(p){return p.children.flatMap(child=>[child,...descendants(child)]);}
@@ -52,17 +53,23 @@ function fixture(){
  for(const p of Object.values(pieces)){p.setEntirePath([[0,0],[80,0],[80,-40],[0,-40]]);p.closed=true;}
  for(const r of ['name','number']){const p=bind(item('TextFrame',layer),r);p.contents='X';p.position=[40,-12];}
  const logo=item('RasterItem',layer);logo.embedded=true;logo.name='synthetic logo';
- function File(path){this.fsName=String(path);this.name=this.fsName.split('/').pop();this.exists=saved.has(this.fsName)||/\.(jsx|jsxinc|js)$/.test(this.fsName);this.parent={parent:'.',toString:()=> 'panel'};}
+ function File(path){this.fsName=String(path);this.name=this.fsName.split('/').pop();if(this.name==='garment-label.jsxinc')labelFileChecks++;this.exists=!(missingLabel&&this.name==='garment-label.jsxinc')&&(saved.has(this.fsName)||/\.(jsx|jsxinc|js)$/.test(this.fsName));this.parent={parent:'.',toString:()=> 'panel'};}
  File.saveDialog=()=>new File('copy.ai');
+ File.openDialog=()=>new File('portable.ai');
+ if(reopenLogo){bind(logo,role);source.saveAs(new File('portable.ai'));source.close();app.activeDocument=null;}
  const context=vm.createContext({app,File,PointType:{},TextType:{POINTTEXT:'point',AREATEXT:'area'},Transformation:{CENTER:'center'},ZOrderMethod:{BRINGTOFRONT:'front'},ElementPlacement:{PLACEATEND:'end',PLACEATBEGINNING:'begin'},SaveOptions:{DONOTSAVECHANGES:'discard'},DocumentColorSpace:{CMYK:'CMYK'},CMYKColor:function(){},RGBColor:function(){},IllustratorSaveOptions:function(){}});
  const aliases=Object.fromEntries(coreFiles.map(n=>['panel/data/'+n+'.js','src/core/'+n+'.js']));
  const stubs={'panel/data/moldes-hombre.jsxinc':modelSource,'panel/models.jsxinc':'var SFModels={fromDocument:function(){return null;}};'};
- context.$={fileName:'panel/host.jsx',global:context,evalFile(f){vm.runInContext(stubs[f.fsName]||fs.readFileSync(aliases[f.fsName]||f.fsName,'utf8'),context,{filename:f.fsName});}};
+ context.$={fileName:'panel/host.jsx',global:context,evalFile(f){
+  const code=stubs[f.fsName]||fs.readFileSync(aliases[f.fsName]||f.fsName,'utf8');
+  // Model private declarations only for this module; this is not an ExtendScript emulator.
+  vm.runInContext(privateLabel&&f.name==='garment-label.jsxinc'?`(function(){\n${code}\n})();`:code,context,{filename:f.fsName});
+ }};
  context.$.evalFile(new File('panel/host.jsx'));
  const settings={widthMm:1200,heightMm:1200,marginMm:10,gapMm:8,mode:'fast',orderText:'nombre,numero,talla,cantidad\nAna,07,08,1\nLuis,09,12,1'};
  function run(action,r='',extra={}){return JSON.parse(context.SFPanel.dispatch(action,r,null,{...settings,...extra}));}
  function ok(action,r,extra){const result=run(action,r,extra);assert.equal(result.ok,true,result.message);return result;}
- return {source,layer,app,logo,pieces,saved,context,run,ok,bind,item,assign(p=logo){source.selection=[p];return run('assign',role);},outputLabels(){return app.activeDocument.groupItems.filter(g=>g.name===labelName);}};
+ return {source,layer,app,logo,pieces,saved,context,run,ok,bind,item,get labelFileChecks(){return labelFileChecks;},assign(p=logo){source.selection=[p];return run('assign',role);},outputLabels(){return app.activeDocument.groupItems.filter(g=>g.name===labelName);}};
 }
 
 test('el vínculo asigna y retira sin mover el arte; rechaza recursos no portátiles y piezas vinculadas',()=>{
@@ -124,4 +131,47 @@ test('pedido y reposición de frente usan la etiqueta integrada sin afectar iden
  f.source.activate();f.ok('reviewOrder');const replacementLogo=f.item('RasterItem',f.layer);replacementLogo.embedded=true;replacementLogo.name=f.logo.name;
  f.logo.tags.getByName(binding).remove();f.bind(replacementLogo,role);assert.equal(f.run('generateOrder').message,stale);
  f.ok('reviewOrder');f.ok('clear',role);assert.equal(f.run('generateOrder').message,stale);
+});
+
+test('un host frío reabre un logo portátil y genera todo el pedido aunque evalFile mantenga declaraciones privadas',()=>{
+ const f=fixture({reopenLogo:true,privateLabel:true}),before=f.logo.visibleBounds;
+ assert.equal(f.ok('open').state.bindings[role].count,1);assert.equal(f.labelFileChecks,0);
+ assert.equal(f.ok('reviewOrder').summary.uniforms,2);
+ const order=f.ok('generateOrder');assert.equal(order.generated,true);assert.equal(order.report.uniforms,2);assert.equal(order.report.pieces.length,8);
+ assert.deepEqual(f.outputLabels().map(g=>g.textFrames[0].contents),['08','12']);
+ assert.deepEqual(f.logo.visibleBounds,before);assert.equal(f.logo.tags.getByName(binding).value,role);
+});
+
+test('la generación vuelve a inicializar el módulo aunque no sobreviva el registro de la revisión ni el de la validación',()=>{
+ const f=fixture({reopenLogo:true});f.ok('open');f.ok('reviewOrder');
+ const load=f.context.$.evalFile;let enteredBatch=false;
+ delete f.context.SFGarmentLabel;
+ f.context.$.evalFile=file=>{
+  load(file);if(file.name!=='batch.jsxinc')return;
+  const render=f.context.SFBatch.render;
+  f.context.SFBatch.render=(...args)=>{
+   // Exercise the real batch/preview entry without a module left behind by validation.
+   enteredBatch=true;f.context.SFGarmentLabel=undefined;return render(...args);
+  };
+ };
+ const order=f.run('generateOrder');assert.equal(enteredBatch,true);assert.equal(order.ok,true,order.message);assert.equal(order.generated,true);
+ assert.deepEqual(f.outputLabels().map(g=>g.textFrames[0].contents),['08','12']);
+});
+
+test('si el archivo evaluado no registra el módulo, generar informa cómo actualizar sin usar un registro anterior',()=>{
+ const f=fixture({reopenLogo:true});f.ok('open');f.ok('reviewOrder');
+ const load=f.context.$.evalFile;f.context.$.evalFile=file=>{if(file.name!=='garment-label.jsxinc')load(file);};
+ const result=f.run('generateOrder');assert.equal(result.ok,false);
+ assert.equal(result.message,'Falta el componente de la etiqueta integrada. Actualiza la extensión.');
+ assert.equal(result.state.bindings[role].count,1);assert.equal(f.app.activeDocument,f.source);assert.deepEqual(f.app.documents.slice(),[f.source]);assert.equal(f.outputLabels().length,0);
+});
+
+test('una plantilla etiquetada sin el archivo informa cómo actualizar; una sin logo no comprueba ese archivo',()=>{
+ const tagged=fixture({reopenLogo:true,missingLabel:true});tagged.ok('open');
+ const rejected=tagged.run('generateOrder');assert.equal(rejected.ok,false);
+ assert.equal(rejected.message,'Falta el componente de la etiqueta integrada. Actualiza la extensión.');
+ assert.equal(rejected.state.bindings[role].count,1);assert.equal(tagged.app.activeDocument,tagged.source);assert.deepEqual(tagged.app.documents.slice(),[tagged.source]);assert.equal(tagged.outputLabels().length,0);
+ const plain=fixture({missingLabel:true});assert.equal(plain.ok('preview','08').previewReport.sizes[0],'08');assert.equal(plain.outputLabels().length,0);
+ plain.source.activate();plain.ok('reviewOrder');assert.equal(plain.ok('generateOrder').generated,true);assert.equal(plain.outputLabels().length,0);
+ assert.equal(plain.labelFileChecks,0);
 });

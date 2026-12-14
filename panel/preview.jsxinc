@@ -30,6 +30,11 @@ var SFPreview=(function(){
   var garmentLogos=getBindings(source,'garmentLogo');
   if(getBindings(source,'front').length!==1||getBindings(source,'back').length!==1)throw new Error('Asigna frente y espalda antes de previsualizar.');
   if(!options.layoutPlanner)throw new Error('Falta el planificador de vista previa. Actualiza la extensión.');
+  var garmentLabel=null;
+  if(assignments.front&&garmentLogos.length===1){
+   if(!options.loadGarmentLabel)throw new Error('Falta el componente de la etiqueta integrada. Actualiza la extensión.');
+   garmentLabel=options.loadGarmentLabel();
+  }
   var plans=[],pageHeight=1200;
   for(i=0;i<selected.length;i++){
    var measured=[];
@@ -95,7 +100,7 @@ var SFPreview=(function(){
       var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
      }
      stripTags(art);for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
-     if(role==='front'&&garmentLogos.length===1)SFGarmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags);
+     if(role==='front'&&garmentLabel)garmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags);
      mask.zOrder(ZOrderMethod.BRINGTOFRONT);mask.clipping=true;group.clipped=true;
      group.translate(ab[0]+x,y);app.redraw();
      var actual=bounds(mask),expectedW=(template.boundsPt[2]-template.boundsPt[0]),expectedH=(template.boundsPt[1]-template.boundsPt[3]);
