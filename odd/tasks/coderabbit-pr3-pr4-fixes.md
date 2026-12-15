@@ -1,0 +1,64 @@
+# CodeRabbit fixes for PR #4 (feat/free-tier) and PR #3 (feat/landing-import)
+
+## Objective
+Address CodeRabbit's review comments on PR #4 (license server, panel free tier) and PR #3 (landing import) before merging,
+while payments are still in Polar sandbox.
+
+## Problem / why
+CodeRabbit left 17 comments on #4 and 9 on #3. Several touch money and entitlement correctness: out-of-order Polar
+events, lost free generations, and installer read errors at startup. They are cheaper to fix before live payments and
+before merge.
+
+## Scope
+- PR #4: `license-server/` (app, docs, tests) and `panel/license.js` (+ tests). Branch `feat/free-tier`, checkout `Plugin_ai/`.
+- PR #3: `landing/` only. Branch `feat/landing-import`, worktree `Plugin_ai-worktrees/landing-import/`.
+- Out of scope: new features, refactors beyond what a finding needs, and delivery. Merge stays with the owner
+  (#4 first, then #3).
+
+## Constraints
+- Verify every claim against the code first. Comments that are wrong or already fixed get a reply in GitHub, not a
+  code change.
+- Strict TDD for the license server and panel (RED → GREEN → REFACTOR). Landing: ordinary checks (`npm run build`
+  includes `astro check`).
+- Docker-first. Runners:
+  - license-server: `docker compose run --rm test` (from `license-server/`).
+  - panel: `docker run --rm -v "$PWD":/w -w /w node:20-alpine npm test` (from the repo root).
+  - landing: `docker compose run --rm app npm run build` (from `landing/`).
+- Conventional Commits with the `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` trailer. One work unit per task.
+
+## Tasks
+- [ ] T1 Polar out-of-order events (`app/polar.py`): an older paid order must not replace a newer plan (comment 4924258355). A refund or revocation that arrives before fulfillment must still apply (4924258360).
+- [ ] T2 Downloads (`app/downloads.py`, docs):
+  - An installer read error must not block startup (4924258348).
+  - Keep outstanding signed links valid when `latest` changes (4924258343). Recommended approach: keep the previous entry in the manifest, as already done on srv01.
+- [ ] T3 Free quota and plans (`service.py`, `ratelimit.py`, `signup.py`, `plans.html`):
+  - Remaining count includes the attempt cap (4924258379).
+  - Replay view uses the current day (4924258384).
+  - Non-object plan features (4924258373).
+  - Zero signup limits (4924258368).
+  - Normalized email across customers (4924258388).
+  - Missing feature keys in `plans.html` (4924258327).
+- [ ] T4 Panel quota client (`panel/license.js`):
+  - Keep the request id when the consume result is uncertain (4924258428).
+  - Refund even after the lease expires (4924258435).
+  - Reject stale status snapshots (4924258440).
+- [ ] T5 PAGOS.md commands (4924258400, 4924258411, 4924258418). Reply on 4924258335: already fixed by bcfa88c, the admin service pins `POLAR_ENABLED=false`.
+- [ ] T6 Landing (PR #3): footer links, build-script path, README contact, `/gracias` pending-checkout recovery, `device_pub` wording, privacy IP logging, focus after success, fetch timeout (4924218689…4924218754). Reply on 4924218721: the routes ship in PR #4, so merge #4 first.
+
+## Acceptance criteria
+- Each valid finding is fixed with a test where it is behavior (server and panel), or with a build check (landing).
+- Each invalid or already-fixed finding has a reply.
+- All suites are green. PRs #3 and #4 are mergeable.
+
+## Route / delegation
+- T1–T5: delegated direct, one writer. Trigger: 2+ non-trivial files.
+- T6: delegated direct, one writer, after T1–T5. Trigger: 2+ non-trivial files in a different worktree.
+
+## TDD
+Strict TDD enabled (global session config). Runners are listed above.
+
+## Progress / evidence
+(pending)
+
+## Next step
+Launch the T1–T5 writer.
