@@ -98,12 +98,23 @@ def process(conn, settings, now: int, webhook_id: str, event: dict) -> dict:
 
 
 def _ts(value) -> int | None:
+    """Whole seconds (period ends, expiry arithmetic)."""
+    micros = _ts_micros(value)
+    return None if micros is None else micros // 1_000_000
+
+
+def _ts_micros(value) -> int | None:
+    """Integer microseconds since the epoch, so orders created within the same second keep their order."""
     if not isinstance(value, str):
         return None
     try:
-        return int(datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc).timestamp())
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    delta = dt.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
+    return (delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds
 
 
 def _amount_text(cents) -> str:
@@ -122,6 +133,13 @@ def _existing_license(conn, sub_id, email, product_id, billing):
         return conn.execute(base + "o.customer_email=? AND o.product_id=? ORDER BY o.created_at DESC LIMIT 1",
                             (email, product_id)).fetchone()
     return None
+
+
+def _subscription_license(conn, sub_id):
+    """The license of a subscription's lineage in any state (revoked included): used once the subscription is terminal."""
+    return conn.execute("SELECT l.* FROM polar_orders o JOIN licenses l ON l.id=o.license_id "
+                        "WHERE o.subscription_id=? ORDER BY o.created_at DESC, o.rowid DESC LIMIT 1",
+                        (sub_id,)).fetchone()
 
 
 def _customer_id(conn, email, name, now):
@@ -180,16 +198,24 @@ def _order_paid(conn, settings, now, data):
         period_end = None
     checkout_id = data.get("checkout_id")
     chash = claims.checkout_hash(settings, checkout_id) if isinstance(checkout_id, str) and checkout_id else None
-    source_ts = _ts(data.get("created_at"))
+    source_ts = _ts_micros(data.get("created_at"))
+    # A missing created_at counts as "created now": it is never older than anything already stored.
+    order_key = (source_ts if source_ts is not None else int(now) * 1_000_000, order_id)
     refunded_early = _has_reversal(conn, "order", order_id)
-    existing = _existing_license(conn, sub_id, email, product_id, spec["billing"])
+    # A refunded or revoked subscription is terminal: a late order of it never extends it, never reveals a key.
+    sub_terminal = bool(sub_id) and _has_reversal(conn, "subscription", sub_id)
+    ended = refunded_early or sub_terminal
+    existing = (_subscription_license(conn, sub_id) if sub_terminal
+                else _existing_license(conn, sub_id, email, product_id, spec["billing"]))
     key = None
     if existing is not None:
-        newest = conn.execute("SELECT MAX(source_ts) FROM polar_orders WHERE license_id=? AND status='paid'",
-                              (existing["id"],)).fetchone()[0]
-        stale = source_ts is not None and newest is not None and source_ts < newest
+        # Newest paid order of this license by (creation time, order id); rows without source_ts use their receipt time.
+        newest = conn.execute("SELECT COALESCE(source_ts, created_at * 1000000) AS t, order_id FROM polar_orders "
+                              "WHERE license_id=? AND status='paid' ORDER BY t DESC, order_id DESC LIMIT 1",
+                              (existing["id"],)).fetchone()
+        stale = newest is not None and order_key < (newest["t"], newest["order_id"])
         new_exp = existing["expires_at"]
-        if not refunded_early:
+        if not ended:
             base = max(existing["expires_at"], now + grace)
             new_exp = max(existing["expires_at"], period_end + grace) if period_end else base + seconds
             if stale:  # an older payment arrived late: extend the expiry but keep the newer plan and period
@@ -198,10 +224,17 @@ def _order_paid(conn, settings, now, data):
                 conn.execute("UPDATE licenses SET expires_at=?, period=?, plan_code=? WHERE id=?",
                              (new_exp, period, spec["plan_code"], existing["id"]))
         license_id, public_id, kind, status = existing["id"], existing["public_id"], "extended", "renewed"
-        if refunded_early and existing["status"] != "revoked":  # same end state as paid, then refunded
+        if ended and existing["status"] == "active":  # same end state as the in-order sequence
+            conn.execute("UPDATE licenses SET status=? WHERE id=?",
+                         ("revoked" if refunded_early else "suspended", license_id))
+            audit.log(conn, "polar", "license.revoke" if refunded_early else "license.suspend", "license", public_id,
+                      now, {"from": "active", "order_id": order_id,
+                            "reason": "polar_refund_before_fulfillment" if refunded_early
+                            else "polar_subscription_ended_before_fulfillment"})
+        elif refunded_early and existing["status"] == "suspended":
             conn.execute("UPDATE licenses SET status='revoked' WHERE id=?", (license_id,))
             audit.log(conn, "polar", "license.revoke", "license", public_id, now,
-                      {"from": existing["status"], "reason": "polar_refund_before_fulfillment", "order_id": order_id})
+                      {"from": "suspended", "reason": "polar_refund_before_fulfillment", "order_id": order_id})
     else:
         new_exp = (period_end or (now + seconds)) + grace
         cust = _customer_id(conn, email, customer.get("name"), now)
@@ -215,8 +248,8 @@ def _order_paid(conn, settings, now, data):
             conn.execute("UPDATE licenses SET status='suspended' WHERE id=?", (license_id,))
             audit.log(conn, "polar", "license.suspend", "license", public_id, now,
                       {"from": "active", "reason": "polar_revoked_before_fulfillment", "subscription_id": sub_id})
-    if refunded_early:
-        key = None  # a refunded order never gets a revealable key
+    if ended:
+        key = None  # a refunded order or an ended subscription never gets a revealable key
     conn.execute("INSERT INTO polar_orders(order_id, license_id, product_id, subscription_id, customer_email, kind,"
                  " status, created_at, source_ts) VALUES(?,?,?,?,?,?,?,?,?)",
                  (order_id, license_id, product_id, sub_id, email, kind, "refunded" if refunded_early else "paid",
@@ -241,8 +274,11 @@ def _order_paid(conn, settings, now, data):
 
 def _order_refunded(conn, settings, now, data):
     order_id = data.get("id")
-    row = conn.execute("SELECT o.order_id, o.license_id, l.public_id, l.status FROM polar_orders o "
+    row = conn.execute("SELECT o.order_id, o.license_id, o.subscription_id, l.public_id, l.status FROM polar_orders o "
                        "JOIN licenses l ON l.id=o.license_id WHERE o.order_id=?", (order_id,)).fetchone()
+    sub_id = (row["subscription_id"] if row else None) or data.get("subscription_id") \
+        or (data.get("subscription") or {}).get("id")
+    _record_reversal(conn, now, "subscription", sub_id)  # a refunded subscription order ends that subscription
     if row is None:
         return _record_reversal(conn, now, "order", order_id)
     conn.execute("UPDATE polar_orders SET status='refunded' WHERE order_id=?", (order_id,))
@@ -265,8 +301,9 @@ def _subscription_revoked(conn, settings, now, data):
             audit.log(conn, "polar", "license.suspend", "license", r["public_id"], now,
                       {"from": "active", "reason": "polar_subscription_revoked"})
             suspended = True
+    recorded = _record_reversal(conn, now, "subscription", data.get("id"))  # also blocks late orders when rows exist
     if not rows:
-        return _record_reversal(conn, now, "subscription", data.get("id"))
+        return recorded
     return {"status": "suspended" if suspended else "ignored"}
 
 

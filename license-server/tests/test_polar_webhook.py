@@ -282,3 +282,81 @@ def test_subscription_revoked_before_first_paid_suspends_the_new_license(pay_cli
     assert r.status_code == 200 and r.json()["status"] == "recorded"
     post_event(pay_client, clock, order_event(order_id="o1", sub="sub_9"))
     assert licenses_of(pay_conn)[0]["status"] == "suspended"
+
+
+# ---- terminal subscriptions and timestamp precision (CodeRabbit PR #4, second round) ---------------------------
+def _active_licenses(conn):
+    return conn.execute("SELECT COUNT(*) FROM licenses WHERE status='active'").fetchone()[0]
+
+
+def _keys_revealable(conn):
+    return conn.execute("SELECT COUNT(*) FROM checkout_claims WHERE key_enc IS NOT NULL").fetchone()[0]
+
+
+def test_late_paid_order_after_an_early_refund_does_not_create_a_second_license(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o2", etype="order.refunded", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o2", checkout="chk_two", sub="sub_1", reason="subscription_cycle"))
+    post_event(pay_client, clock, order_event(order_id="o1", checkout="chk_one", sub="sub_1",
+                                              reason="subscription_create"))
+    assert len(licenses_of(pay_conn)) == 1 and _active_licenses(pay_conn) == 0
+    assert licenses_of(pay_conn)[0]["status"] == "revoked"
+    assert _keys_revealable(pay_conn) == 0
+
+
+def test_late_paid_order_after_a_refund_of_a_known_order_stays_revoked(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o1", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o1", etype="order.refunded", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o2", checkout="chk_two", sub="sub_1", reason="subscription_cycle"))
+    assert len(licenses_of(pay_conn)) == 1 and licenses_of(pay_conn)[0]["status"] == "revoked"
+    assert _keys_revealable(pay_conn) == 0
+
+
+def test_late_paid_order_after_subscription_revoked_with_existing_rows_creates_no_active_license(
+        pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o2", sub="sub_1", checkout="chk_two"))
+    post_event(pay_client, clock, sub_event("subscription.revoked", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o1", checkout="chk_one", sub="sub_1"))
+    assert len(licenses_of(pay_conn)) == 1 and _active_licenses(pay_conn) == 0
+    assert pay_conn.execute("SELECT COUNT(*) FROM checkout_claims WHERE order_id='o1' AND key_enc IS NOT NULL"
+                            ).fetchone()[0] == 0
+
+
+def test_a_new_subscription_for_the_same_customer_still_gets_a_fresh_license(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o1", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o1", etype="order.refunded", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o9", checkout="chk_new", sub="sub_2"))
+    assert len(licenses_of(pay_conn)) == 2 and _active_licenses(pay_conn) == 1
+    assert _keys_revealable(pay_conn) == 1
+
+
+def test_source_ts_keeps_fractional_seconds(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o1", created_at="2026-12-08T10:00:00.250000Z"))
+    post_event(pay_client, clock, order_event(order_id="o2", created_at="2026-12-08T10:00:00.750000Z"))
+    ts = [r[0] for r in pay_conn.execute("SELECT source_ts FROM polar_orders ORDER BY order_id")]
+    assert ts[1] - ts[0] == 500_000
+
+
+def test_older_order_in_the_same_second_does_not_downgrade_the_plan(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o2", product="prod_shop_month", sub="sub_1",
+                                              created_at="2026-12-08T10:00:00.900000Z"))
+    post_event(pay_client, clock, order_event(order_id="o1", checkout=None, product="prod_ind_month", sub="sub_1",
+                                              created_at="2026-12-08T10:00:00.100000Z"))
+    assert licenses_of(pay_conn)[0]["plan_code"] == "workshop"
+
+
+def test_equal_timestamps_break_the_tie_by_order_id_whatever_the_arrival_order(pay_client, pay_conn, clock):
+    same = "2026-12-08T10:00:00Z"
+    post_event(pay_client, clock, order_event(order_id="o2", product="prod_shop_month", sub="sub_1", created_at=same))
+    post_event(pay_client, clock, order_event(order_id="o1", checkout=None, product="prod_ind_month", sub="sub_1",
+                                              created_at=same))
+    assert licenses_of(pay_conn)[0]["plan_code"] == "workshop"  # o2 > o1, so o1 is the older one
+
+
+def test_legacy_rows_without_source_ts_fall_back_to_their_receipt_time(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o2", product="prod_shop_month", sub="sub_1"))
+    pay_conn.execute("UPDATE polar_orders SET source_ts=NULL")  # a row stored before migration 005
+    pay_conn.commit()
+    clock.advance(60)
+    post_event(pay_client, clock, order_event(order_id="o1", checkout=None, product="prod_ind_month", sub="sub_1",
+                                              created_at="2020-01-01T00:00:00Z"))
+    assert licenses_of(pay_conn)[0]["plan_code"] == "workshop"
