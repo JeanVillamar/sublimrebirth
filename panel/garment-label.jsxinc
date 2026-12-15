@@ -88,8 +88,29 @@ $.global.SFGarmentLabel=(function(){
   if(!fits(logoBounds(copy),logoSlot)||!fits(text.visibleBounds,textSlot))throw fitError(size);
   text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
  }
- function draw(doc,layer,piece,mask,logo,size,stripTags,custom,logoBounds){
+ function drawArtwork(doc,layer,label,mask,logo,reference,size,stripTags,design,logoBounds){
+  var sourceLogo=logoBounds(logo),sourceText=reference.visibleBounds;
+  var copy=copyLogo(logo,layer,label,stripTags),targetLogo=logoBounds(copy);
+  var text=reference.duplicate(layer,ElementPlacement.PLACEATEND);
+  text.move(label,ElementPlacement.PLACEATEND);stripTags(text);
+  app.redraw();var targetText=text.visibleBounds;
+  // Move both copies as a unit. Replacing contents after alignment keeps the native text anchor.
+  text.translate(targetLogo[0]+sourceText[0]-sourceLogo[0]-targetText[0],targetLogo[1]+sourceText[1]-sourceLogo[1]-targetText[1]);
+  text.contents=size;app.redraw();
+  var tb=text.visibleBounds;
+  if(!dimensions(tb)||!dimensions(targetLogo))throw fitError(size);
+  var padding=PT,left=Math.min(tb[0],targetLogo[0])-padding,top=Math.max(tb[1],targetLogo[1])+padding;
+  var right=Math.max(tb[2],targetLogo[2])+padding,bottom=Math.min(tb[3],targetLogo[3])-padding;
+  var bounds=placement(mask,right-left,top-bottom,!!design);
+  if(!bounds)throw contourError(size);
+  var dx=bounds[0]-left,dy=bounds[1]-top;
+  copy.translate(dx,dy);text.translate(dx,dy);
+  if(!design||design.background==='solid')background(label,bounds,design?color(doc,design.backgroundColor):neutral(doc,true));
+  copy.zOrder(ZOrderMethod.BRINGTOFRONT);text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
+ }
+ function draw(doc,layer,piece,mask,logo,size,stripTags,custom,logoBounds,reference){
   var label=piece.groupItems.add();label.name='Etiqueta integrada';
+  if(reference)return drawArtwork(doc,layer,label,mask,logo,reference,size,stripTags,custom?custom.design:null,logoBounds);
   if(custom)return drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds);
   var text=label.textFrames.add();text.contents=size;
   var attrs=text.textRange.characterAttributes;

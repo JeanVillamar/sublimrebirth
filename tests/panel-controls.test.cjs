@@ -239,6 +239,43 @@ test('el borrador usa familias y estilos nativos, colores HEX y modo transparent
  ids.applyLabelDesign.onclick();
  assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"transparent","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Work-Bold"},"labelDesignTarget":"editor-A"})');
 });
+test('la paleta y los controles RGB cambian los dos colores sin escribir HEX',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});ids['nav-label'].onclick();labelStatus(p);
+ ids.labelLayout.value='size';ids.labelLayout.events.change();
+ const background=ids['labelBackgroundColor-preset-4'],text=ids['labelTextColor-preset-1'];
+ const green=ids['labelBackgroundColor-channel-1'],red=ids['labelTextColor-channel-0'];
+ assert.ok(background&&text&&green&&red);
+ const before=p.requests.length;background.onclick();text.onclick();
+ assert.equal(background.getAttribute('aria-pressed'),'true');
+ green.value='169';green.events.input();red.value='32';red.events.input();
+ assert.equal(ids.labelSampleSize.style.backgroundColor,'#F3A917');
+ assert.equal(ids.labelSampleTalla.style.color,'#20FFFF');
+ assert.equal(ids['labelBackgroundColor-sample'].style.backgroundColor,'#F3A917');
+ assert.equal(p.requests.length,before);
+ ids.labelBackground.value='transparent';ids.labelBackground.events.change();
+ assert.equal(background.disabled,true);assert.equal(green.disabled,true);assert.equal(red.disabled,false);
+ ids.labelBackground.value='solid';ids.labelBackground.events.change();
+ ids.applyLabelDesign.onclick();
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"size","background":"solid","backgroundColor":"#F3A917","textColor":"#20FFFF","font":"Arial-BoldMT"},"labelDesignTarget":"editor-A"})');
+ assert.equal(background.disabled,true);assert.equal(red.disabled,true);
+});
+test('el selector visual queda debajo de las muestras y el pedido usa Número de espalda',()=>{
+ const html=fs.readFileSync('panel/index.html','utf8');
+ assert.match(html,/<th>Número de espalda<\/th>/);
+ assert.ok(html.indexOf('id="labelSampleSize"')<html.indexOf('id="labelBackgroundColor-plane"'));
+ const p=panel(),ids=p.ids;p.reply({ok:true});ids['nav-label'].onclick();labelStatus(p);
+ const plane=ids['labelBackgroundColor-plane'],hue=ids['labelBackgroundColor-hue'];
+ plane.bounds={left:10,top:20,width:100,height:100};
+ hue.value='120';hue.events.input();plane.events.mousedown({button:0,clientX:110,clientY:20});
+ assert.equal(ids.labelSampleSize.style.backgroundColor,'#00FF00');
+ plane.events.mousemove({buttons:1,clientX:60,clientY:70});
+ assert.equal(ids.labelBackgroundColor.value,'#408040');
+ assert.equal(ids.labelSampleTalla.style.backgroundColor,'#408040');
+ ids.labelBackground.value='transparent';ids.labelBackground.events.change();
+ assert.equal(hue.disabled,true);
+ plane.events.mousedown({button:0,clientX:110,clientY:20});
+ assert.equal(ids.labelBackgroundColor.value,'#408040');
+});
 test('reentrar a Etiqueta descarta la respuesta de la visita anterior y consulta otra vez',()=>{
  const p=panel(),ids=p.ids;p.reply({ok:true});
  ids['nav-label'].onclick();

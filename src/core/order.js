@@ -26,7 +26,7 @@
         var labelHeightMm=labels?font*2.6*25.4/72+3:0;
         var pieces=[],strokeMm=4*25.4/72;
         C.each(order.rows,function(row){
-            if(/[\r\n]/.test(row.nombre+row.numero))throw new Error('Fila '+row.row+': esta prueba requiere nombres y dorsales de una sola línea.');
+            if(/[\r\n]/.test(row.nombre+row.numero))throw new Error('Fila '+row.row+': el nombre y el número de espalda deben tener una sola línea.');
             var size=registry.sizes[C.indexOf(sizes,row.talla)];
             for(var unit=0;unit<row.cantidad;unit++)C.each(size.pieces,function(p){
                 var b=p.boundsPt,w=(b[2]-b[0])*25.4/72,h=(b[1]-b[3])*25.4/72;

@@ -11,7 +11,7 @@ for(var i=0;i<2;i++){
  }
  SFSizeRegistry.sizes.push({size:['08','12'][i],pieces:pieces});
 }`;
-function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png'}={}){
+function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png',pantsModel=false}={}){
  const docs=[],saved=new Map(),fonts=[{name:'Arial-BoldMT',family:'Arial',style:'Bold'},{name:'ArialMT',family:'Arial',style:'Regular'}, {name:'Brand-Medium',family:'Brand',style:'Medium'}];
  fonts.getByName=name=>{const font=fonts.find(f=>f.name===name);if(!font)throw Error('Missing font');return font;};
  const app={documents:docs,redraw(){},textFonts:fonts,open(f){const d=saved.get(f.fsName);if(!docs.includes(d))docs.push(d);d.activate();return d;}};
@@ -74,7 +74,14 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker=
  if(reopenLogo){bind(logo,role);source.saveAs(new File('portable.ai'));source.close();app.activeDocument=null;}
  const context=vm.createContext({app,File,PointType:{},TextType:{POINTTEXT:'point',AREATEXT:'area'},Transformation:{CENTER:'center'},ZOrderMethod:{BRINGTOFRONT:'front'},ElementPlacement:{PLACEATEND:'end',PLACEATBEGINNING:'begin'},SaveOptions:{DONOTSAVECHANGES:'discard'},DocumentColorSpace:{CMYK:'CMYK'},CMYKColor:function(){},RGBColor:function(){},IllustratorSaveOptions:function(){}});
  const aliases=Object.fromEntries(coreFiles.map(n=>['panel/data/'+n+'.js','src/core/'+n+'.js']));
- const stubs={'panel/data/moldes-hombre.jsxinc':modelSource,'panel/models.jsxinc':'var SFModels={fromDocument:function(){return null;}};'};
+ const model=pantsModel?JSON.stringify({schemaVersion:1,name:'Shirt and shorts',sizes:['S','M'].map((size,i)=>({size,
+  pieces:['FRENTE','ESPALDA','MANGA_IZQ','MANGA_DER','PANTALON_IZQ','PANTALON_DER'].map(key=>{
+   const width=400+i*20,height=500+i*20,corners=[[0,0],[width,0],[width,-height],[0,-height]];
+   return {key,copies:1,rotation:0,boundsPt:[0,0,width,-height],nodes:corners.map(anchor=>({smooth:false,anchor,left:anchor,right:anchor}))};
+  })}))}):null;
+ const stubs={'panel/data/moldes-hombre.jsxinc':modelSource,'panel/models.jsxinc':model?
+  `var SFModels={fromDocument:function(){return ${model};},writeDocument:function(){}};`:
+  'var SFModels={fromDocument:function(){return null;}};'};
  context.$={fileName:'panel/host.jsx',global:context,evalFile(f){
   const code=stubs[f.fsName]||fs.readFileSync(aliases[f.fsName]||f.fsName,'utf8');
   // Model private declarations only for this module; this is not an ExtendScript emulator.
@@ -94,6 +101,71 @@ const apply=(f,labelDesign,labelDesignTarget=f.run('labelDesignStatus').labelDes
 const metadata=d=>d.textFrames.find(t=>t.name==='SUBLIFLOW_LABEL_DESIGN_V1');
 const staleTarget='La plantilla activa ya no coincide con el editor de etiqueta. Selecciona la plantilla que quieras editar y pulsa Actualizar antes de aplicar.';
 const noSource='Abre la plantilla de origen o recupera el pedido y pulsa Actualizar antes de editar el diseño de etiqueta.';
+
+test('linked label text keeps artwork styling and its position relative to the logo for each size',()=>{
+ const f=fixture();
+ f.logo.translate(70,-30);
+ const text=f.item('TextFrame',f.layer);text.contents='TALLA';text.position=[35,-85];
+ text.textRange.characterAttributes={size:17,textFont:{name:'Brand-Medium'},fillColor:{red:19,green:41,blue:89}};
+ const style=structuredClone(text.textRange.characterAttributes),position=text.position.slice();
+ assert.equal(f.assign().ok,true);
+ f.source.selection=[text];f.ok('assign','garmentSize');
+ const invalid=f.item('TextFrame',f.layer);invalid.kind='area';invalid.contents='TALLA';f.source.selection=[invalid];
+ assert.match(f.run('assign','garmentSize').message,/texto de punto/);
+ invalid.kind='point';
+ for(const contents of ['', ' ', 'S\nM']){
+  invalid.contents=contents;
+  assert.match(f.run('assign','garmentSize').message,/texto de punto/);
+ }
+ for(const selection of [[],[text,invalid],null]){
+  f.source.selection=selection;
+  assert.equal(f.run('assign','garmentSize').ok,false);
+ }
+ assert.equal(text.tags.getByName(binding).value,'garmentSize');
+ const check=(expected)=>{
+  const labels=f.outputLabels();assert.deepEqual(labels.map(g=>g.textFrames[0].contents).sort(),expected);
+  for(const label of labels){
+   const frame=label.textFrames[0],logo=label.children.find(p=>p.typename==='RasterItem');
+   assert.deepEqual(frame.textRange.characterAttributes,style);
+   assert.ok(Math.abs(frame.position[0]-logo.visibleBounds[0]+35)<.001);
+   assert.ok(Math.abs(frame.position[1]-logo.visibleBounds[1]+55)<.001);
+   assert.equal(frame.tags.length,0);
+  }
+ };
+ f.ok('preview','08,12');check(['08','12']);
+ f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');check(['08','12']);
+ assert.equal(text.contents,'TALLA');assert.deepEqual(text.position,position);
+ f.saved.set('job.ai',f.app.activeDocument);assert.equal(f.ok('restoreJob','job.ai').state.bindings.garmentSize.count,1);
+ f.ok('preview','08');check(['08']);
+ f.source.activate();f.ok('save');assert.equal(f.ok('status').state.bindings.garmentSize.count,1);
+ f.ok('clear','garmentSize');f.ok('preview','08');
+ assert.equal(f.outputLabels()[0].textFrames[0].textRange.characterAttributes.size,12);
+});
+
+test('an optional shorts number renders only on the linked leg and survives recovery',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1\nLuis,09,M,1';
+ const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
+ f.item('PathItem',left);f.item('PathItem',right);
+ const subgroup=f.item('GroupItem',left);
+ const number=f.item('TextFrame',subgroup);number.contents='XX';number.position=[40,-12];
+ const generate=()=>{f.ok('reviewOrder','',{orderText});return f.ok('generateOrder','',{orderText}).report;};
+ const numbers=(report,role)=>report.pieces.filter(piece=>piece.role===role).map(piece=>piece.numberText);
+ assert.deepEqual(numbers(generate(),'pantsLeft'),[null,null]);
+ f.source.activate();f.source.selection=[number];f.ok('assign','pantsNumber');
+ const outside=f.item('TextFrame',f.layer);outside.contents='88';f.source.selection=[outside];
+ assert.match(f.run('assign','pantsNumber').message,/dentro de un grupo/);
+ assert.equal(number.tags.getByName(binding).value,'pantsNumber');
+ const output=generate();assert.deepEqual(numbers(output,'pantsLeft'),['07','09']);assert.deepEqual(numbers(output,'pantsRight'),[null,null]);
+ assert.equal(number.contents,'XX');
+ assert.match(f.run('clear','pantsNumber').message,/recupera el pedido/);
+ f.saved.set('job.ai',f.app.activeDocument);assert.equal(f.ok('restoreJob','job.ai').state.bindings.pantsNumber.count,1);
+ assert.deepEqual(numbers(generate(),'pantsLeft'),['07','09']);
+ f.source.activate();f.ok('clear','pantsNumber');assert.deepEqual(numbers(generate(),'pantsLeft'),[null,null]);
+ assert.equal(number.parent,subgroup);assert.equal(right.textFrames.length,0);
+ f.source.activate();const rightNumber=f.item('TextFrame',right);rightNumber.contents='XX';rightNumber.position=[40,-12];
+ f.source.selection=[rightNumber];f.ok('assign','pantsNumber');f.ok('save');
+ const savedOutput=generate();assert.deepEqual(numbers(savedOutput,'pantsRight'),['07','09']);assert.deepEqual(numbers(savedOutput,'pantsLeft'),[null,null]);
+});
 
 for(const approved of ['A','B'])test('un borrador de A no escribe en B ni invalida la aprobación de '+approved,()=>{
  const f=fixture(),a=f.source,b=f.app.documents.add();
@@ -549,4 +621,82 @@ test('volver a la plantilla distingue un pedido generado de uno guardado',()=>{
  assert.match(f.ok('return').message,/guardado en Illustrator/);
  f.saved.set('lote.ai',output);
  assert.match(f.ok('restoreJob','lote.ai').message,/Lote 1 de 1/);
+});
+test('an imported PNG and its size text keep the same layout through copy and recovery',()=>{
+ const f=fixture();f.ok('importLogo','garmentLogo');
+ const logo=f.source.pageItems.find(p=>p.typename==='RasterItem'&&p.name==='Logo PNG incrustado');
+ const text=f.item('TextFrame',f.layer);text.contents='TALLA';text.position=[logo.visibleBounds[0]-35,logo.visibleBounds[1]-43];
+ f.source.selection=[text];f.ok('assign','garmentSize');
+ const measure=(mark,art)=>[
+  Math.round((mark.position[0]-art.visibleBounds[0])*100)/100,
+  Math.round((mark.position[1]-art.visibleBounds[1])*100)/100
+ ];
+ const offset=measure(text,logo);
+ const checkArtwork=()=>{
+  for(const label of f.outputLabels()){
+   assert.equal(label.textFrames[0].contents,'08');
+   assert.deepEqual(measure(label.textFrames[0],label.children.find(p=>p.typename==='RasterItem')),offset);
+  }
+  assert.equal(f.outputLabels().length,1);
+ };
+ f.ok('save');
+ const copy=f.app.activeDocument;
+ const savedLogo=copy.pageItems.find(p=>p.name==='Logo PNG incrustado');
+ const savedSize=copy.textFrames.find(p=>p.contents==='TALLA');
+ assert.deepEqual(measure(savedSize,savedLogo),offset);
+ assert.ok(savedSize.visibleBounds[0]>copy.artboards[0].artboardRect[2]);
+ f.ok('preview','08');checkArtwork();
+ const orderText='nombre,numero,talla,cantidad\nAna,07,08,1';
+ f.source.activate();f.ok('reviewOrder','',{orderText});f.ok('generateOrder','',{orderText});checkArtwork();
+ f.saved.set('job.ai',f.app.activeDocument);f.ok('restoreJob','job.ai');f.ok('preview','08');checkArtwork();
+ assert.deepEqual(measure(text,logo),offset);
+});
+test('a linked size bypasses a missing editor font and rejects text nested in the front',()=>{
+ const f=fixture();f.ok('labelDesignStatus');assert.equal(apply(f,customDesign).changed,true);
+ const font=f.app.textFonts.findIndex(candidate=>candidate.name===customDesign.font);
+ f.app.textFonts.splice(font,1);
+ f.pieces.front.tags.getByName(binding).remove();
+ const group=f.bind(f.item('GroupItem',f.layer),'front');
+ f.pieces.front.move(group,'end');
+ const nested=f.item('TextFrame',group);nested.contents='SIZE';
+ f.source.selection=[nested];
+ assert.match(f.run('assign','garmentSize').message,/separado de las piezas/);
+ nested.remove();
+ const text=f.item('TextFrame',f.layer);text.contents='SIZE';text.position=[86,-12];text.textRange.characterAttributes.size=19;
+ assert.equal(f.assign().ok,true);f.source.selection=[text];f.ok('assign','garmentSize');
+ f.ok('preview','08');
+ assert.equal(f.outputLabels()[0].textFrames[0].contents,'08');
+ assert.equal(f.outputLabels()[0].textFrames[0].textRange.characterAttributes.size,19);
+ f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');
+ assert.deepEqual(f.outputLabels().map(label=>label.textFrames[0].contents).sort(),['08','12']);
+});
+test('a pants design with only its linked point text can render, but inherited size protection is rejected',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1';
+ const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
+ f.item('PathItem',right);
+ const subgroup=f.item('GroupItem',left),number=f.item('TextFrame',subgroup);
+ number.contents='99';number.position=[40,-12];
+ const rule=subgroup.tags.add();rule.name='SUBLIFLOW_ADAPTATION_V1';rule.value='fixed';
+ f.source.selection=[number];assert.match(f.run('assign','pantsNumber').message,/protege el texto directamente/);
+ rule.remove();f.ok('assign','pantsNumber');
+ f.source.selection=[subgroup];assert.match(f.run('protect').message,/directamente/);
+ f.ok('reviewOrder','',{orderText});
+ const result=f.ok('generateOrder','',{orderText});
+ assert.equal(result.report.pieces.find(piece=>piece.role==='pantsLeft').numberText,'07');
+ const record=f.app.activeDocument.textFrames.find(frame=>frame.name==='SUBLIFLOW_JOB_V1');
+ assert.equal(JSON.parse(record.contents.replace(/\r/g,'')).schemaVersion,3);
+});
+test('native size fill changes invalidate an approval and distant unparked text cannot make a recoverable order',()=>{
+ const f=fixture(),text=f.item('TextFrame',f.layer);text.contents='SIZE';text.position=[94,-14];
+ const attrs=text.textRange.characterAttributes;
+ attrs.textFont={name:'Brand-Medium'};attrs.size=17;attrs.fillColor={typename:'RGBColor',red:29,green:50,blue:90};
+ text.textRanges=[{characterAttributes:attrs}];
+ assert.equal(f.assign().ok,true);f.source.selection=[text];f.ok('assign','garmentSize');
+ f.ok('reviewOrder');attrs.fillColor.red=101;
+ assert.equal(f.run('generateOrder').message,staleReview);
+ f.ok('clear','garmentLogo');text.position=[17000,-14];f.ok('reviewOrder');
+ const before=f.app.documents.length;
+ assert.match(f.run('generateOrder').message,/lienzo admitido para recuperar/);
+ assert.equal(f.app.documents.length,before);
+ assert.equal(f.app.activeDocument,f.source);
 });

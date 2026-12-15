@@ -29,12 +29,13 @@ var SFPreview=(function(){
   for(i=0;i<sizeCodes.length;i++){var found=null;for(j=0;j<registry.sizes.length;j++)if(registry.sizes[j].size===sizeCodes[i])found=registry.sizes[j];if(!found)throw new Error('Talla no disponible: '+sizeCodes[i]+' / solicitadas: '+sizeCodes.join(',')+' / modelo: '+(registry.name||'ejemplo')+' / primera talla: '+registry.sizes[0].size);selected.push(found);}
   var assignments={};for(i=0;i<roles.length;i++){var a=getBindings(source,roles[i][1]);if(a.length===1)assignments[roles[i][1]]=a[0];}
   var garmentLogos=getBindings(source,'garmentLogo');
+  var garmentSizes=getBindings(source,'garmentSize'),pantsNumbers=getBindings(source,'pantsNumber');
   if(getBindings(source,'front').length!==1||getBindings(source,'back').length!==1)throw new Error('Asigna frente y espalda antes de previsualizar.');
   if(!options.layoutPlanner)throw new Error('Falta el planificador de vista previa. Actualiza la extensión.');
   var garmentLabel=null,customLabel=null;
   if(assignments.front&&garmentLogos.length===1){
    if(!options.loadGarmentLabel)throw new Error('Falta el componente de la etiqueta integrada. Actualiza la extensión.');
-   garmentLabel=options.loadGarmentLabel();customLabel=options.customLabel?options.customLabel():null;
+   garmentLabel=options.loadGarmentLabel();customLabel=options.customLabel?options.customLabel(garmentSizes.length===1):null;
   }
   var measurements=[];
   for(i=0;i<selected.length;i++){
@@ -82,26 +83,42 @@ var SFPreview=(function(){
      // Duplicar en capa antes de agrupar evita problemas de CC 2017 al copiar entre documentos.
      var art=original.duplicate(layer,ElementPlacement.PLACEATEND);art.move(group,ElementPlacement.PLACEATEND);app.redraw();
      var sb=artBounds(art),sw=sb[2]-sb[0],sh=sb[1]-sb[3];if(sw<=0||sh<=0)throw new Error('Diseño sin dimensiones: '+role);
-     var variable=[],candidates=[];
+     var variable=[],candidates=[],variableRoles=[];
      if(role==='back'){
-      var sourceName=getBindings(source,'name'),sourceNumber=getBindings(source,'number');if(sourceName.length!==1||sourceNumber.length!==1)throw new Error('Asigna un nombre y un dorsal únicos.');
+      var sourceName=getBindings(source,'name'),sourceNumber=getBindings(source,'number');if(sourceName.length!==1||sourceNumber.length!==1)throw new Error('Asigna un solo nombre y un solo número de espalda.');
       var name=inside(sourceName[0],original)?fieldOf(art,'name'):sourceName[0].duplicate(layer,ElementPlacement.PLACEATEND),number=inside(sourceNumber[0],original)?fieldOf(art,'number'):sourceNumber[0].duplicate(layer,ElementPlacement.PLACEATEND);
       candidates.push(name);candidates.push(number);
+      variableRoles.push('name','number');
+     }else if((role==='pantsLeft'||role==='pantsRight')&&pantsNumbers.length===1&&inside(pantsNumbers[0],original)){
+      candidates.push(fieldOf(art,'pantsNumber'));
+      variableRoles.push('pantsNumber');
      }
      var protectedList=[];protectedItems(art,protectedList);
      for(k=0;k<protectedList.length;k++){var unique=true;for(var ci=0;ci<candidates.length;ci++)if(candidates[ci]===protectedList[k])unique=false;if(unique)candidates.push(protectedList[k]);}
      // Extraer antes de escalar el fondo conserva la escala de logos y textos protegidos.
-     for(k=0;k<candidates.length;k++){var f=candidates[k],fb=bounds(f);variable.push({item:f,role:role==='back'&&k<2?(k===0?'name':'number'):null,fixed:fixed(f),fx:((fb[0]+fb[2])/2-sb[0])/sw,fy:(sb[1]-fb[1])/sh});f.move(group,ElementPlacement.PLACEATEND);}
+     for(k=0;k<candidates.length;k++){
+      var f=candidates[k],fb=bounds(f),former=f.parent;
+      variable.push({item:f,role:variableRoles[k]||null,fixed:fixed(f),fx:((fb[0]+fb[2])/2-sb[0])/sw,fy:(sb[1]-fb[1])/sh});
+      f.move(group,ElementPlacement.PLACEATEND);
+      if(variableRoles[k]==='pantsNumber')while(former!==art&&former.typename==='GroupItem'&&!former.pageItems.length){
+       var parent=former.parent;former.remove();former=parent;
+      }
+     }
      var scale=Math.max(w/sw,h/sh)*1.08;
-     art.resize(scale*100,scale*100,true,true,true,true,scale*100,Transformation.CENTER);app.redraw();
-     var scaled=artBounds(art);art.translate(w/2-(scaled[0]+scaled[2])/2,-h/2-(scaled[1]+scaled[3])/2);app.redraw();
+     var numberOnly=variableRoles[0]==='pantsNumber'&&!art.pageItems.length;
+     if(numberOnly)art.remove();
+     else{
+      art.resize(scale*100,scale*100,true,true,true,true,scale*100,Transformation.CENTER);app.redraw();
+      var scaled=artBounds(art);art.translate(w/2-(scaled[0]+scaled[2])/2,-h/2-(scaled[1]+scaled[3])/2);app.redraw();
+     }
      for(k=0;k<variable.length;k++){
       var v=variable[k],s=v.fixed?1:Math.min(w/sw,h/sh);v.item.resize(s*100,s*100,true,true,true,true,s*100,Transformation.CENTER);
       var fb=bounds(v.item);v.item.translate(w*v.fx-(fb[0]+fb[2])/2,-h*v.fy-fb[1]);
       var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
      }
-     stripTags(art);for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
-     if(role==='front'&&garmentLabel)garmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags,customLabel,logoBounds);
+     if(!numberOnly)stripTags(art);
+     for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
+     if(role==='front'&&garmentLabel)garmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags,customLabel,logoBounds,garmentSizes[0]);
      mask.zOrder(ZOrderMethod.BRINGTOFRONT);mask.clipping=true;group.clipped=true;
      group.translate(ab[0]+x,y);app.redraw();
      var actual=bounds(mask),expectedW=(template.boundsPt[2]-template.boundsPt[0]),expectedH=(template.boundsPt[1]-template.boundsPt[3]);
