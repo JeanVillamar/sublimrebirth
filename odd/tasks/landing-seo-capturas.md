@@ -1,0 +1,46 @@
+# Landing: new captures, SEO fixes and UI pass
+
+## Objective
+Refresh sublimrebirth.com with the Illustrator 2026 captures, fix the SEO defects found in the 2026-12-15 audit, and
+publish the new installer on srv01.
+
+## Problem / why
+- The main capture still shows the old brand (SubliFlow v0.9.1).
+- Headings clip accents: "DISENO", "PRODUCCION" on the live site.
+- No sitemap (404), English-only hero, no offer or download action in the first viewport, portrait OG image.
+- Illustrator version and Windows requirement are not stated, yet the published installer only supports 2026.
+
+## Scope
+`landing/` only, plus the installer manifest on srv01. Keep the visual identity (ink/bone/ember, Anton, valkyrie).
+Out of scope: prices, legal text, Polar mode, pushing, PR, and uploading `landing/dist` (owner).
+
+## Constraints
+- Only claims backed by the panel, the installer LEEME or existing copy.
+- Docker-first. TDD does not apply to the landing: functional check is `npm run build` (includes `astro check`) in a container.
+- Branch `feat/landing-seo-capturas` from `origin/main` e1c25af. Delivery strategy: ask-on-risk.
+
+## Tasks
+- [x] T0 Publish installer 28be798 on srv01 (inline; operations only).
+- [x] T1 SEO: metadata, sitemap, robots, structured data, OG image, 404, trailing slashes, self-hosted fonts (delegated: 2+ files).
+- [x] T2 UI: accents, hero, new capture, integrated-label section with artwork, requirements, FAQ, zip instructions (delegated: 2+ files).
+- [x] T3 Visual verification in ego lite, desktop and mobile (inline).
+
+## Acceptance
+- Build passes; accents are visible in every heading; no SubliFlow image remains in the build.
+- /sitemap.xml lists indexable pages only; canonical and internal links end in a slash; JSON-LD parses.
+- No horizontal overflow at 390 px.
+
+## Evidence
+- T0: manifest `latest` = SublimRebirth-0.9.4-Illustrator-2026-Piloto-28be798.zip. The exe read back from srv01 has
+  sha256 ded7458753407fb857b20538cd981df416049133b041308d0c47927014eb3054, equal to the repository checksum. Previous
+  entries kept. Signed-link download not exercised (it would create a real free license).
+- T1 (cf93eb0) and T2 (2350c7a): delegated writer. Build 0 errors, 8 pages; one h1 per page; 3 JSON-LD blocks parse; sitemap has 6 URLs.
+- T3: reviewed in ego lite at 1440x900, 1280x720, 768x1024 and 390x844. Fixed: pill over the hero artwork, outlined h1,
+  tablet footer overflow (already live), overlapping /descargar/ heading lines, and a 5 mm margin claim that is only true
+  for the default label. No overflow or broken eager images on 6 pages at 6 widths.
+- SEO audit was technical only: the OpenSEO MCP (volumes, rankings, backlinks) is not connected.
+
+## Next step (owner)
+- Upload `landing/dist`. In Cloudflare: redirect http to https and www to the apex, and serve 404.html for unknown paths.
+- Point the Polar success URL at `/gracias/` with the trailing slash.
+- Decide whether to build a 2017-2026 installer from the current main; the published one is 2026 only.
