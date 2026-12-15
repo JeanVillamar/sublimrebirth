@@ -17,7 +17,7 @@
   var result=value(0);space();if(i!==text.length)fail();return result;
  }
  function validate(job){
-  if(!job||job.format!=='SUBLIFLOW_JOB'||(job.schemaVersion!==1&&job.schemaVersion!==2)||job.registry!=='hombre-cuello-redondo-v1'||typeof job.registryFingerprint!=='string'||!/^[0-9a-f]{8}$/.test(job.registryFingerprint)||typeof job.csvText!=='string'||!job.csvText.length||job.csvText.length>50000)fail();
+  if(!job||job.format!=='SUBLIFLOW_JOB'||(job.schemaVersion!==1&&job.schemaVersion!==2&&job.schemaVersion!==3)||job.registry!=='hombre-cuello-redondo-v1'||typeof job.registryFingerprint!=='string'||!/^[0-9a-f]{8}$/.test(job.registryFingerprint)||typeof job.csvText!=='string'||!job.csvText.length||job.csvText.length>50000)fail();
   var config=job.settings;if(!config||typeof config!=='object')fail();var clean={},keys=['widthMm','heightMm','marginMm','gapMm'];
   for(var i=0;i<keys.length;i++){var n=config[keys[i]];if(typeof n!=='number'||!isFinite(n)||n<0||n>5000||(i<2&&n===0))fail();clean[keys[i]]=n;}
   if(clean.marginMm*2>=clean.widthMm||clean.marginMm*2>=clean.heightMm||typeof config.mode!=='string'||!/^(fast|material|player|section)$/.test(config.mode)||typeof config.labelsEnabled!=='boolean'||(config.labelFontPt!==8&&config.labelFontPt!==10&&config.labelFontPt!==12))fail();
@@ -26,7 +26,7 @@
   if(config.replacement){var r=config.replacement;if(typeof r.row!=='number'||r.row<2||Math.floor(r.row)!==r.row||typeof r.unit!=='number'||r.unit<1||r.unit>30||Math.floor(r.unit)!==r.unit||typeof r.role!=='string'||!/^(all|front|back|sleeveLeft|sleeveRight|sleeves|strip|pantsLeft|pantsRight|pants)$/.test(r.role))fail();clean.replacement={row:r.row,unit:r.unit,role:r.role};}
   var registryData=null;if(job.registryData)registryData=Model.validate(job.registryData);
   var result={format:'SUBLIFLOW_JOB',schemaVersion:job.schemaVersion,registry:job.registry,registryFingerprint:job.registryFingerprint,csvText:job.csvText,csvName:typeof job.csvName==='string'?job.csvName.slice(0,200):'Pedido recuperado',settings:clean};if(registryData)result.registryData=registryData;
-  if(job.schemaVersion===2){
+  if(job.schemaVersion===2||job.schemaVersion===3){
    var batch=job.batch;
    if(!batch||typeof batch.count!=='number'||Math.floor(batch.count)!==batch.count||batch.count<1||batch.count>30||
       typeof batch.index!=='number'||Math.floor(batch.index)!==batch.index||batch.index<0||batch.index>=batch.count)fail();

@@ -23,11 +23,19 @@ var SFJobs=(function(){
     extra.move(copy,ElementPlacement.PLACEATBEGINNING);
    }
   }
-  if(logoCopy)parkImportedLogo(output,logoCopy,null,sizeCopy);
+  var parked=logoCopy&&parkImportedLogo(output,logoCopy,null,sizeCopy),masterBounds=null;
+  for(var mi=0;mi<root.pageItems.length;mi++){
+   var master=root.pageItems[mi];
+   if(master.parent===root&&(!parked||(master!==logoCopy&&master!==sizeCopy)))masterBounds=extendBounds(masterBounds,master);
+  }
+  checkMasterBounds(masterBounds);
   var chunks=[],offset=0;while(offset<serialized.length){var end=Math.min(offset+120,serialized.length),last=serialized.charCodeAt(end-1);if(end<serialized.length&&last>=0xD800&&last<=0xDBFF)end--;chunks.push(serialized.slice(offset,end));offset=end;}
   var frame=root.textFrames.add();frame.name=dataName;frame.contents=chunks.join('\r');frame.textRange.characterAttributes.size=1;frame.textRange.characterAttributes.autoLeading=false;frame.textRange.characterAttributes.leading=1.2;
   if(frame.contents.replace(/[\r\n]/g,'')!==serialized)throw new Error('Illustrator no conservó todos los datos del pedido. Reduce la longitud de la lista.');
   var ab=output.artboards[0].artboardRect;frame.position=[ab[0]+2,ab[1]-2];layer.visible=false;return job;
+ }
+ function checkMasterBounds(bounds){
+  if(!bounds||bounds[2]-bounds[0]>15000||bounds[1]-bounds[3]>15000)throw new Error('El maestro supera el lienzo admitido para recuperar el pedido. Acerca los objetos vinculados a las piezas.');
  }
  function extendBounds(bounds,item){
   var b=item.visibleBounds;
@@ -83,7 +91,7 @@ var SFJobs=(function(){
     }
    }
    if(sizeCopy&&!png)bounds=extendBounds(bounds,sizeCopy);
-   if(!bounds||bounds[2]-bounds[0]>15000||bounds[1]-bounds[3]>15000)throw new Error('El maestro recuperado supera el lienzo admitido.');
+   checkMasterBounds(bounds);
    working.artboards[0].artboardRect=[bounds[0]-30,bounds[1]+30,bounds[2]+30,bounds[3]-30];working.artboards[0].name='MAESTRO RECUPERADO';if(png)parkImportedLogo(working,png,pngLayer,sizeCopy);if(job.registryData)SFModels.writeDocument(working,job.registryData,encode);working.activate();return {document:working,job:job};
   }catch(e){if(working){working.activate();working.close(SaveOptions.DONOTSAVECHANGES);}saved.activate();throw e;}
  }

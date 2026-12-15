@@ -670,3 +670,33 @@ test('a linked size bypasses a missing editor font and rejects text nested in th
  f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');
  assert.deepEqual(f.outputLabels().map(label=>label.textFrames[0].contents).sort(),['08','12']);
 });
+test('a pants design with only its linked point text can render, but inherited size protection is rejected',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1';
+ const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
+ f.item('PathItem',right);
+ const subgroup=f.item('GroupItem',left),number=f.item('TextFrame',subgroup);
+ number.contents='99';number.position=[40,-12];
+ const rule=subgroup.tags.add();rule.name='SUBLIFLOW_ADAPTATION_V1';rule.value='fixed';
+ f.source.selection=[number];assert.match(f.run('assign','pantsNumber').message,/protege el texto directamente/);
+ rule.remove();f.ok('assign','pantsNumber');
+ f.source.selection=[subgroup];assert.match(f.run('protect').message,/directamente/);
+ f.ok('reviewOrder','',{orderText});
+ const result=f.ok('generateOrder','',{orderText});
+ assert.equal(result.report.pieces.find(piece=>piece.role==='pantsLeft').numberText,'07');
+ const record=f.app.activeDocument.textFrames.find(frame=>frame.name==='SUBLIFLOW_JOB_V1');
+ assert.equal(JSON.parse(record.contents.replace(/\r/g,'')).schemaVersion,3);
+});
+test('native size fill changes invalidate an approval and distant unparked text cannot make a recoverable order',()=>{
+ const f=fixture(),text=f.item('TextFrame',f.layer);text.contents='SIZE';text.position=[94,-14];
+ const attrs=text.textRange.characterAttributes;
+ attrs.textFont={name:'Brand-Medium'};attrs.size=17;attrs.fillColor={typename:'RGBColor',red:29,green:50,blue:90};
+ text.textRanges=[{characterAttributes:attrs}];
+ assert.equal(f.assign().ok,true);f.source.selection=[text];f.ok('assign','garmentSize');
+ f.ok('reviewOrder');attrs.fillColor.red=101;
+ assert.equal(f.run('generateOrder').message,staleReview);
+ f.ok('clear','garmentLogo');text.position=[17000,-14];f.ok('reviewOrder');
+ const before=f.app.documents.length;
+ assert.match(f.run('generateOrder').message,/lienzo admitido para recuperar/);
+ assert.equal(f.app.documents.length,before);
+ assert.equal(f.app.activeDocument,f.source);
+});

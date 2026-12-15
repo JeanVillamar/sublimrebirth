@@ -2,6 +2,12 @@
 var SFPreflight=(function(){
  function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
  function policy(item){try{return item.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value;}catch(e){return '';}}
+ function colorStamp(color){
+  if(!color)return '';
+  var kind=color.typename||'RGBColor';
+  if(kind==='SpotColor')return [kind,color.spot.name,color.tint,colorStamp(color.spot.color)].join('|');
+  return [kind,color.red,color.green,color.blue,color.cyan,color.magenta,color.yellow,color.black,color.gray,color.l,color.a,color.b].join('|');
+ }
  function inspect(d,matches){
   var errors=[],warnings=[],stamp=[],sections=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','name','number','garmentLogo','garmentSize','pantsNumber'],roots=[],i,j;
   var logos=matches(d,'garmentLogo');
@@ -21,7 +27,7 @@ var SFPreflight=(function(){
    if(item.typename==='TextFrame'){
     stamp.push(item.contents);
     try{
-     for(j=0;j<item.textRanges.length;j++){var attr=item.textRanges[j].characterAttributes,font=attr.textFont;app.textFonts.getByName(font.name);stamp.push(font.name+'|'+attr.size);}
+     for(j=0;j<item.textRanges.length;j++){var attr=item.textRanges[j].characterAttributes,font=attr.textFont;app.textFonts.getByName(font.name);stamp.push(font.name+'|'+attr.size);if(item===sizes[0])stamp.push(colorStamp(attr.fillColor));}
     }catch(fontError){errors.push('No se puede acceder a la fuente de '+label+'. Revisa las fuentes en Illustrator.');}
     if(item.kind===TextType.AREATEXT){
      var visible='';for(j=0;j<item.lines.length;j++)visible+=item.lines[j].contents;

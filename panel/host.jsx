@@ -145,7 +145,13 @@ var SFPanel=(function(){
    return 'Selecciona un texto de punto editable de una sola línea.';
   if(role==='pantsNumber'){
    var left=matches(d,'pantsLeft'),right=matches(d,'pantsRight');
-   if((left.length===1&&inside(item,left[0]))||(right.length===1&&inside(item,right[0])))return '';
+   var piece=left.length===1&&inside(item,left[0])?left[0]:right.length===1&&inside(item,right[0])?right[0]:null;
+   if(piece){
+    for(var group=item.parent;group!==piece;group=group.parent){
+     if(tagValue(group,'SUBLIFLOW_ADAPTATION_V1')==='fixed')return 'Quita la protección del grupo del número de pantalón y protege el texto directamente.';
+    }
+    return '';
+   }
    return 'Selecciona el texto dentro de un grupo ya asignado al pantalón izquierdo o derecho.';
   }
   var artwork=roles.slice(0,7).concat('garmentLogo');
@@ -501,6 +507,8 @@ var SFPanel=(function(){
     if(!container)throw new Error('Elige un objeto dentro de una pieza vinculada, o un nombre o número de espalda ya vinculado. No selecciones la pieza completa.');
     if(item.clipping)throw new Error('No se puede proteger el contorno de recorte. Selecciona el logo o texto.');
     if(action==='protect'){
+     var pantsText=matches(d,'pantsNumber');
+     if(pantsText.length===1&&item!==pantsText[0]&&inside(pantsText[0],item))throw new Error('Protege el texto del número de pantalón directamente.');
      for(var vi=0;vi<2;vi++){var text=matches(d,vi===0?'name':'number');if(text.length===1&&text[0]!==item&&inside(text[0],item))throw new Error('Protege el nombre o el número de espalda directamente; su grupo contenedor también incluye campos variables.');}
      var parent=item.parent;while(parent&&parent!==container&&parent.typename!=='Document'){try{if(parent.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed')throw new Error('El grupo contenedor ya conserva su tamaño.') ;}catch(e){if(e.message==='El grupo contenedor ya conserva su tamaño.')throw e;}parent=parent.parent;}
      for(var pi=0;pi<d.pageItems.length;pi++)if(d.pageItems[pi]!==item&&inside(d.pageItems[pi],item))try{if(d.pageItems[pi].tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed')throw new Error('Hay un objeto protegido dentro del grupo. Quita esa protección primero.');}catch(e){if(e.message==='Hay un objeto protegido dentro del grupo. Quita esa protección primero.')throw e;}
@@ -536,7 +544,7 @@ var SFPanel=(function(){
     plan=available[batchIndex];
     reviewMemory=null;templateSource=d;
     var result=lib.batch.render(d,lib.registry,plan,matches,$.global.SFPreviewLayout,{previewRenderer:lib.preview});
-    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:2,batch:{index:batchIndex,count:available.length},registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack,parkImportedLogo);copyLabelDesign(result.document,design);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
+    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:(matches(d,'garmentSize').length||matches(d,'pantsNumber').length)?3:2,batch:{index:batchIndex,count:available.length},registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack,parkImportedLogo);copyLabelDesign(result.document,design);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
     generatedOutput={source:d,document:result.document,index:batchIndex,count:available.length};
     return encode({ok:true,generated:true,report:result.report,batchIndex:batchIndex,batchCount:available.length,message:(available.length>1?'Lote '+(batchIndex+1)+' de '+available.length+': ':plan.layout.config.replacement?'Reposición generada: ':'Pedido generado: ')+result.report.uniforms+' uniformes, '+result.report.pieces.length+' piezas y '+result.report.pageCount+(available.length>1?' mesas. Guarda el archivo desde Illustrator.':' mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.')});
    }

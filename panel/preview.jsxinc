@@ -105,14 +105,19 @@ var SFPreview=(function(){
       }
      }
      var scale=Math.max(w/sw,h/sh)*1.08;
-     art.resize(scale*100,scale*100,true,true,true,true,scale*100,Transformation.CENTER);app.redraw();
-     var scaled=artBounds(art);art.translate(w/2-(scaled[0]+scaled[2])/2,-h/2-(scaled[1]+scaled[3])/2);app.redraw();
+     var numberOnly=variableRoles[0]==='pantsNumber'&&!art.pageItems.length;
+     if(numberOnly)art.remove();
+     else{
+      art.resize(scale*100,scale*100,true,true,true,true,scale*100,Transformation.CENTER);app.redraw();
+      var scaled=artBounds(art);art.translate(w/2-(scaled[0]+scaled[2])/2,-h/2-(scaled[1]+scaled[3])/2);app.redraw();
+     }
      for(k=0;k<variable.length;k++){
       var v=variable[k],s=v.fixed?1:Math.min(w/sw,h/sh);v.item.resize(s*100,s*100,true,true,true,true,s*100,Transformation.CENTER);
       var fb=bounds(v.item);v.item.translate(w*v.fx-(fb[0]+fb[2])/2,-h*v.fy-fb[1]);
       var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
      }
-     stripTags(art);for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
+     if(!numberOnly)stripTags(art);
+     for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
      if(role==='front'&&garmentLabel)garmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags,customLabel,logoBounds,garmentSizes[0]);
      mask.zOrder(ZOrderMethod.BRINGTOFRONT);mask.clipping=true;group.clipped=true;
      group.translate(ab[0]+x,y);app.redraw();
