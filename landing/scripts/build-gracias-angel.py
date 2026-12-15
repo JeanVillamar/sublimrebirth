@@ -1,6 +1,6 @@
 """Build the /gracias thank-you mascot from the 6-pose sprite sheet.
 
-Run from the repo root (Docker, no host deps):
+Run from the landing/ folder, i.e. `cd landing` first (Docker, no host deps):
   docker run --rm -v "$PWD":/w -w /w python:3.12-slim sh -c \
     "pip -q install pillow && python scripts/build-gracias-angel.py design/gracias-sprites.png public/img"
 

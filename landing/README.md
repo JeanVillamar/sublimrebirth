@@ -20,7 +20,7 @@ Todo texto/enlace comercial pendiente está en **`src/config/site.ts`**:
 - `contact` — correo (`contacto@sublimrebirth.com`) y WhatsApp (`+593 98 170 0234`) que se muestran en el footer, más el mensaje que llega prellenado por WhatsApp.
 - `links.getPlugin` — destino del botón «Obtener el plugin». Hoy es el ancla interna `#precios` (acepta también una URL externa). Si se pone en `null`, el botón vuelve al estado deshabilitado «Enlace de adquisición disponible próximamente».
 - `pricing` — planes y precios (sección «Planes y precios», `#precios`). **Los precios actuales son propuestas pendientes de confirmar.** Cada plan tiene `price` (`{ monthly, yearly }` en USD; `null` = «A medida»), `features`, `badge`/`featured` y `checkoutUrl: { monthly, yearly }`. Mientras `checkoutUrl` sea `null`, el botón del plan abre WhatsApp con el mensaje «Hola, quiero el plan X (anual) de SublimRebirth.»; al poner una URL de la pasarela de pago en un periodo, ese botón la usa en su lugar. El selector Mensual/Anual es una mejora progresiva: sin JS se ve el precio mensual con el anual anotado debajo.
-- `links.contact` — enlace `mailto:` del contacto.
+- El enlace `mailto:` del footer se deriva de `contact.email` (y el de soporte de `contact.supportEmail`): edita esos campos; `links.contact` no controla el footer.
 - `benchmark` — resultado real de la prueba (30 s · 10 uniformes · 40 piezas · 9 mesas, modo «Ahorro de material»).
 - `url` / `site` en `astro.config.mjs` — dominio de producción `https://sublimrebirth.com` (mantener ambos iguales).
 

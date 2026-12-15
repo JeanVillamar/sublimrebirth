@@ -66,9 +66,9 @@ export function showResult(d: LicenseData): boolean {
   const url = d.download_url && /^https?:\/\//.test(d.download_url) ? d.download_url : null;
   if (a) { a.hidden = !url; if (url) a.href = url; }
   show(q('[data-lr-nodownload]'), !url);
-  const key = q('[data-lr-key]');
   q('[data-lr-ok]')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  (key ?? a)?.focus?.();
+  // The heading is visible in both branches (new key and renewal) and carries tabindex="-1" so it can take focus.
+  q('[data-lr-ok-title]')?.focus?.({ preventScroll: true });
   return true;
 }
 
@@ -99,9 +99,20 @@ copyBtn?.addEventListener('click', async () => {
 });
 
 /** JSON fetch without credentials, never cached, no referrer (the checkout id travels in the URL). */
+export const API_TIMEOUT_MS = 15000;
+
+/** The deadline covers connecting AND reading the body; on expiry the abort rejects so callers show their network-error state. */
 export async function api(url: string, init: RequestInit = {}): Promise<{ status: number; body: LicenseData & { error?: string } }> {
-  const res = await fetch(url, { ...init, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
-  let body: LicenseData & { error?: string } = {};
-  try { body = await res.json(); } catch { /* empty body */ }
-  return { status: res.status, body };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: ctrl.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+    let body: LicenseData & { error?: string } = {};
+    try { body = await res.json(); } catch (e) {
+      if (ctrl.signal.aborted) throw e; /* a stalled body is a timeout, not an empty body */
+    }
+    return { status: res.status, body };
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -34,9 +34,18 @@ const supportWa = whatsappLink('Hola, hice un pago y necesito ayuda con mi licen
   const root = document.querySelector<HTMLElement>('[data-gracias]');
   const apiBase = root?.dataset.api ?? '';
   // Read the checkout id once and take it out of the address bar and history.
+  // A tab-scoped copy (sessionStorage) lets a reload resume a claim that is still pending; it is cleared on a terminal result.
+  const STORE_KEY = 'sr.pendingCheckout';
+  const store = (fn: (s: Storage) => void) => { try { fn(sessionStorage); } catch { /* storage unavailable */ } };
   const params = new URLSearchParams(location.search);
-  const checkoutId = params.get('checkout_id');
-  if (params.has('checkout_id')) history.replaceState(null, '', location.pathname);
+  let checkoutId = params.get('checkout_id');
+  if (params.has('checkout_id')) {
+    history.replaceState(null, '', location.pathname);
+    if (checkoutId) store((s) => s.setItem(STORE_KEY, checkoutId as string));
+  } else {
+    store((s) => { checkoutId = s.getItem(STORE_KEY); });
+  }
+  const done = () => store((s) => s.removeItem(STORE_KEY));
 
   const POLL_MS = 3000;
   const MAX_POLLS = 40; // ~2 minutes
@@ -65,14 +74,17 @@ const supportWa = whatsappLink('Hola, hice un pago y necesito ayuda con mi licen
         }
         pollTimer = setTimeout(attempt, POLL_MS);
       } else if (status === 200 && (body.status === 'ok' || body.status === 'extended')) {
+        done();
         if (!showResult(body)) showStatus({ title: 'No pudimos mostrar tu licencia', text: 'Escríbenos y te la enviamos.', support: true });
       } else if (status === 410) {
+        done();
         showStatus({
           title: 'Tu clave ya fue mostrada',
           text: 'Por seguridad la clave solo se muestra una vez (o venció el plazo de 24 horas). Escríbenos con el correo de tu compra y te generamos una nueva.',
           support: true,
         });
       } else if (status === 403) {
+        done();
         showStatus({ title: 'Esta compra fue reembolsada', text: 'La licencia asociada ya no está activa. Si crees que es un error, escríbenos.', support: true });
       } else {
         showStatus({ title: 'No pudimos confirmar tu pago', text: 'El servicio no respondió como esperábamos. Reintenta o escríbenos.', retry: claim, support: true });
