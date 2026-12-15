@@ -42,7 +42,7 @@ before merge.
   - Keep the request id when the consume result is uncertain (4924258428).
   - Refund even after the lease expires (4924258435).
   - Reject stale status snapshots (4924258440).
-- [ ] T5 PAGOS.md commands (4924258400, 4924258411, 4924258418). Reply on 4924258335: already fixed by bcfa88c, the admin service pins `POLAR_ENABLED=false`.
+- [x] T5 PAGOS.md commands (4924258400, 4924258411, 4924258418). Reply on 4924258335: already fixed by bcfa88c, the admin service pins `POLAR_ENABLED=false`.
 - [ ] T6 Landing (PR #3): footer links, build-script path, README contact, `/gracias` pending-checkout recovery, `device_pub` wording, privacy IP logging, focus after success, fetch timeout (4924218689…4924218754). Reply on 4924218721: the routes ship in PR #4, so merge #4 first.
 
 ## Acceptance criteria
@@ -62,6 +62,7 @@ Strict TDD enabled (global session config). Runners are listed above.
 - T2 (delegated direct): RED = unreadable-installer startup test failed (PermissionError escaped); GREEN = full suite passes. 4924258348 fixed (OSError on open/read -> downloads_unavailable). 4924258343 fixed by behavior+docs: server already resolves every manifest entry via `_entries` (characterization test added for a `previous` entry); PAGOS.md now documents keeping the previous entry and file for at least the 24 h link TTL.
 - T3 (delegated direct): RED = 7 new tests failed (usage x3, signup x2, plans page, admin CLI); GREEN = full suite 343 passed. Fixed: 4924258379 (remaining bounded by attempt cap in consume/refund/status), 4924258384 (replay uses current day), 4924258373 (non-object features = no quota, CLI rejects non-object), 4924258368 (zero signup limit -> 429), 4924258388 (free-license check across all customers with the email), 4924258327 (plans.html uses .get()).
 - T4 (delegated direct): RED = 3 new panel tests failed (lost consume answer, refund after lease expiry, stale status snapshot); GREEN = panel suite 267 pass / 0 fail. Fixed: 4924258428 (pending_consume id persisted and replayed for 600 s until a definitive answer), 4924258435 (refund no longer requires a currently valid lease), 4924258440 (usageVersion drops older status snapshots).
+- T5 (docs only, no RED): PAGOS.md fixed: download steps in a subshell with Compose commands run from the compose directory (4924258400), grep widened to installer|downloads|manifest with expected-empty explanation (4924258411), anonymize/refund steps use `docker compose run --rm admin` (4924258418). Docs test added in tests/test_docs_and_compose.py (18 pass). Reply-only: 4924258335 (already fixed by bcfa88c).
 
 ## Next step
 Launch the T1–T5 writer.

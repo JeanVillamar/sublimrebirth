@@ -82,16 +82,24 @@ Directorio del host (montado de solo lectura en el contenedor como `/srv/downloa
 `/opt/kuskatech/clients/subliflow-license/downloads` (legible por el uid 10001, p. ej. `chmod 0755` dir y `0644` archivos).
 
 ```bash
-cd /opt/kuskatech/clients/subliflow-license/downloads
-# copia el .exe (scp/rsync desde tu Windows; NO va a Git)
-sha256sum SublimRebirth-0.9.3-Illustrator-2023-Piloto.exe
-cat > downloads.json <<'JSON'
+# Subshell: el cd no afecta al resto de la sesión (los comandos de Compose se ejecutan desde la carpeta de los compose files).
+(
+  cd /opt/kuskatech/clients/subliflow-license/downloads
+  # copia el .exe (scp/rsync desde tu Windows; NO va a Git)
+  sha256sum SublimRebirth-0.9.3-Illustrator-2023-Piloto.exe
+  cat > downloads.json <<'JSON'
 {"latest": {"version": "0.9.3", "file": "SublimRebirth-0.9.3-Illustrator-2023-Piloto.exe",
             "sha256": "<pega el sha256 de arriba>", "illustrator": "2023"}}
 JSON
+)
+# Desde la carpeta que contiene docker-compose.yml y docker-compose.srv01.yml:
 docker compose -f docker-compose.yml -f docker-compose.srv01.yml restart api
-docker compose -f docker-compose.yml -f docker-compose.srv01.yml logs api | grep -i installer   # sin errores = hash coincide
+docker compose -f docker-compose.yml -f docker-compose.srv01.yml logs api | grep -Ei "installer|downloads|manifest"
 ```
+
+El `grep` debe salir **vacío**: cualquier línea (`no downloads manifest/latest entry`, `latest installer is not servable`,
+`does not match its manifest sha256`) indica que el manifiesto falta o que el instalador no coincide o no se puede leer.
+Como confirmación final, genera un enlace desde el registro gratis (sección 6) y comprueba que la descarga responde `200`.
 
 Si el hash del archivo no coincide con el manifiesto el servidor **se niega a servirlo** (`503 downloads_unavailable`).
 Para una nueva versión: sube el archivo nuevo, actualiza `downloads.json` y listo (no hace falta reiniciar; el hash se
@@ -116,14 +124,14 @@ Los productos de pago único siguen usando el período del mapa.
 
 **Protocolo de reembolso.** Reembolsa siempre sobre la **orden** en Polar: eso dispara `order.refunded` y la licencia queda
 revocada. Después cancela la suscripción de inmediato en Polar (si no, seguirá cobrando). Para una solicitud de borrado de
-datos usa `python -m app.admin customers anonymize <id>` (o el botón del panel): reemplaza nombre y correo por datos
+datos usa `docker compose run --rm admin customers anonymize <id>` (o el botón del panel): reemplaza nombre y correo por datos
 genéricos, revoca sus licencias y conserva los pagos; los datos que viven en Polar se borran desde el panel de Polar.
 
 ## 5. Probar en sandbox antes de abrir al público
 
 1. Tarjeta de prueba de Polar en el checkout de sandbox; comprueba que la página `/gracias` muestra la clave y el botón.
 2. En Polar -> Webhooks -> la entrega debe figurar `200`. `GET /v1/checkout/claim` de nuevo debe dar `410 already_claimed`.
-3. Reembolsa la orden de prueba: la licencia debe quedar `revoked` (admin web o `python -m app.admin`).
+3. Reembolsa la orden de prueba: la licencia debe quedar `revoked` (admin web o `docker compose run --rm admin licenses list`).
 4. Antes de desplegar, haz un respaldo de la base SQLite (ver `DEPLOY.md`). La migración `004_polar_checkout.sql` se
    aplica sola al arrancar.
 

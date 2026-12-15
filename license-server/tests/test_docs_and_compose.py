@@ -146,3 +146,12 @@ def test_docs_cover_period_source_refund_protocol_and_anonymize():
         assert needle in pagos, needle
     for needle in ("anonimizar cliente", "no se puede deshacer", "customers anonymize", "pagos se conservan"):
         assert needle in web, needle
+
+
+def test_pagos_commands_are_runnable_as_written():
+    pagos = read("docs", "PAGOS.md")
+    assert "python -m app.admin" not in pagos  # the host has neither the pepper nor the production database
+    assert "docker compose run --rm admin customers anonymize" in pagos
+    assert "(\n  cd /opt/kuskatech/clients/subliflow-license/downloads" in pagos  # subshell: cd must not leak
+    assert 'grep -Ei "installer|downloads|manifest"' in pagos
+    assert '"previous"' in pagos  # keep the previous installer entry while outstanding links live
