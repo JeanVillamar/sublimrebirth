@@ -132,7 +132,7 @@ genéricos, revoca sus licencias y conserva los pagos; los datos que viven en Po
 1. Tarjeta de prueba de Polar en el checkout de sandbox; comprueba que la página `/gracias` muestra la clave y el botón.
 2. En Polar -> Webhooks -> la entrega debe figurar `200`. `GET /v1/checkout/claim` de nuevo debe dar `410 already_claimed`.
 3. Reembolsa la orden de prueba: la licencia debe quedar `revoked` (admin web o `docker compose run --rm admin licenses list`).
-4. Antes de desplegar, haz un respaldo de la base SQLite (ver `DEPLOY.md`). La migración `004_polar_checkout.sql` se
+4. Antes de desplegar, haz un respaldo de la base SQLite (ver `DEPLOY.md`). Las migraciones `004_polar_checkout.sql` y `005_polar_ordering.sql` se
    aplica sola al arrancar.
 
 ## 6. Plan gratis (`POST /v1/free/signup`)
