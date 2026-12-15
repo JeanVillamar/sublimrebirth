@@ -18,7 +18,7 @@
         if(!registry||registry.schemaVersion!==1||!registry.sizes)throw new Error('Registro de moldes incompatible.');
         var sizes=C.map(registry.sizes,function(s){return s.size;}),order=CSV.readOrder(text,sizes);
         if(!order.valid)throw new Error(C.map(order.errors,function(e){return 'Fila '+e.row+': '+e.message;}).join('\n'));
-        if(order.uniforms>10)throw new Error('Esta prueba admite hasta 10 uniformes por ejecución.');
+        if(order.uniforms>30)throw new Error('Esta prueba admite hasta 30 uniformes por ejecución.');
         if(config.widthMm>5000||config.heightMm>5000)throw new Error('La prueba limita cada área a 5000 mm.');
         if(config.labelsEnabled!==undefined&&typeof config.labelsEnabled!=='boolean')throw new Error('La opción de etiquetas debe estar activada o desactivada.');
         var labels=config.labelsEnabled===true,font=labels?(config.labelFontPt===undefined?8:config.labelFontPt):8;
@@ -48,12 +48,39 @@
             C.each(pieces,function(piece){var role,key=String(piece.key);if(key==='FRENTE')role='front';else if(key==='ESPALDA')role='back';else if(key==='TIRA')role='strip';else if(key==='PANTALON_IZQ')role='pantsLeft';else if(key==='PANTALON_DER')role='pantsRight';else if(key==='MANGA_IZQ'||(key==='MANGA'&&piece.copy===1))role='sleeveLeft';else role='sleeveRight';if(piece.row===replacement.row&&piece.unit===replacement.unit&&(replacement.role==='all'||replacement.role===role||(replacement.role==='sleeves'&&(role==='sleeveLeft'||role==='sleeveRight'))||(replacement.role==='pants'&&(role==='pantsLeft'||role==='pantsRight'))))filtered.push(piece);});
             if(!filtered.length)throw new Error('La pieza elegida no está disponible en esta plantilla.');pieces=filtered;
         }
-        var layout=Layout.pack(pieces,config);
-        layout.config.labelsEnabled=labels;layout.config.labelFontPt=font;
-        layout.config.replacement=replacement;
-        layout.config.mode=layout.distributionMode;
-        var artboards=Artboards.arrange(layout.pageCount,config.widthMm,config.heightMm);
-        return {schemaVersion:1,status:'PRUEBA DE CONTORNOS - NO PRODUCCION',order:order,uniforms:replacement?1:order.uniforms,pieces:pieces,layout:layout,artboards:artboards};
+        function place(items,count){
+            var layout=Layout.pack(items,config);
+            layout.config.labelsEnabled=labels;layout.config.labelFontPt=font;
+            layout.config.replacement=replacement;
+            layout.config.mode=layout.distributionMode;
+            var artboards=Artboards.arrange(layout.pageCount,config.widthMm,config.heightMm);
+            return {schemaVersion:1,status:'PRUEBA DE CONTORNOS - NO PRODUCCION',order:order,uniforms:count,pieces:items,layout:layout,artboards:artboards};
+        }
+        if(!config.splitBatches||replacement)return place(pieces,replacement?1:order.uniforms);
+        // Pieces were created in order. Cut only between complete uniforms so IDs
+        // and player/unit numbers remain identical across the generated files.
+        var starts=[0],previous=pieces[0];
+        for(var i=1;i<pieces.length;i++){
+            var current=pieces[i];
+            if(current.row!==previous.row||current.unit!==previous.unit)starts.push(i);
+            previous=current;
+        }
+        starts.push(pieces.length);
+        var batches=[],offset=0;
+        while(offset<order.uniforms){
+            for(var end=order.uniforms;end>offset;end--){
+                try{
+                    batches.push(place(pieces.slice(starts[offset],starts[end]),end-offset));
+                    offset=end;
+                    break;
+                }catch(error){
+                    if(error.code!=='ORDER_AREA_CAPACITY'||end===offset+1)throw error;
+                }
+            }
+        }
+        var result={batches:batches};
+        for(var key in batches[0])if(Object.prototype.hasOwnProperty.call(batches[0],key))result[key]=batches[0][key];
+        return result;
     }
     return {plan:plan,labelText:labelText};
 }));

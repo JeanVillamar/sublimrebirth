@@ -2,6 +2,8 @@
 
 Abre **Window / Ventana → Extensions / Extensiones → SUBLIMREBIRTH · Diseños**. Tras instalar una actualización, guarda tus documentos y reinicia Illustrator. La versión aparece en la esquina superior del panel.
 
+En **Moldes**, **Plantilla**, **Etiqueta**, **Vista previa**, **Pedidos** y **Licencia**, los botones **?** muestran ayuda del control cercano al pasar el cursor o llegar con **Tab**. La ayuda aparece dentro del contenido desplazable, sin tapar los controles, estados ni avisos. Pulsa el botón (también con **Enter** o **Espacio**) para fijar la ayuda. Pasar el cursor o mover el foco no la cambia; pulsa otro **?** para cambiarla. Vuelve a pulsar el mismo botón, usa **Esc** o cambia de pestaña para cerrarla.
+
 ## 1. Moldes
 
 Un modelo contiene contornos reales por talla, separados del diseño y de los jugadores.
@@ -40,13 +42,27 @@ Se intercambian archivos JSON con geometría, sin arte ni fuentes. Los modelos d
 
 ## 2. Plantilla
 
-Selecciona el grupo completo de cada diseño con la flecha negra y pulsa **Asignar selección** en su fila. Cada grupo corresponde a una sola pieza. Tira y pantalones deben coincidir con los moldes del modelo.
+Con la flecha negra, selecciona el grupo completo de cada diseño o un rectángulo que sea por sí solo la pieza completa. Pulsa **Asignar selección** en su fila. El rectángulo puede estar girado: debe ser un trazado cerrado de cuatro lados rectos y ángulos rectos, sin ser una guía ni una máscara. Si el diseño incluye más objetos, agrúpalos y selecciona el grupo. La tira también admite un trazado simple o compuesto. Tira y pantalones deben coincidir con los moldes del modelo.
 
-Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espalda. Se acepta texto completo, letras en edición o un grupo con un único texto. Las imágenes y letras convertidas en trazados no son texto editable. Para generar se requieren textos de punto.
+Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espalda. Si la espalda es un rectángulo, vincula los textos por separado; se guardan en la misma capa que la espalda, sin agruparlos con el trazado. Se acepta texto completo, letras en edición o un grupo con un único texto. Las imágenes y letras convertidas en trazados no son texto editable. Para generar se requieren textos de punto.
 
 **Mostrar** selecciona el objeto vinculado. **Quitar vínculo** conserva el arte. **Revisar plantilla** comprueba asignaciones. **Guardar copia de plantilla…** crea otro AI; también puedes guardar desde Illustrator.
 
 Selecciona un logo o texto y pulsa **Conservar tamaño** para mantener sus medidas al adaptar. **Escalar con la talla** retira la regla. No protejas a la vez un objeto y su grupo contenedor. Guarda la plantilla para conservar los vínculos y reglas.
+
+## Etiqueta
+
+Esta pestaña requiere una licencia activa. Abre la plantilla maestra de Illustrator antes de editar.
+
+En **Etiqueta → Etiqueta integrada en el frente**, pulsa **Cargar PNG…** y elige un PNG local, preferiblemente transparente. Se incrusta sin Internet ni dependencia del archivo original, en una capa no imprimible fuera de la mesa. También puedes elegir con la flecha negra un logo independiente (trazados, imagen incrustada o grupo; convierte los textos a contornos) y pulsar **Asignar selección**. El vínculo se conserva en copias de plantilla y pedidos recuperables. Reemplazar o **Quitar vínculo** retira la copia incrustada por el panel, no el PNG original ni el arte seleccionado en Illustrator. Cancelar o rechazar un PNG conserva el vínculo anterior.
+
+Etiqueta y la revisión del pedido muestran si el logo está vinculado, no es válido o está duplicado. **Sin logo vinculado: no se imprimirá etiqueta integrada** indica que la opción está desactivada; no afecta a las etiquetas de identificación para el corte.
+
+La etiqueta integrada, distinta de las etiquetas de identificación para el corte, aparece solo en el frente, incluida una reposición de frente. Sin personalizar, se conserva el diseño original: base blanca de 45 × 20 mm, logo y talla apilados, y talla negra en Arial Bold de 12 pt. La base puede ensancharse para imprimir la talla exacta. Se coloca tras orientar el molde, abajo a la derecha tal como se ve en pantalla, con un margen inicial de 5 mm. Si el borde es curvo o inclinado, se busca hasta 30 mm hacia dentro, con al menos 0,5 mm de separación del contorno. Si no cabe, la vista previa o generación avisa y el maestro queda intacto.
+
+En **Diseño de la etiqueta**, elige **Logo + TALLA S** o **Logo + S**. Ambos sitúan el logo a la izquierda; Illustrator imprime la talla real, incluidos ceros iniciales. Selecciona fondo transparente o sólido. Indica los colores del fondo sólido y del texto como HEX de seis dígitos, por ejemplo `#FFFFFF`. Elige una familia y un estilo de las fuentes instaladas que reconoce Illustrator. Si falta una fuente guardada, instálala y pulsa **Actualizar**, o elige una instalada.
+
+Las dos muestras son esquemas: no muestran el arte del logo ni reproducen la tipografía nativa. Pulsa **Aplicar a la plantilla** para guardar los ajustes en el documento maestro y guarda el AI (o usa **Guardar copia de plantilla…** en **Plantilla**) para conservarlos en disco. Consultar o editar el borrador no cambia el AI; volver a abrir **Etiqueta** o pulsar **Actualizar** vuelve a consultar los ajustes aplicados. Si aplicas un cambio, vuelve a revisar el pedido antes de generar. Para ver la etiqueta real, usa **Ir a Vista previa** y luego **Aplicar diseño y previsualizar**.
 
 ## 3. Vista previa
 
@@ -84,6 +100,8 @@ Las **etiquetas** incluyen jugador, dorsal, talla, pieza e identificador. Se imp
 
 Pulsa **Revisar datos y distribución**, comprueba las advertencias, marca la confirmación y genera. La revisión no crea uniformes temporales. Al generar se adapta el arte y se comprueban textos y etiquetas. Cualquier cambio invalida la aprobación. Los resultados anteriores no se actualizan automáticamente.
 
+Si el pedido supera el lienzo, la revisión indica cuántos uniformes consecutivos caben en el primer archivo y muestra los lotes propuestos. Elige un lote, confirma y genera su AI. Guárdalo desde Illustrator y vuelve con **Volver a plantilla**. El panel indica si comprobó el guardado y conserva la selección. Revisa de nuevo y elige el siguiente lote de forma explícita. Los lotes conservan el orden y los identificadores del pedido. Al retomar un AI nuevo, el panel muestra qué lote produjo ese archivo. Comprueba por separado los demás archivos. Los pedidos guardados con el formato 2 requieren esta compilación o una posterior compatible para retomarlos. Esta compilación también lee pedidos con formato 1. Si ya guardaste un pedido con etiqueta usando una compilación anterior, retómalo con esta y genera un AI nuevo en formato 2. Conserva el original. Si vuelves a una compilación anterior sin etiquetas integradas, usa esta compilación para las plantillas y los pedidos que las incluyan. Al compartir con el taller, exporta solo el arte de impresión cuando el destinatario no deba recibir la lista completa del pedido. La capacidad depende del modelo, las tallas, el tamaño de mesa, el margen, la separación y las etiquetas.
+
 Durante operaciones de Illustrator la tabla queda bloqueada temporalmente; las medidas siguen editables. Espera a que termine antes de enviar otra operación y completa o cancela los diálogos de archivos abiertos.
 
 ### Reponer y retomar
@@ -96,7 +114,7 @@ Guarda desde **Archivo → Guardar como** en Illustrator. El pedido incluye dato
 
 ## Límites
 
-- 10 uniformes por generación; tabla de 100 filas y lista de 50 000 caracteres.
+- 30 uniformes por pedido; tabla de 100 filas y lista de 50 000 caracteres.
 - Hasta 20 mesas por pedido; áreas de hasta 5000 mm por lado, sujetas a cabida en el lienzo admitido.
 - Una talla por fila para todo el conjunto; sin tallas independientes entre prendas ni modelos autónomos de solo pantalón.
 - Nombre y dorsal variables en espalda; no se reemplazan automáticamente en pantalones.

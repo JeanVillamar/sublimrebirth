@@ -8,6 +8,11 @@
         if (typeof value !== 'number' || !isFinite(value) || (positive ? value <= 0 : value < 0)) throw new Error(label + ': medida inválida.');
         return value;
     }
+    function capacityError(message) {
+        var error=new Error(message);
+        error.code='ORDER_AREA_CAPACITY';
+        return error;
+    }
     function pack(pieces, config) {
         if (!C.isArray(pieces) || pieces.length > 5000) throw new Error('Se admiten hasta 5000 piezas por cálculo.');
         var width = number(config.widthMm, 'Ancho', true), height = number(config.heightMm, 'Alto', true);
@@ -48,7 +53,7 @@
             C.each(ordered,function(piece){var index;if(piece.key==='FRENTE')index=0;else if(piece.key==='ESPALDA')index=1;else if(piece.key==='MANGA'||piece.key==='MANGA_IZQ'||piece.key==='MANGA_DER'||piece.key==='TIRA')index=2;else if(piece.key==='PANTALON_IZQ'||piece.key==='PANTALON_DER')index=3;else throw new Error('Tipo de pieza no reconocido: '+piece.key);grouped[index].push(piece);});
             for(var gi=0;gi<grouped.length;gi++){
                 if(!grouped[gi].length)continue;
-                if(offset>=maxPages)throw new Error('Se superó el límite total de mesas por tipo de pieza.');
+                if(offset>=maxPages)throw capacityError('Se superó el límite total de mesas por tipo de pieza.');
                 var result=pack(grouped[gi],{widthMm:width,heightMm:height,marginMm:margin,gapMm:gap,allowRotation:config.allowRotation,maxPages:maxPages-offset,mode:'material'});
                 for(var pi=0;pi<result.pageCount;pi++)pageGroups.push({label:labels[gi],index:pi+1,count:result.pageCount});
                 C.each(result.placements,function(p){all.push({id:p.id,page:p.page+offset,xMm:p.xMm,yMm:p.yMm,widthMm:p.widthMm,heightMm:p.heightMm,rotation:p.rotation});});offset+=result.pageCount;
@@ -82,7 +87,7 @@
                 });
             }
             if (!best) {
-                if (pages.length >= maxPages) throw new Error('Se superó el límite de áreas. No se devuelve una salida parcial.');
+                if (pages.length >= maxPages) throw capacityError('Se superó el límite de áreas. No se devuelve una salida parcial.');
                 pages.push({ rows: [], bottom: margin });
                 C.each(options, function (o) {
                     if (o.heightMm <= innerH + epsilon) consider(pages.length - 1, 0, {y: margin, used: 0, height: o.heightMm}, o, true);
