@@ -12,8 +12,60 @@ import Finale from '../components/Finale.astro';
 import Footer from '../components/Footer.astro';
 import Lightbox from '../components/Lightbox.astro';
 import Starfield from '../components/Starfield.astro';
+import { site, pricing } from '../config/site';
+
+const origin = Astro.site ?? new URL(site.url);
+const abs = (p: string) => new URL(p, origin).toString();
+const priced = ['individual', 'taller'].flatMap((id) => {
+  const plan = pricing.plans.find((p) => p.id === id);
+  return plan?.price ? [{ plan, price: plan.price.monthly }] : [];
+});
+const graph = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: site.name,
+    url: abs('/'),
+    image: abs(site.seo.ogImage),
+    description: site.seo.description,
+    applicationCategory: 'DesignApplication',
+    operatingSystem: 'Windows 10, Windows 11',
+    softwareRequirements: 'Adobe Illustrator 2026',
+    softwareVersion: site.version.replace(/^v/, ''),
+    inLanguage: 'es',
+    offers: [
+      { '@type': 'Offer', name: pricing.free.label, price: 0, priceCurrency: pricing.currency, url: abs(pricing.free.href) },
+      ...priced.map(({ plan, price }) => ({
+        '@type': 'Offer',
+        name: `${plan.name} (mensual)`,
+        price,
+        priceCurrency: pricing.currency,
+        url: abs('/#precios'),
+        priceSpecification: { '@type': 'UnitPriceSpecification', price, priceCurrency: pricing.currency, billingDuration: 1, unitCode: 'MON' },
+      })),
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: site.name,
+    url: abs('/'),
+    logo: abs('/apple-touch-icon.png'),
+    email: site.contact.email,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: site.name,
+    url: abs('/'),
+    inLanguage: 'es',
+  },
+];
+// "<" is escaped so the payload can never close the script element.
+const jsonLd = graph.map((g) => JSON.stringify(g).replace(/</g, '\\u003c'));
 ---
 <Base>
+  {jsonLd.map((j) => <script slot="head" type="application/ld+json" set:html={j} />)}
   <Starfield />
   <Navbar />
   <div class="page-frame">

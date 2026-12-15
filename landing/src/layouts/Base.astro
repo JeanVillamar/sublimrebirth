@@ -1,27 +1,19 @@
 ---
 import '../styles/global.css';
 import { site } from '../config/site';
-import heroImg from '../assets/imagen2.png';
-import { getImage } from 'astro:assets';
 
 interface Props {
   title?: string;
   description?: string;
   /** Keeps the page out of search engines (transactional pages). */
   noindex?: boolean;
+  /** `false` omits the canonical link (e.g. the 404 page, which is not a real URL). */
+  canonical?: boolean;
 }
-const { title = `${site.name} — Plugin de automatización para sublimación textil`, description = site.description, noindex = false } = Astro.props;
-const ogImage = await getImage({ src: heroImg, width: 750, format: 'jpg' });
-const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).toString();
-const ld = {
-  '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: site.name,
-  softwareVersion: site.version.replace(/^v/, ''),
-  applicationCategory: 'DesignApplication',
-  operatingSystem: 'Adobe Illustrator',
-  description: site.description,
-};
+const { title = site.seo.title, description = site.seo.description, noindex = false, canonical = true } = Astro.props;
+const origin = Astro.site ?? site.url;
+const canonicalUrl = new URL(Astro.url.pathname, origin).toString();
+const ogImage = new URL(site.seo.ogImage, origin).toString();
 ---
 <!doctype html>
 <html lang="es">
@@ -31,22 +23,27 @@ const ld = {
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
-    <link rel="canonical" href={canonical} />
+    {canonical && <link rel="canonical" href={canonicalUrl} />}
     <meta name="theme-color" content="#141517" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content="es_EC" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL(ogImage.src, Astro.site ?? site.url).toString()} />
+    {canonical && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={site.seo.ogImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap"
-    />
-    <script type="application/ld+json" set:html={JSON.stringify(ld)} />
+    <link rel="preload" href="/fonts/anton-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <slot name="head" />
     <script is:inline>
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         document.documentElement.classList.add('js-motion');

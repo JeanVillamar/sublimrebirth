@@ -4,10 +4,10 @@ import Footer from '../components/Footer.astro';
 import logoSvg from '../assets/logo.svg?raw';
 import { site } from '../config/site';
 
-interface Props { title: string; description: string; noindex?: boolean; }
-const { title, description, noindex = false } = Astro.props;
+interface Props { title: string; description: string; noindex?: boolean; canonical?: boolean; }
+const { title, description, noindex = false, canonical = true } = Astro.props;
 ---
-<Base title={`${title} — ${site.name}`} description={description} noindex={noindex}>
+<Base title={`${title} — ${site.name}`} description={description} noindex={noindex} canonical={canonical}>
   <div class="page-frame">
     <header class="border-b border-line">
       <div class="shell flex h-14 items-center justify-between gap-4">

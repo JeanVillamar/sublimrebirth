@@ -32,11 +32,28 @@ export const site = {
     'Plugin para Adobe Illustrator que automatiza la generación y distribución de piezas textiles de sublimación: uniformes personalizados y mesas de trabajo listas para producción.',
   url: 'https://sublimrebirth.com',
 
+  /** Search/social metadata. The OG image (1200x630) lives in /public. */
+  seo: {
+    title: 'SublimRebirth | Plugin de Illustrator para uniformes sublimados',
+    description:
+      'Plugin para Adobe Illustrator que genera uniformes sublimados con nombres, números y tallas desde una lista. Plan gratis, sin tarjeta.',
+    ogImage: '/og.jpg',
+    ogImageAlt: 'SublimRebirth: plugin de Adobe Illustrator para generar uniformes sublimados',
+  },
+
+  /** Technical requirements, shown on the home page, /descargar and next to the paid plans. */
+  requirements: {
+    illustrator: 'Adobe Illustrator 2026 (30.x)',
+    windows: 'Windows 10 u 11',
+    dotnet: '.NET Framework 4.8',
+    unsupported: 'Aún no está disponible para macOS ni para CorelDRAW.',
+  },
+
   contact,
 
   links: {
     /** Main "Obtener el plugin" CTA. Internal page with the free signup (accepts an external URL or anchor too). null = disabled state. */
-    getPlugin: '/descargar' as string | null,
+    getPlugin: '/descargar/' as string | null,
     /** Footer contact link. null = hidden. */
     contact: mailtoUrl as string | null,
   },
@@ -182,7 +199,7 @@ export const pricing = {
     label: 'Gratis',
     headline: '2 generaciones al día, funciones básicas, 1 computadora',
     cta: 'Descargar gratis',
-    href: '/descargar',
+    href: '/descargar/',
     included: ['Generación automática (2 por día)', 'Distribución en mesas de trabajo', 'Modelos incluidos'],
     notIncluded: ['Modo ahorro de material', 'Modelos propios'],
     note: 'Sin tarjeta. Necesitas internet para generar.',

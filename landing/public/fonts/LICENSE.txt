@@ -1,0 +1,11 @@
+Self-hosted web fonts (latin subset, WOFF2)
+
+- Anton                 Copyright 2020 The Anton Project Authors
+- IBM Plex Mono         Copyright 2017 IBM Corp.
+- Space Grotesk         Copyright 2020 The Space Grotesk Project Authors
+
+All three families are licensed under the SIL Open Font License, Version 1.1:
+https://openfontlicense.org/open-font-license-official-text/
+
+Files were obtained from Google Fonts (fonts.google.com) and are served from this
+site instead of a third-party font CDN.
