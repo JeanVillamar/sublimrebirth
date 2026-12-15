@@ -133,6 +133,19 @@ def _customer_id(conn, email, name, now):
     return cur.lastrowid
 
 
+def _has_reversal(conn, kind, ref_id) -> bool:
+    return conn.execute("SELECT 1 FROM polar_reversals WHERE kind=? AND ref_id=?", (kind, ref_id)).fetchone() is not None
+
+
+def _record_reversal(conn, now, kind, ref_id) -> dict:
+    """The refund / revocation arrived before its order was fulfilled: remember it so fulfillment applies it."""
+    if isinstance(ref_id, str) and ref_id:
+        conn.execute("INSERT OR IGNORE INTO polar_reversals(kind, ref_id, received_at) VALUES(?,?,?)",
+                     (kind, ref_id, int(now)))
+        return {"status": "recorded"}
+    return {"status": "ignored"}
+
+
 def _order_paid(conn, settings, now, data):
     order_id = data.get("id")
     if not isinstance(order_id, str) or not order_id:
@@ -167,22 +180,43 @@ def _order_paid(conn, settings, now, data):
         period_end = None
     checkout_id = data.get("checkout_id")
     chash = claims.checkout_hash(settings, checkout_id) if isinstance(checkout_id, str) and checkout_id else None
+    source_ts = _ts(data.get("created_at"))
+    refunded_early = _has_reversal(conn, "order", order_id)
     existing = _existing_license(conn, sub_id, email, product_id, spec["billing"])
     key = None
     if existing is not None:
-        base = max(existing["expires_at"], now + grace)
-        new_exp = max(existing["expires_at"], period_end + grace) if period_end else base + seconds
-        conn.execute("UPDATE licenses SET expires_at=?, period=?, plan_code=? WHERE id=?",
-                     (new_exp, period, spec["plan_code"], existing["id"]))
+        newest = conn.execute("SELECT MAX(source_ts) FROM polar_orders WHERE license_id=? AND status='paid'",
+                              (existing["id"],)).fetchone()[0]
+        stale = source_ts is not None and newest is not None and source_ts < newest
+        new_exp = existing["expires_at"]
+        if not refunded_early:
+            base = max(existing["expires_at"], now + grace)
+            new_exp = max(existing["expires_at"], period_end + grace) if period_end else base + seconds
+            if stale:  # an older payment arrived late: extend the expiry but keep the newer plan and period
+                conn.execute("UPDATE licenses SET expires_at=? WHERE id=?", (new_exp, existing["id"]))
+            else:
+                conn.execute("UPDATE licenses SET expires_at=?, period=?, plan_code=? WHERE id=?",
+                             (new_exp, period, spec["plan_code"], existing["id"]))
         license_id, public_id, kind, status = existing["id"], existing["public_id"], "extended", "renewed"
     else:
         new_exp = (period_end or (now + seconds)) + grace
         cust = _customer_id(conn, email, customer.get("name"), now)
         lic = licenses.insert_license(conn, settings, cust, spec["plan_code"], period, new_exp, now, actor="polar")
         license_id, public_id, kind, status, key = lic["id"], lic["public_id"], "new", "fulfilled", lic["key"]
+        if refunded_early:
+            conn.execute("UPDATE licenses SET status='revoked' WHERE id=?", (license_id,))
+            audit.log(conn, "polar", "license.revoke", "license", public_id, now,
+                      {"from": "active", "reason": "polar_refund_before_fulfillment", "order_id": order_id})
+        elif sub_id and _has_reversal(conn, "subscription", sub_id):
+            conn.execute("UPDATE licenses SET status='suspended' WHERE id=?", (license_id,))
+            audit.log(conn, "polar", "license.suspend", "license", public_id, now,
+                      {"from": "active", "reason": "polar_revoked_before_fulfillment", "subscription_id": sub_id})
+    if refunded_early:
+        key = None  # a refunded order never gets a revealable key
     conn.execute("INSERT INTO polar_orders(order_id, license_id, product_id, subscription_id, customer_email, kind,"
-                 " status, created_at) VALUES(?,?,?,?,?,?, 'paid', ?)",
-                 (order_id, license_id, product_id, sub_id, email, kind, int(now)))
+                 " status, created_at, source_ts) VALUES(?,?,?,?,?,?,?,?,?)",
+                 (order_id, license_id, product_id, sub_id, email, kind, "refunded" if refunded_early else "paid",
+                  int(now), source_ts))
     conn.execute("INSERT INTO payments(license_id, amount_text, currency, reference, period, verified_by, created_at)"
                  " VALUES(?,?,?,?,?, 'polar', ?)",
                  (license_id, _amount_text(data.get("total_amount")), str(data.get("currency") or "usd").upper(),
@@ -206,7 +240,7 @@ def _order_refunded(conn, settings, now, data):
     row = conn.execute("SELECT o.order_id, o.license_id, l.public_id, l.status FROM polar_orders o "
                        "JOIN licenses l ON l.id=o.license_id WHERE o.order_id=?", (order_id,)).fetchone()
     if row is None:
-        return {"status": "ignored"}
+        return _record_reversal(conn, now, "order", order_id)
     conn.execute("UPDATE polar_orders SET status='refunded' WHERE order_id=?", (order_id,))
     conn.execute("UPDATE checkout_claims SET key_enc=NULL WHERE order_id=?", (order_id,))
     if row["status"] == "revoked":
@@ -227,6 +261,8 @@ def _subscription_revoked(conn, settings, now, data):
             audit.log(conn, "polar", "license.suspend", "license", r["public_id"], now,
                       {"from": "active", "reason": "polar_subscription_revoked"})
             suspended = True
+    if not rows:
+        return _record_reversal(conn, now, "subscription", data.get("id"))
     return {"status": "suspended" if suspended else "ignored"}
 
 

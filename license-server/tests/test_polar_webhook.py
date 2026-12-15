@@ -228,3 +228,47 @@ def test_renewal_with_polar_interval_updates_license_period(pay_client, pay_conn
                                               reason="subscription_cycle"))
     assert licenses_of(pay_conn)[0]["period"] == "annual"
     assert len(_audit(pay_conn, "polar.period_mismatch")) == 2
+
+
+# ---- out-of-order delivery (CodeRabbit PR #4) ------------------------------------------------------------------
+def test_older_paid_order_does_not_downgrade_a_newer_plan(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o2", product="prod_shop_month", sub="sub_1",
+                                              created_at="2026-12-08T10:00:00Z"))
+    post_event(pay_client, clock, order_event(order_id="o1", checkout=None, product="prod_ind_month", sub="sub_1",
+                                              created_at="2026-12-08T09:00:00Z"))
+    lic = licenses_of(pay_conn)
+    assert len(lic) == 1 and lic[0]["plan_code"] == "workshop"
+    assert pay_conn.execute("SELECT COUNT(*) FROM polar_orders WHERE status='paid'").fetchone()[0] == 2
+    assert pay_conn.execute("SELECT COUNT(*) FROM payments").fetchone()[0] == 2
+
+
+def test_newer_paid_order_still_upgrades_the_plan(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o1", product="prod_ind_month", sub="sub_1",
+                                              created_at="2026-12-08T09:00:00Z"))
+    post_event(pay_client, clock, order_event(order_id="o2", checkout=None, product="prod_shop_month", sub="sub_1",
+                                              created_at="2026-12-08T10:00:00Z"))
+    assert licenses_of(pay_conn)[0]["plan_code"] == "workshop"
+
+
+def test_refund_before_paid_leaves_the_license_revoked(pay_client, pay_conn, clock):
+    r = post_event(pay_client, clock, order_event(order_id="o1", etype="order.refunded", sub="sub_1"))
+    assert r.status_code == 200 and r.json()["status"] == "recorded"
+    post_event(pay_client, clock, order_event(order_id="o1", sub="sub_1"))
+    assert licenses_of(pay_conn)[0]["status"] == "revoked"
+    assert pay_conn.execute("SELECT status FROM polar_orders WHERE order_id='o1'").fetchone()[0] == "refunded"
+    assert pay_conn.execute("SELECT COUNT(*) FROM checkout_claims WHERE key_enc IS NOT NULL").fetchone()[0] == 0
+
+
+def test_refund_before_paid_renewal_does_not_extend_the_license(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o1", sub="sub_1"))
+    exp = licenses_of(pay_conn)[0]["expires_at"]
+    post_event(pay_client, clock, order_event(order_id="o2", etype="order.refunded", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o2", checkout=None, sub="sub_1", reason="subscription_cycle"))
+    assert licenses_of(pay_conn)[0]["expires_at"] == exp
+
+
+def test_subscription_revoked_before_first_paid_suspends_the_new_license(pay_client, pay_conn, clock):
+    r = post_event(pay_client, clock, sub_event("subscription.revoked", sub="sub_9"))
+    assert r.status_code == 200 and r.json()["status"] == "recorded"
+    post_event(pay_client, clock, order_event(order_id="o1", sub="sub_9"))
+    assert licenses_of(pay_conn)[0]["status"] == "suspended"

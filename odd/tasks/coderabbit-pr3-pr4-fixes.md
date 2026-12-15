@@ -27,7 +27,7 @@ before merge.
 - Conventional Commits with the `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` trailer. One work unit per task.
 
 ## Tasks
-- [ ] T1 Polar out-of-order events (`app/polar.py`): an older paid order must not replace a newer plan (comment 4924258355). A refund or revocation that arrives before fulfillment must still apply (4924258360).
+- [x] T1 Polar out-of-order events (`app/polar.py`): an older paid order must not replace a newer plan (comment 4924258355). A refund or revocation that arrives before fulfillment must still apply (4924258360).
 - [ ] T2 Downloads (`app/downloads.py`, docs):
   - An installer read error must not block startup (4924258348).
   - Keep outstanding signed links valid when `latest` changes (4924258343). Recommended approach: keep the previous entry in the manifest, as already done on srv01.
@@ -58,7 +58,7 @@ before merge.
 Strict TDD enabled (global session config). Runners are listed above.
 
 ## Progress / evidence
-(pending)
+- T1 (route: delegated direct): RED = 4 new tests failed in test_polar_webhook.py; GREEN = full suite 334 passed. 4924258355 fixed (new `polar_orders.source_ts`, stale paid order extends expiry but keeps newer plan/period); 4924258360 fixed (new `polar_reversals` table, migration 005, applied at fulfillment for order refunds and subscription revocations). Commit: see git log (feat(license-server): handle out-of-order Polar events).
 
 ## Next step
 Launch the T1–T5 writer.

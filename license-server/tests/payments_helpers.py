@@ -17,10 +17,12 @@ def sign(body: bytes, wid: str, ts: int, secret: str = WEBHOOK_SECRET, legacy: b
 
 def order_event(order_id="ord_1", product="prod_ind_month", checkout="chk_secret_value_123", sub=None,
                 email="buyer@example.com", name="Ana Compradora", amount=999, currency="usd",
-                reason="purchase", period_end=None, etype="order.paid", interval=None):
+                reason="purchase", period_end=None, etype="order.paid", interval=None, created_at=None):
     data = {"id": order_id, "product_id": product, "checkout_id": checkout, "subscription_id": sub,
             "billing_reason": reason, "total_amount": amount, "currency": currency, "status": "paid", "paid": True,
             "customer": {"email": email, "name": name}}
+    if created_at:
+        data["created_at"] = created_at
     if period_end or interval:
         data["subscription"] = {"id": sub, "current_period_end": period_end, "recurring_interval": interval}
     return {"type": etype, "timestamp": "2026-12-08T00:00:00Z", "data": data}
