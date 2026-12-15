@@ -54,6 +54,8 @@ Antes de la limpieza se comprobaron **88 pruebas automáticas** y los flujos nat
 
 ## Instalador de pruebas para otra computadora
 
+Para probar con una sola instalación en Illustrator 2017–2026, ejecuta `./tools/build-installer.ps1 -IllustratorUniversal`. El ejecutable, su SHA-256 y las instrucciones quedan en `dist/illustrator-2017-2026/`. El piloto comparte una sola copia del panel entre las versiones instaladas y configura el modo de pruebas para CEP 7 a 12. Comprueba la carga y la generación de un pedido en cada versión antes de anunciar compatibilidad.
+
 Ejecuta `./tools/build-installer.ps1` desde PowerShell para generar `dist/SublimRebirth-<versión>-Instalador.exe`, su SHA-256 y un `LEEME.txt`. El compilador de .NET Framework viene con Windows; no se descargan herramientas para compilar. La compilación verifica todos los archivos del paquete y prueba instalación y actualización con respaldo en una carpeta temporal.
 
 El `.exe` es autónomo para Windows 10/11 con .NET Framework 4.8 e Illustrator CC 2017. Instala para el usuario actual, conserva la extensión anterior, habilita CEP 7 en modo de pruebas y requiere cerrar Illustrator. No incluye AI, servidor, secretos ni activaciones de otro equipo. Cada equipo activa su propia licencia. Es un instalador de pruebas sin firma digital comercial. Consulta `tools/installer/LEEME.txt`.
