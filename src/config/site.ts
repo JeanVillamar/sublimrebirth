@@ -26,7 +26,7 @@ export const supportMailtoUrl = `mailto:${contact.supportEmail}`;
 
 export const site = {
   name: 'SublimRebirth',
-  version: 'v0.9.1',
+  version: 'v0.9.4',
   tagline: 'Automatiza lo repetitivo. Domina lo creativo.',
   description:
     'Plugin para Adobe Illustrator que automatiza la generación y distribución de piezas textiles de sublimación: uniformes personalizados y mesas de trabajo listas para producción.',
