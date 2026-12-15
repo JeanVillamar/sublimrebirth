@@ -86,6 +86,11 @@ import Requirements from './Requirements.astro';
   @media (min-width: 768px) { .hero-art { --offer: 22rem; } }
   @media (min-width: 1024px) { .hero-art { --offer: 16rem; } }
   .hero-offer { margin-top: -2rem; }
+  /* Short viewports (phones in landscape): drop the artwork so the offer and its actions come first. */
+  @media (max-height: 560px) {
+    .hero-art { display: none; }
+    .hero-offer { margin-top: 0; padding-top: 5rem; }
+  }
   .hero-back { font-size: min(17.5vw, 260px, 36cqh); }
   .hero-front { font-size: min(24vw, 360px, 46cqh); }
   /* Extra room below the line so the outlined word keeps its bottom stroke. */
