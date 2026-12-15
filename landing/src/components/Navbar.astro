@@ -5,6 +5,7 @@ import logoSvg from '../assets/logo.svg?raw';
 const links = [
   { href: '#funcionalidades', label: 'Funcionalidades' },
   { href: '#rendimiento', label: 'Rendimiento' },
+  { href: '#etiqueta', label: 'Etiqueta' },
   { href: '#como-funciona', label: 'Cómo funciona' },
   { href: '#precios', label: 'Precios' },
 ];
@@ -14,9 +15,9 @@ const links = [
     <a href="#top" class="flex items-center gap-3" aria-label={`${site.name}, inicio`}>
       <span class="brand-mark h-7 text-bone" aria-hidden="true" set:html={logoSvg} />
       <span class="display text-xl tracking-wide">{site.name}</span>
-      <span class="tag hidden sm:inline">{site.version}</span>
+      <span class="tag hidden xl:inline">{site.version}</span>
     </a>
-    <ul class="hidden items-center gap-8 md:flex">
+    <ul class="hidden items-center gap-5 lg:flex xl:gap-8">
       {links.map((l) => (
         <li><a href={l.href} class="tag transition-colors hover:text-bone">{l.label}</a></li>
       ))}

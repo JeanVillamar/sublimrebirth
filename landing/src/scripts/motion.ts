@@ -17,8 +17,8 @@ if (!reduced) {
   const intro = gsap.timeline({ defaults: { ease } });
   intro
     .from('[data-hero-figure]', { autoAlpha: 0, y: 60, scale: 0.97, duration: 1.8 }, 0)
-    .from('[data-hero-back] [data-hero-line]', { yPercent: 110, duration: 1.4 }, 0.15)
-    .from('[data-hero-front] [data-hero-line]', { yPercent: 110, duration: 1.4 }, 0.35);
+    .from('[data-hero-back] [data-hero-line]', { yPercent: 150, duration: 1.4 }, 0.15)
+    .from('[data-hero-front] [data-hero-line]', { yPercent: 150, duration: 1.4 }, 0.35);
 
   // Hero parallax: each layer moves at its own speed.
   const heroST = { trigger: '#top', start: 'top top', end: 'bottom top', scrub: 0.6 };
@@ -29,7 +29,7 @@ if (!reduced) {
   // Editorial headings: line-by-line reveal.
   gsap.utils.toArray<HTMLElement>('[data-split]').forEach((h) => {
     gsap.from(h.querySelectorAll('[data-line]'), {
-      yPercent: 105,
+      yPercent: 150,
       duration: 1.2,
       ease,
       stagger: 0.1,

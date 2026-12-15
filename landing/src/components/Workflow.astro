@@ -10,7 +10,7 @@ const steps = [
 ---
 <section id="como-funciona" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="flujo-title">
   <div class="shell">
-    <SectionHead id="flujo-title" index="06" label="Cómo funciona" lines={['Menos repetición.', 'Más creación.']} outlineLast />
+    <SectionHead id="flujo-title" lines={['Menos repetición.', 'Más creación.']} outlineLast />
     <ol class="mt-16 grid border-t border-line md:grid-cols-2 lg:grid-cols-4">
       {steps.map((s, i) => (
         <li class:list={['group relative flex flex-col gap-6 border-b border-line py-10 md:px-6 lg:min-h-[22rem]', i > 0 && 'lg:border-l', i % 2 === 1 && 'md:border-l', 'md:first:pl-0']} data-reveal>

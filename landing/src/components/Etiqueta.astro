@@ -1,0 +1,156 @@
+---
+import { Image } from 'astro:assets';
+import logoSvg from '../assets/logo.svg?raw';
+import vinculos from '../assets/panel-etiqueta-vinculos.png';
+import colores from '../assets/panel-etiqueta-colores.png';
+import { site } from '../config/site';
+import SectionHead from './SectionHead.astro';
+
+// The brand mark is reused inside the artwork: keep only its drawing, drop the outer <svg> wrapper.
+const markInner = logoSvg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+
+const specs = [
+  {
+    term: 'Solo en el frente',
+    body: 'Se imprime en la pieza frontal, abajo a la derecha. Si el borde es curvo o inclinado la busca hacia dentro; si no cabe, te avisa y tu maestro queda intacto.',
+  },
+  {
+    term: 'Tu logo',
+    body: 'Cárgalo desde un PNG, mejor si es transparente, o vincula arte que ya esté en tu documento de Illustrator.',
+  },
+  {
+    term: 'La talla real',
+    body: 'Imprime la talla de cada prenda, con sus ceros iniciales. Puedes vincular el texto de la talla desde la mesa de trabajo.',
+  },
+  {
+    term: 'Tu estilo',
+    body: 'Elige «Logo + TALLA S» o «Logo + S», el color del fondo y del texto, y una fuente entre las instaladas en Illustrator.',
+  },
+];
+
+// Shirt front piece (sleeveless, symmetric around x = 210).
+const shirt =
+  'M110 40 L165 40 C175 100 245 100 255 40 L310 40 Q296 110 330 175 L330 470 L90 470 L90 175 Q124 110 110 40 Z';
+---
+<section id="etiqueta" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="etiqueta-title">
+  <div class="shell">
+    <div class="grid gap-10 md:grid-cols-12">
+      <SectionHead id="etiqueta-title" class="md:col-span-7" lines={['La talla va', 'en la prenda.']} outlineLast />
+      <p class="self-end text-lg leading-relaxed text-ash md:col-span-5" data-reveal>
+        La etiqueta integrada imprime tu logo y la talla real de cada prenda dentro de la pieza frontal, sin pegar nada después. Es opcional y se configura en la pestaña Etiqueta del panel.
+      </p>
+    </div>
+
+    <!-- Artwork: front piece plate with a magnified view of the label -->
+    <figure class="mt-16" data-reveal>
+      <div class="frame bg-ink p-3 md:p-6">
+        <svg viewBox="0 0 760 500" class="etiqueta-art mx-auto block h-auto w-full max-w-[60rem]" role="img" aria-labelledby="etiqueta-art-title etiqueta-art-desc">
+          <title id="etiqueta-art-title">Esquema de la etiqueta integrada en la pieza frontal</title>
+          <desc id="etiqueta-art-desc">Dibujo técnico del frente de una camiseta sin mangas con patrón de líneas onduladas. Abajo a la derecha hay una pequeña etiqueta negra, con costuras naranjas, el logo y la talla 32. Dos líneas guía la conectan con una vista ampliada de esa etiqueta.</desc>
+          <defs>
+            <pattern id="et-wave" width="36" height="16" patternUnits="userSpaceOnUse">
+              <path d="M0 8 Q9 0 18 8 T36 8" fill="none" stroke="#f5f5f5" stroke-opacity="0.3" stroke-width="2.2" />
+            </pattern>
+            <g id="et-label">
+              <rect width="44" height="28" fill="#000" />
+              <rect class="et-stitch" x="2" y="2" width="40" height="24" fill="none" stroke="#ff6b00" stroke-width="0.7" stroke-dasharray="2.4 1.5" />
+              <svg x="6" y="5.5" width="14.8" height="17" viewBox="0 0 685.78 790.99" style="color:#ff6b00" set:html={markInner} />
+              <text x="24" y="20.4" font-size="17" fill="#ff6b00" style="font-family: var(--font-display)">32</text>
+            </g>
+          </defs>
+
+          <!-- Guides -->
+          <line x1="210" y1="14" x2="210" y2="488" stroke="#5a5b5d" stroke-dasharray="6 6" />
+          <g stroke="#5a5b5d" fill="none">
+            <path d="M62 40 V470 M56 40 H68 M56 470 H68" />
+            <path d="M90 490 H330 M90 484 V496 M330 484 V496" />
+          </g>
+
+          <!-- Front piece -->
+          <path d={shirt} fill="#101112" />
+          <path d={shirt} fill="url(#et-wave)" />
+          <path d={shirt} fill="none" stroke="#f5f5f5" stroke-width="1.5" stroke-linejoin="round" />
+          <path d="M168 40 C178 90 242 90 252 40" fill="none" stroke="#999" stroke-dasharray="3 3" />
+          <path d="M96 462 H324" fill="none" stroke="#999" stroke-dasharray="3 3" />
+
+          <!-- Label, lower right of the front piece -->
+          <use href="#et-label" transform="translate(272 424)" />
+          <rect x="266" y="418" width="56" height="40" fill="none" stroke="#ff6b00" stroke-dasharray="3 3" />
+
+          <!-- Leader lines to the magnified view -->
+          <path d="M322 418 L440 262 M322 458 L440 441" stroke="#999" fill="none" />
+          <g transform="translate(440 262) scale(6.4)">
+            <use href="#et-label" />
+          </g>
+          <rect x="434" y="256" width="293.6" height="191" fill="none" stroke="#f5f5f5" />
+          <path d="M434 256 h14 M434 256 v14 M727.6 447 h-14 M727.6 447 v-14" stroke="#f5f5f5" stroke-width="2" fill="none" />
+
+          <!-- Annotations -->
+          <g font-size="11" letter-spacing="1.5" style="font-family: var(--font-mono)" fill="#999">
+            <text x="440" y="244">DETALLE · ×6</text>
+            <text x="90" y="26">PIEZA FRONTAL</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption class="mt-4 flex flex-wrap justify-between gap-x-6 gap-y-1">
+        <span class="tag">Esquema ilustrativo · Pieza frontal</span>
+        <span class="tag normal-case tracking-normal">El detalle muestra una etiqueta negra con costuras naranjas, el logo y la talla 32.</span>
+      </figcaption>
+    </figure>
+
+    <div class="mt-20 grid gap-12 xl:grid-cols-12 xl:gap-10">
+      <!-- Real panel captures at natural size -->
+      <div class="flex flex-wrap items-start gap-6 xl:col-span-8">
+        <figure class="max-w-full" data-reveal>
+          <Image
+            src={vinculos}
+            width={420}
+            height={742}
+            format="webp"
+            alt="Panel SublimRebirth en la pestaña Etiqueta: sección «Etiqueta integrada en el frente» con el logo vinculado, el texto de talla asignado de 8,7 × 10,4 mm y el aviso «Vinculado correctamente»."
+            loading="lazy"
+            class="block border border-line"
+          />
+          <figcaption class="mt-3 max-w-[26rem] text-sm text-ash">
+            <span class="tag mr-2 text-bone">Vínculos</span>El logo y el texto de la talla se toman de tu documento.
+          </figcaption>
+        </figure>
+        <figure class="max-w-full xl:mt-20" data-reveal>
+          <Image
+            src={colores}
+            width={422}
+            height={640}
+            format="webp"
+            alt="Panel SublimRebirth, diseño de la etiqueta: disposición «Logo + TALLA S», fondo sólido, familia Arial y estilo Bold, dos muestras verdes y el selector de color del fondo."
+            loading="lazy"
+            class="block border border-line"
+          />
+          <figcaption class="mt-3 max-w-[26rem] text-sm text-ash">
+            <span class="tag mr-2 text-bone">Diseño y color</span>Disposición, fuente, fondo y texto a tu gusto.
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="flex flex-col xl:col-span-4" data-reveal>
+        <dl class="border-t border-line">
+          {specs.map((s) => (
+            <div class="grid gap-2 border-b border-line py-6">
+              <dt class="display text-2xl">{s.term}</dt>
+              <dd class="text-sm leading-relaxed text-ash">{s.body}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="mt-6 text-sm leading-relaxed text-ash">
+          No es la etiqueta de identificación para el corte: son dos funciones distintas. Capturas del panel {site.name} {site.version}.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .etiqueta-art :global(.et-stitch) { animation: et-stitch 3.5s linear infinite; }
+    @keyframes et-stitch { to { stroke-dashoffset: -7.8; } }
+  }
+</style>

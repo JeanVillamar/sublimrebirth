@@ -1,6 +1,7 @@
 ---
 import Simple from '../layouts/Simple.astro';
 import LicenseResult from '../components/LicenseResult.astro';
+import Requirements from '../components/Requirements.astro';
 import { payments, pricing, site } from '../config/site';
 const free = pricing.free;
 ---
@@ -8,7 +9,7 @@ const free = pricing.free;
   <div data-descargar data-api={payments.licenseApi} class="flex flex-col gap-8">
     <div class="flex flex-col gap-3">
       <span class="tag text-ember">{free.label} · {site.version}</span>
-      <h1 class="display text-[clamp(2.5rem,9vw,5rem)]">Descarga SublimRebirth gratis</h1>
+      <h1 class="display text-[clamp(2.5rem,9vw,5rem)] leading-none">Descarga SublimRebirth gratis</h1>
       <p class="max-w-xl text-ash">{free.headline}. {free.note}</p>
     </div>
 
@@ -22,6 +23,11 @@ const free = pricing.free;
         ))}
       </ul>
 
+      <div class="flex flex-col gap-3 border border-line p-4 md:p-5">
+        <span class="tag text-bone">Antes de descargar, comprueba que tu equipo cumple</span>
+        <Requirements variant="list" />
+      </div>
+
       <form class="lr-card frame" data-form novalidate>
         <label for="email" class="tag text-bone">Tu correo</label>
         <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="tu@correo.com" class="lr-input" />
@@ -31,7 +37,7 @@ const free = pricing.free;
         </div>
         <label class="flex items-start gap-3 text-sm text-ash">
           <input type="checkbox" name="terms" required class="mt-1 h-4 w-4 shrink-0 accent-[#ff6b00]" />
-          <span>Acepto los <a href="/terminos" target="_blank" class="lr-link">Términos</a> y la <a href="/privacidad" target="_blank" class="lr-link">Política de privacidad</a>.</span>
+          <span>Acepto los <a href="/terminos/" target="_blank" class="lr-link">Términos</a> y la <a href="/privacidad/" target="_blank" class="lr-link">Política de privacidad</a>.</span>
         </label>
         <p class="text-sm font-medium text-ember" role="alert" data-error hidden></p>
         <button type="submit" class="btn btn-primary justify-between" data-submit>

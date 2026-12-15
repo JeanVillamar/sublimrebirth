@@ -12,7 +12,7 @@ const stats = [
 <section id="rendimiento" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="rendimiento-title">
   <div class="shell">
     <div class="grid gap-10 md:grid-cols-12">
-      <SectionHead id="rendimiento-title" class="md:col-span-8" index="02" label="Rendimiento" lines={['30 segundos.', '40 piezas.']} outlineLast />
+      <SectionHead id="rendimiento-title" class="md:col-span-8" lines={['30 segundos.', '40 piezas.']} outlineLast />
       <p class="self-end text-lg leading-relaxed text-ash md:col-span-4" data-reveal>
         {b.uniforms} uniformes personalizados, distribuidos automáticamente en {b.artboards} mesas de trabajo mediante el modo de
         <span class="text-bone">{b.mode.toLowerCase()}</span>.
@@ -22,7 +22,7 @@ const stats = [
     <dl class="mt-20 grid grid-cols-2 border-t border-line lg:grid-cols-4">
       {stats.map((s, i) => (
         <div class:list={['relative flex flex-col gap-4 border-b border-line py-8 pr-4 lg:border-b-0', i % 2 === 0 ? 'border-r' : 'lg:border-r', i === 3 && 'lg:!border-r-0', 'lg:pl-6 lg:first:pl-0']} data-reveal>
-          <dt class="tag order-2">{String(i + 1).padStart(2, '0')} · {s.label}</dt>
+          <dt class="tag order-2">{s.label}</dt>
           <dd class="order-1 flex items-baseline gap-2">
             <span class="display text-[clamp(5rem,13vw,11rem)] tabular-nums" data-count={s.value}>{s.value}</span>
             {s.unit && <span class="tag text-bone">{s.unit}</span>}

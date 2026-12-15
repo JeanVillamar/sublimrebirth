@@ -1,0 +1,22 @@
+---
+import { site } from '../config/site';
+
+interface Props {
+  /** `line`: one compact sentence. `list`: labelled definition list. */
+  variant?: 'line' | 'list';
+  class?: string;
+}
+const { variant = 'line', class: cls = '' } = Astro.props;
+const r = site.requirements;
+---
+{variant === 'line' ? (
+  <p class:list={['text-sm leading-relaxed text-ash', cls]}>
+    <span class="text-bone">Requiere {r.illustrator} y {r.windows}</span> con {r.dotnet}. {r.unsupported}
+  </p>
+) : (
+  <dl class:list={['grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[auto_1fr]', cls]}>
+    <dt class="tag text-bone">Illustrator</dt><dd class="text-ash">{r.illustrator}</dd>
+    <dt class="tag text-bone">Sistema</dt><dd class="text-ash">{r.windows}, con {r.dotnet}</dd>
+    <dt class="tag text-bone">No disponible</dt><dd class="text-ash">macOS ni CorelDRAW, por ahora</dd>
+  </dl>
+)}
