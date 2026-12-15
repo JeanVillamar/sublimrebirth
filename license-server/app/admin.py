@@ -44,13 +44,15 @@ def build_parser():
     c = g.add_parser("customers").add_subparsers(dest="cmd", required=True)
     a = c.add_parser("add"); a.add_argument("--name", required=True); a.add_argument("--email", required=True)
     c.add_parser("list")
+    c.add_parser("anonymize", help="irreversible: replace personal data, revoke licenses, keep payments") \
+        .add_argument("customer", type=int)
 
     lg = g.add_parser("licenses").add_subparsers(dest="cmd", required=True)
     i = lg.add_parser("issue")
     i.add_argument("--customer", type=int, required=True)
     i.add_argument("--plan", required=True)
     i.add_argument("--period", required=True)
-    i.add_argument("--expires", required=True, help="YYYY-MM-DD or +Nd")
+    i.add_argument("--expires", help="YYYY-MM-DD or +Nd (optional for the free plan: defaults to 10 years)")
     lg.add_parser("list")
     lg.add_parser("show").add_argument("license")
     lg.add_parser("regenerate-key").add_argument("license")
@@ -142,6 +144,13 @@ def dispatch(args, conn, settings, now, out):
         if cmd == "add":
             cid = licenses.add_customer(conn, args.name, args.email, now, ACTOR)
             _w(out, "customer id:", cid)
+        elif cmd == "anonymize":
+            r = licenses.anonymize_customer(conn, args.customer, now, ACTOR)
+            if r["status"] == "already_anonymized":
+                _w(out, "customer", args.customer, "was already anonymized; nothing changed")
+            else:
+                _w(out, "customer", args.customer, "anonymized; licenses revoked:", r["revoked_licenses"],
+                   "activations released:", r["released_activations"], "(payments kept)")
         else:
             for r in conn.execute("SELECT * FROM customers ORDER BY id"):
                 _w(out, r["id"], r["name"], r["email"], fmt_ts(r["created_at"]))
@@ -184,9 +193,11 @@ def dispatch(args, conn, settings, now, out):
                 _w(out, p["code"], p["name"], "max_devices=" + str(p["max_devices"]), p["features_json"])
         else:
             try:
-                json.loads(args.features)
+                parsed = json.loads(args.features)
             except ValueError:
                 raise AdminError("--features must be JSON") from None
+            if not isinstance(parsed, dict):
+                raise AdminError("--features must be a JSON object")
             licenses.upsert_plan(conn, args.code, args.name, args.max_devices, args.features, now, ACTOR)
             _w(out, "plan saved:", args.code)
     elif g == "audit":
@@ -207,7 +218,12 @@ def licenses_cmd(args, cmd, conn, settings, now, out):
             raise AdminError(f"unknown plan: {args.plan}")
         if conn.execute("SELECT 1 FROM customers WHERE id=?", (args.customer,)).fetchone() is None:
             raise AdminError(f"unknown customer: {args.customer}")
-        exp = parse_expires(args.expires, now)
+        if args.expires is None and args.plan == licenses.FREE_PLAN_CODE:
+            exp = now + licenses.FREE_LICENSE_SECONDS
+        elif args.expires is None:
+            raise AdminError("--expires is required (only the free plan defaults)")
+        else:
+            exp = parse_expires(args.expires, now)
         r = licenses.issue_license(conn, settings, args.customer, args.plan, args.period, exp, now, ACTOR)
         _w(out, "license:", r["public_id"], "expires_at:", fmt_ts(exp))
         _w(out, "LICENSE KEY (shown only once, store it now):", r["key"])

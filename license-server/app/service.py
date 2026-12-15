@@ -6,6 +6,8 @@ import logging
 import re
 import sqlite3
 import uuid
+from datetime import datetime, time as dtime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import audit, db, security, signing
 from .errors import ApiError
@@ -207,10 +209,110 @@ def deactivate(conn, now, device_id, activation_id) -> dict:
     return {"activation_id": activation_id, "status": "deactivated", "server_time": now}
 
 
+# ---- daily generation quota ---------------------------------------------------------------------------------
+USAGE_ACTIONS = frozenset({"generate"})
+REFUND_WINDOW_SECONDS = 600
+# consumed + refunded rows per day are capped at limit * factor so consume/refund churn cannot grow the table.
+ATTEMPT_FACTOR = 10
+try:
+    QUOTA_TZ = ZoneInfo("America/Guayaquil")
+except ZoneInfoNotFoundError:  # slim images without tzdata; Ecuador mainland has no DST (UTC-5 all year)
+    QUOTA_TZ = timezone(timedelta(hours=-5), "America/Guayaquil")
+
+
+def _local_day(now):
+    """(YYYY-MM-DD in Guayaquil, ISO of the next local midnight, its epoch seconds)."""
+    local = datetime.fromtimestamp(now, QUOTA_TZ)
+    reset = datetime.combine(local.date() + timedelta(days=1), dtime.min, tzinfo=QUOTA_TZ)
+    return local.date().isoformat(), reset.isoformat(), int(reset.timestamp())
+
+
+def _daily_limit(lic):
+    """Plan daily generation limit, or None when the plan is unlimited (or has no quota feature)."""
+    features = json.loads(lic["features_json"] or "{}")
+    limit = features.get("daily_generations") if isinstance(features, dict) else None
+    return limit if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0 else None
+
+
+def _used_today(conn, license_id, day):
+    return conn.execute("SELECT COUNT(*) FROM generation_usage WHERE license_id=? AND usage_day=? AND status='consumed'",
+                        (license_id, day)).fetchone()[0]
+
+
+def _attempts_today(conn, license_id, day):
+    return conn.execute("SELECT COUNT(*) FROM generation_usage WHERE license_id=? AND usage_day=?",
+                        (license_id, day)).fetchone()[0]
+
+
+def _usage_view(limit, used, attempts, now):
+    """remaining = what the user can still consume: bounded by both unused generations and unused attempts."""
+    _, iso, ts = _local_day(now)
+    remaining = min(limit - used, max(limit, 1) * ATTEMPT_FACTOR - attempts)
+    return {"limit": limit, "remaining": max(remaining, 0), "resets_at": iso, "resets_at_ts": ts}
+
+
+def consume_usage(conn, now, device_id, activation_id, request_id, action) -> dict:
+    day, iso, ts = _local_day(now)
+    with db.tx(conn):
+        act, lic = _own_activation(conn, device_id, activation_id)
+        if act["status"] != "active":
+            raise ApiError("activation_not_found", "activation was deactivated")
+        ensure_license_usable(lic, now)
+        limit = _daily_limit(lic)
+        if limit is None:
+            return {"allowed": True, "unlimited": True, "server_time": now}
+        row = conn.execute("SELECT * FROM generation_usage WHERE license_id=? AND request_id=?",
+                           (lic["id"], request_id)).fetchone()
+        if row is not None:
+            if row["status"] == "refunded":
+                raise ApiError("request_refunded", "this request was refunded; use a new request_id")
+            view = _usage_view(limit, _used_today(conn, lic["id"], day), _attempts_today(conn, lic["id"], day), now)
+            return {"allowed": True, "unlimited": False, **view, "server_time": now}
+        used = _used_today(conn, lic["id"], day)
+        attempts = _attempts_today(conn, lic["id"], day)
+        if used >= limit or attempts >= max(limit, 1) * ATTEMPT_FACTOR:
+            raise ApiError("daily_limit_reached", "daily generation limit reached",
+                           extra={"limit": limit, "remaining": 0, "resets_at": iso, "resets_at_ts": ts})
+        conn.execute("INSERT INTO generation_usage(license_id, activation_id, request_id, usage_day, action, status,"
+                     " created_at) VALUES(?,?,?,?,?, 'consumed', ?)",
+                     (lic["id"], activation_id, request_id, day, action, now))
+        return {"allowed": True, "unlimited": False, **_usage_view(limit, used + 1, attempts + 1, now), "server_time": now}
+
+
+def refund_usage(conn, now, device_id, activation_id, request_id) -> dict:
+    with db.tx(conn):
+        act, lic = _own_activation(conn, device_id, activation_id)
+        if act["status"] != "active":
+            raise ApiError("activation_not_found", "activation was deactivated")
+        limit = _daily_limit(lic)
+        if limit is None:
+            return {"refunded": False, "unlimited": True, "server_time": now}
+        row = conn.execute("SELECT * FROM generation_usage WHERE license_id=? AND request_id=? AND activation_id=?",
+                           (lic["id"], request_id, activation_id)).fetchone()
+        if row is None:
+            raise ApiError("usage_not_found", "no such usage for this activation")
+        if row["status"] == "consumed":
+            if now - row["created_at"] > REFUND_WINDOW_SECONDS:
+                raise ApiError("refund_window_expired", "refund window has passed")
+            conn.execute("UPDATE generation_usage SET status='refunded', refunded_at=? WHERE id=?", (now, row["id"]))
+        view = _usage_view(limit, _used_today(conn, lic["id"], _local_day(now)[0]),
+                           _attempts_today(conn, lic["id"], _local_day(now)[0]), now)
+        return {"refunded": True, "unlimited": False, **view, "server_time": now}
+
+
+def usage_summary(conn, lic, now):
+    limit = _daily_limit(lic)
+    if limit is None:
+        return {"limit": None, "remaining": None, "resets_at": None, "resets_at_ts": None}
+    day = _local_day(now)[0]
+    return _usage_view(limit, _used_today(conn, lic["id"], day), _attempts_today(conn, lic["id"], day), now)
+
+
 def status(conn, now, device_id, activation_id) -> dict:
     act, lic = _own_activation(conn, device_id, activation_id)
     active = conn.execute("SELECT COUNT(*) FROM activations WHERE license_id=? AND status='active'",
                           (lic["id"],)).fetchone()[0]
     return {"activation": {"id": activation_id, "status": act["status"], "created_at": act["created_at"],
                            "last_renewed_at": act["last_renewed_at"]},
-            "license": license_summary(lic), "active_devices": active, "server_time": now}
+            "license": license_summary(lic), "active_devices": active, "usage": usage_summary(conn, lic, now),
+            "server_time": now}

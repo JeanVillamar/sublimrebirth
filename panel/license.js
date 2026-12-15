@@ -9,6 +9,16 @@
  var STORE_KEY='subliflow.license.v1',RENEW_INTERVAL=86400,LOCAL_TOLERANCE=60,SERVER_TOLERANCE=300;
  var FREE_ACTIONS=['status','orderStatus','modelStatus','validate','select','save','open','exportModel','return','cancelModelEdit','clear'];
  var DENY_CODES=['license_revoked','license_suspended','license_expired','activation_not_found'];
+ var PLANS_URL='https://sublimrebirth.com/#precios';
+ /* Panel actions that need a paid feature. Material saving is a layout mode (settings.mode==='material') used by the order actions;
+  * custom models are every action that creates, edits or imports the user's own models. Using saved or default models stays free. */
+ var MATERIAL_ACTIONS=['reviewOrder','generateOrder'];
+ var CUSTOM_MODEL_ACTIONS=['newModel','editModel','captureModel','saveModel','removeModelSize','removeModelPiece','importModel'];
+ var FEATURE_MESSAGES={
+  material_saving:'El modo ahorro de material está disponible en los planes Individual y Taller. Elige otro modo de distribución o mejora tu plan.',
+  custom_models:'Crear, editar o importar tus propios modelos está disponible en los planes Individual y Taller. Puedes seguir usando los modelos incluidos.'
+ };
+ var GENERATE_ACTION='generate';
 
  /* ---- encoding ---- */
  var B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -97,8 +107,13 @@
   service_unavailable:'No se pudo contactar con el servicio de licencias. Revisa tu conexión (Tailscale) e inténtalo de nuevo.',
   lease_rejected:'La respuesta del servidor no es de confianza (firma o equipo no coinciden). No se activó nada.',
   not_activated:'Este equipo no está activado.',
-  server_error:'El servicio de licencias tuvo un problema. Inténtalo más tarde.'
+  server_error:'El servicio de licencias tuvo un problema. Inténtalo más tarde.',
+  consume_in_progress:'Ya hay una generación en curso. Espera a que termine e inténtalo de nuevo.',
+  free_needs_internet:'El plan gratis necesita internet para generar. Conéctate e inténtalo de nuevo.'
  };
+ function dailyLimitMessage(limit){
+  return (limit===1?'Usaste tu generación gratis de hoy.':'Usaste tus '+(limit>0?limit:2)+' generaciones gratis de hoy.')+' Se renuevan a las 00:00 (hora de Ecuador).';
+ }
  function messageFor(code,extra){
   var m=MESSAGES[code]||'No se pudo completar la operación ('+code+').';
   if(code==='device_limit_reached'){
@@ -118,9 +133,30 @@
   return MESSAGES.not_activated;
  }
 
+
+ /* ---- plan features (backward compatible: a lease without feature keys is unlimited with everything allowed) ---- */
+ function normalizeFeatures(p){
+  var f=p&&p.features&&typeof p.features==='object'&&Object.prototype.toString.call(p.features)!=='[object Array]'?p.features:{},d=f.daily_generations;
+  return {dailyGenerations:typeof d==='number'&&d>=0&&d%1===0?d:null,materialSaving:f.material_saving!==false,customModels:f.custom_models!==false};
+ }
+ function usageFor(u,features,now){
+  if(features.dailyGenerations===null||!u||typeof u.remaining!=='number')return null;
+  if(typeof u.resets_at_ts==='number'&&now>=u.resets_at_ts)return null;
+  return {limit:typeof u.limit==='number'?u.limit:features.dailyGenerations,remaining:u.remaining,resetsAtTs:u.resets_at_ts||0};
+ }
+ /* Returns null when the action may proceed, else {feature,message} for the paid feature it needs. Never blocks FREE_ACTIONS. */
+ function featureBlock(action,state,settings){
+  var f=state&&typeof state==='object'?state.features:null;
+  if(!f||FREE_ACTIONS.indexOf(action)>=0)return null;
+  if(!f.customModels&&CUSTOM_MODEL_ACTIONS.indexOf(action)>=0)return {feature:'custom_models',message:FEATURE_MESSAGES.custom_models};
+  if(!f.materialSaving&&MATERIAL_ACTIONS.indexOf(action)>=0&&settings&&settings.mode==='material')return {feature:'material_saving',message:FEATURE_MESSAGES.material_saving};
+  return null;
+ }
+ function makeRequestId(random){return b64uEncode((random||function(n){return nacl.randomBytes(n);})(18));}
+
  /* ---- state machine ---- */
  function evaluateState(stored,now,pinnedKeys){
-  var s=stored||{},res={state:'not_activated',reason:'',message:'',until:0,plan:'',planName:'',licenseExpiresAt:0,maxDevices:(s.license&&s.license.max_devices)||0,lastCheckAt:s.last_renew_ok_at||0,keyLast4:s.key_last4||'',label:s.label||'',renewDue:false},v,p,info,floorLocal,floorServer,until;
+  var s=stored||{},res={state:'not_activated',reason:'',message:'',until:0,plan:'',planName:'',features:normalizeFeatures(null),usage:null,licenseExpiresAt:0,maxDevices:(s.license&&s.license.max_devices)||0,lastCheckAt:s.last_renew_ok_at||0,keyLast4:s.key_last4||'',label:s.label||'',renewDue:false},v,p,info,floorLocal,floorServer,until;
   function done(state,reason){res.state=state;res.reason=reason||'';res.message=stateMessage(state,{reason:res.reason,until:res.until,hasLease:!!s.lease});return res;}
   if(!s.lease){
    if(s.denied)return done(s.denied==='license_expired'?'expired':'invalid',s.denied);
@@ -130,7 +166,8 @@
   v=verifyLease(s.lease,pinnedKeys,devId,now);
   if(!v.payload)return done('invalid',v.reason==='device_mismatch'?'device_mismatch':'bad_lease_signature');
   p=v.payload;
-  res.plan=p.plan||'';res.planName=(s.license&&s.license.plan_name)||p.plan||'';res.licenseExpiresAt=p.license_expires_at;
+  res.plan=p.plan||'';res.planName=p.plan==='free'?'Gratis':(s.license&&s.license.plan_name)||p.plan||'';
+  res.features=normalizeFeatures(p);res.usage=usageFor(s.usage,res.features,now);res.licenseExpiresAt=p.license_expires_at;
   until=Math.min(p.lease_expires_at,p.license_expires_at);res.until=until;
   floorLocal=(s.last_local_time||0)-LOCAL_TOLERANCE;
   floorServer=Math.max(p.issued_at||0,s.last_seen_server_time||0)-SERVER_TOLERANCE;
@@ -176,11 +213,13 @@
   function rec(){return readRecord(storage)||{v:1};}
   function save(r){r.device={pub:device.pub,secret:b64uEncode(device.secretKey)};writeRecord(storage,r);}
   function now(){return Math.floor(clock());}
-  function clearLease(r,denied){delete r.lease;delete r.activation_id;delete r.license;delete r.key_last4;delete r.last_renew_ok_at;r.denied=denied||null;}
-  function send(method,path,payload,cb,reportTransport){
-   var body=payload===null?'':JSON.stringify(payload),ts=now(),headers=signRequest(device,method,path,body,ts,hex(random(16)));
+  function clearLease(r,denied){delete r.usage;delete r.lease;delete r.activation_id;delete r.license;delete r.key_last4;delete r.last_renew_ok_at;r.denied=denied||null;}
+  function send(method,path,payload,cb,reportTransport,query){
+   var body=payload===null?'':JSON.stringify(payload),ts=now(),headers=signRequest(device,method,path,body,ts,hex(random(16))),req;
    headers['Content-Type']='application/json';
-   transport.send({method:method,path:path,headers:headers,body:body},function(err,res){
+   req={method:method,path:path,headers:headers,body:body};
+   if(query)req.query=query;/* the signature covers the path only, never the query string */
+   transport.send(req,function(err,res){
     var out=classify(err,res);
     if(reportTransport&&out.kind!=='ok')cb(out,transportOutcome(err,res));
     else cb(out);
@@ -202,6 +241,25 @@
    var res={ok:false,code:out.code,message:messageFor(out.code,out.error)};
    if(out.code==='device_limit_reached'){res.devices=out.error.devices||[];res.maxDevices=out.error.max_devices;}
    return res;
+  }
+  function storeUsage(d,mutation){
+   if(mutation)usageVersion++;
+   var r=rec();
+   if(!d||typeof d.remaining!=='number')return;
+   r.usage={limit:typeof d.limit==='number'?d.limit:undefined,remaining:d.remaining,resets_at_ts:typeof d.resets_at_ts==='number'?d.resets_at_ts:0};
+   save(r);
+  }
+  var usageVersion=0;/* bumped only by a completed consume/refund (not by status writes) so a status snapshot that started earlier can be dropped */
+  var consumeInFlight=false;/* in memory only: two overlapping consumes must never share a request id */
+  var PENDING_CONSUME_TTL=600;/* matches the server's refund window: an unanswered consume is reconciled for this long */
+  function limitedNow(){
+   var r=rec(),st=evaluateState(r,now(),pinned);
+   return !!(r.activation_id&&r.lease&&(st.state==='valid'||st.state==='valid_offline')&&st.features.dailyGenerations!==null);
+  }
+  function usageResult(d,extra){
+   var o={ok:true,unlimited:false,limit:d.limit,remaining:d.remaining},k;
+   for(k in extra)if(Object.prototype.hasOwnProperty.call(extra,k))o[k]=extra[k];
+   return o;
   }
   var client={
    getDevice:function(){return device;},
@@ -249,6 +307,59 @@
      save(r2);cb(failResult(out));
     });
    },
+   isLimited:function(){return limitedNow();},
+   /* Quota for plans with a daily generation limit. Unlimited plans never reach the network. */
+   consumeGeneration:function(cb){
+    var r=rec(),id,limit,pend;
+    if(!limitedNow()){cb({ok:true,unlimited:true});return;}
+    if(consumeInFlight){cb({ok:false,code:'consume_in_progress',message:MESSAGES.consume_in_progress});return;}
+    limit=evaluateState(r,now(),pinned).features.dailyGenerations;
+    consumeInFlight=true;
+    pend=r.pending_consume;/* a stored id only survives an uncertain outcome (lost answer or reload): replay it */
+    if(pend&&pend.activation_id===r.activation_id&&now()-pend.at>=0&&now()-pend.at<=PENDING_CONSUME_TTL)id=pend.request_id;/* the earlier answer was lost: replay it, never consume twice */
+    else{id=makeRequestId(random);r.pending_consume={activation_id:r.activation_id,request_id:id,at:now()};save(r);}
+    send('POST','/v1/usage/consume',{activation_id:r.activation_id,request_id:id,action:GENERATE_ACTION},function(out){
+     var d,res,r2;
+     consumeInFlight=false;
+     if(out.kind!=='unavailable'){r2=rec();if(r2.pending_consume){delete r2.pending_consume;save(r2);}}/* definitive answer: nothing left to reconcile */
+     if(out.kind==='ok'){
+      d=out.data;
+      if(d.unlimited===true){cb({ok:true,unlimited:true,requestId:id});return;}
+      if(d.allowed===false||typeof d.remaining!=='number'){cb({ok:false,code:'service_unavailable',message:MESSAGES.free_needs_internet});return;}
+      storeUsage(d,true);cb(usageResult(d,{requestId:id}));return;
+     }
+     if(out.kind==='unavailable'){cb({ok:false,code:'service_unavailable',message:MESSAGES.free_needs_internet});return;}
+     if(out.code==='daily_limit_reached'){
+      storeUsage({limit:out.error.limit,remaining:0,resets_at_ts:out.error.resets_at_ts},true);
+      cb({ok:false,code:out.code,limit:out.error.limit||limit,remaining:0,message:dailyLimitMessage(out.error.limit||limit)});return;
+     }
+     res=failResult(out);cb(res);/* no lease or state change: renew owns license state */
+    });
+   },
+   refundGeneration:function(requestId,cb){
+    var r=rec(),st=evaluateState(r,now(),pinned);
+    /* A refund undoes an earlier reservation, so it does not need a currently valid lease: only skip it when there is nothing to refund. */
+    if(!r.activation_id||((st.state==='valid'||st.state==='valid_offline')&&st.features.dailyGenerations===null)){cb({ok:true,unlimited:true});return;}
+    send('POST','/v1/usage/refund',{activation_id:r.activation_id,request_id:requestId},function(out){
+     if(out.kind==='ok'){
+      if(out.data.unlimited===true){cb({ok:true,unlimited:true});return;}
+      storeUsage(out.data,true);cb(usageResult(out.data,{refunded:out.data.refunded===true}));return;
+     }
+     cb(failResult(out));
+    });
+   },
+   refreshUsage:function(cb){
+    var r=rec(),version=usageVersion;
+    if(!limitedNow()){cb({ok:true,unlimited:true});return;}
+    send('GET','/v1/status',null,function(out){
+     var u=out.kind==='ok'?out.data.usage:null,cur;
+     if(out.kind==='ok'&&u&&typeof u.remaining==='number'){
+      if(version!==usageVersion){cur=rec().usage;if(cur){cb(usageResult(cur,{}));return;}}/* a consume/refund finished meanwhile: this snapshot is older */
+      storeUsage(u);cb(usageResult(u,{}));return;
+     }
+     cb(out.kind==='ok'?{ok:false,code:'bad_request',message:messageFor('bad_request')}:failResult(out));
+    },false,'?activation_id='+encodeURIComponent(r.activation_id));
+   },
    renewIfDue:function(force,cb){
     if(!force&&!client.shouldRenew()){cb({ok:true,skipped:true,status:client.status()});return;}
     client.renew(cb);
@@ -272,7 +383,7 @@
    var done=false,xhr=new XMLHttpRequest(),k;
    function finish(err,res){if(done)return;done=true;cb(err,res);}
    try{
-    xhr.open(req.method,baseUrl+req.path,true);xhr.timeout=timeoutMs||15000;
+    xhr.open(req.method,baseUrl+req.path+(req.query||''),true);xhr.timeout=timeoutMs||15000;
     for(k in req.headers)if(Object.prototype.hasOwnProperty.call(req.headers,k))xhr.setRequestHeader(k,req.headers[k]);
     xhr.onload=function(){
      if(req.statusOnly)finish(null,{status:xhr.status});
@@ -300,6 +411,7 @@
   b64uEncode:b64uEncode,b64uDecode:b64uDecode,deviceIdFor:deviceIdFor,canonicalString:canonicalString,signMessage:signMessage,signRequest:signRequest,
   getOrCreateDevice:getOrCreateDevice,verifyLease:verifyLease,evaluateState:evaluateState,isActionAllowed:isActionAllowed,blockedMessage:blockedMessage,
   messageFor:messageFor,formatDate:formatDate,classify:classify,createClient:createClient,createXhrTransport:createXhrTransport,createLocalStorage:createLocalStorage,
-  FREE_ACTIONS:FREE_ACTIONS
+  FREE_ACTIONS:FREE_ACTIONS,featureBlock:featureBlock,normalizeFeatures:normalizeFeatures,makeRequestId:makeRequestId,dailyLimitMessage:dailyLimitMessage,
+  PLANS_URL:PLANS_URL,FEATURE_MESSAGES:FEATURE_MESSAGES,MATERIAL_ACTIONS:MATERIAL_ACTIONS,CUSTOM_MODEL_ACTIONS:CUSTOM_MODEL_ACTIONS
  };
 }));

@@ -29,6 +29,21 @@ class ActivationRef(BaseModel):
     activation_id: str = Field(min_length=4, max_length=64)
 
 
+class UsageBody(ActivationRef):
+    request_id: str = Field(pattern=r"^[A-Za-z0-9_-]{16,64}$")
+
+
+class ConsumeBody(UsageBody):
+    action: str
+
+    @field_validator("action")
+    @classmethod
+    def _action(cls, v):
+        if v not in service.USAGE_ACTIONS:
+            raise ValueError("unknown action")
+        return v
+
+
 def parse(model, body: bytes):
     try:
         return model.model_validate_json(body)
@@ -103,6 +118,26 @@ def register(app: FastAPI) -> None:
             ref = parse(ActivationRef, raw)
             return proofed(request, raw, lambda conn, now, ts, dev: service.deactivate(
                 conn, now, dev, ref.activation_id))
+        return await run_in_threadpool(run)
+
+    @app.post("/v1/usage/consume")
+    async def usage_consume(request: Request):
+        raw = await request.body()
+
+        def run():
+            req = parse(ConsumeBody, raw)
+            return proofed(request, raw, lambda conn, now, ts, dev: service.consume_usage(
+                conn, now, dev, req.activation_id, req.request_id, req.action))
+        return await run_in_threadpool(run)
+
+    @app.post("/v1/usage/refund")
+    async def usage_refund(request: Request):
+        raw = await request.body()
+
+        def run():
+            req = parse(UsageBody, raw)
+            return proofed(request, raw, lambda conn, now, ts, dev: service.refund_usage(
+                conn, now, dev, req.activation_id, req.request_id))
         return await run_in_threadpool(run)
 
     @app.get("/v1/status")

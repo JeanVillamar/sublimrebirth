@@ -42,9 +42,11 @@
    }
   },true);
  }
+ var labelDesignTarget=null,labelFonts=[],labelMissingFont='',labelLayoutOriginal=false,labelLoading=true,labelStatusQueued=false;
+ var labelInputs=['labelLayout','labelBackground','labelBackgroundColor','labelTextColor','labelFontFamily','labelFontStyle'];
  var license=window.SFLicenseUI&&window.SFLicense&&window.SFLicenseConfig?window.SFLicenseUI.create({document:document,window:window,license:window.SFLicense,config:window.SFLicenseConfig,showModule:function(){showModule('license');},onStatus:updateLicenseNavigation}):null;
  function notice(id,message,kind,title){var node=el(id);if(!message){node.textContent='';node.className='';return;}kind=kind||'info';node.className='notice '+kind;node.textContent=(title||{info:'Información',success:'Correcto',warning:'Atención',error:'Error'}[kind])+'\n'+message;}
- function feedback(message,kind){kind=typeof kind==='boolean'?(kind?'error':'info'):kind;
+ function feedback(message,kind,upsell){el('feedbackPlans').hidden=!upsell;kind=typeof kind==='boolean'?(kind?'error':'info'):kind;
   if(labelAction(activeAction)){notice('labelDesignMessage',message,kind);el('feedback').hidden=activeModule==='label';if(activeModule!=='label')notice('feedback',message,kind);return;}
   var shortSuccess={useModel:'Modelo aplicado. Guarda tu AI para conservarlo.',saveModel:'Modelo guardado y aplicado.',captureModel:'Contorno registrado.'};if(kind==='success'&&shortSuccess[activeAction])message=shortSuccess[activeAction];notice('feedback',message,kind);
   var inlineVisible=activeRole&&activeModule===(activeRole==='garmentLogo'?'label':'template');
@@ -52,8 +54,6 @@
   if(activeRole){var inline=kind==='success'&&activeAction==='assign'?'Vinculado correctamente.':kind==='success'&&activeAction==='clear'?'Vínculo retirado.':message;notice('message-'+activeRole,inline,kind);var node=el('message-'+activeRole);if(inlineVisible&&node.getBoundingClientRect&&node.scrollIntoView){var box=node.getBoundingClientRect();if(box.bottom>window.innerHeight||box.top<0)node.scrollIntoView(false);}}}
  function resultKind(result){if(!result.ok)return 'error';var checks=[result.preflight,result.validation,result.order,result.previewReport];for(var i=0;i<checks.length;i++)if(checks[i]&&checks[i].warnings&&checks[i].warnings.length)return 'warning';return 'success';}
  function quantity(n,one,many){return n+' '+(n===1?one:many);}
- var labelDesignTarget=null,labelFonts=[],labelMissingFont='',labelLayoutOriginal=false,labelLoading=true,labelStatusQueued=false;
- var labelInputs=['labelLayout','labelBackground','labelBackgroundColor','labelTextColor','labelFontFamily','labelFontStyle'];
  function validHex(value){return /^#[0-9A-F]{6}$/i.test(value);}
  function labelOption(select,value,title){var option=document.createElement('option');option.value=value;option.textContent=title;select.appendChild(option);}
  function labelSelect(id,placeholder){var select=el(id);while(select.firstChild)select.removeChild(select.firstChild);labelOption(select,'',placeholder);return select;}
@@ -123,7 +123,13 @@
    if(activeModule==='label'&&!licenseLocked)call('labelDesignStatus');
   }
  }
- function controls(){Array.prototype.forEach.call(document.querySelectorAll('button'),function(b){if(b.className==='help-button'||(b.id&&(b.id.indexOf('nav-')===0||b.id.indexOf('lic')===0)))return;if(b.disabled!==busy)b.disabled=busy;});Array.prototype.forEach.call(document.querySelectorAll('input,select'),function(b){b.disabled=busy&&b.className==='player-field';});el('saveModel').disabled=busy||!hasModelDraft;el('cancelModelEdit').disabled=busy||!hasModelDraft;el('generateOrder').disabled=busy||!reviewed||!el('confirmOrder').checked;el('generateOrder').textContent=busy&&activeAction==='generateOrder'?'Generando uniformes…':'Generar uniformes con diseño';el('reviewOrder').textContent=busy&&activeAction==='reviewOrder'?'Revisando datos…':'Revisar datos y distribución';el('preview').textContent=busy&&activeAction==='preview'?'Creando vista previa…':'Aplicar diseño y previsualizar';labelControls();}
+ function controls(){Array.prototype.forEach.call(document.querySelectorAll('button'),function(b){if(b.className==='help-button'||(b.id&&(b.id.indexOf('nav-')===0||b.id.indexOf('lic')===0)))return;if(b.disabled!==busy)b.disabled=busy;});Array.prototype.forEach.call(document.querySelectorAll('input,select'),function(b){b.disabled=busy&&b.className==='player-field';});el('saveModel').disabled=busy||!hasModelDraft;el('cancelModelEdit').disabled=busy||!hasModelDraft;el('generateOrder').disabled=busy||!reviewed||!el('confirmOrder').checked;el('generateOrder').textContent=busy&&activeAction==='generateOrder'?'Generando uniformes…':'Generar uniformes con diseño';el('reviewOrder').textContent=busy&&activeAction==='reviewOrder'?'Revisando datos…':'Revisar datos y distribución';el('preview').textContent=busy&&activeAction==='preview'?'Creando vista previa…':'Aplicar diseño y previsualizar';labelControls();featureControls();}
+ function featureControls(){
+  var f=license&&license.features?license.features():{materialSaving:true,customModels:true},mode=el('mode');
+  el('modeMaterial').disabled=!f.materialSaving;if(!f.materialSaving&&mode.value==='material')mode.value='fast';
+  ['newModel','captureModel','importModel','editModel'].forEach(function(id){if(!f.customModels){el(id).disabled=true;el(id).title='Disponible en los planes Individual y Taller';}else if(el(id).title)el(id).title='';});
+  if(!f.customModels)el('saveModel').disabled=true;
+ }
  function showModule(name){
   if(licenseLocked)name='license';
   modules.forEach(function(id){el('module-'+id).hidden=id!==name;el('nav-'+id).setAttribute('aria-pressed',id===name?'true':'false');});
@@ -133,6 +139,7 @@
   }
  }
  function updateLicenseNavigation(st){
+  controls();
   licenseLocked=st.state!=='valid'&&st.state!=='valid_offline';
   el('licenseRequired').hidden=!licenseLocked;
   el('freeTemplateActions').hidden=!licenseLocked;
@@ -222,11 +229,22 @@
   updateGarmentLabel(state.garmentLabel);
  }
  function call(action,role,modelSelection){
-  if(busy)return;if(license&&!license.allow(action)){activeAction=null;activeRole=null;feedback(license.blocked(),'warning');return;}activeAction=action;activeRole=action==='assign'||action==='clear'||action==='select'||action==='importLogo'?role:null;var bridge=window.__adobe_cep__;
+  if(busy)return;if(license&&!license.allow(action)){activeAction=null;activeRole=null;feedback(license.blocked(),'warning');return;}
+  var upsell=license&&license.featureBlock?license.featureBlock(action,{mode:el('mode').value}):'';if(upsell){activeAction=null;activeRole=null;feedback(upsell,'warning',true);return;}activeAction=action;activeRole=action==='assign'||action==='clear'||action==='select'||action==='importLogo'?role:null;var bridge=window.__adobe_cep__;
   if(action==='labelDesignStatus')notice('labelDesignMessage','');
   if(!bridge){labelLoading=false;feedback('Abre este panel desde Ventana > Extensiones en Illustrator.',true);controls();return;}
   var extensionRoot;try{extensionRoot=window.SFPaths.localPath(bridge.getSystemPath('extension'));}catch(e){labelLoading=false;feedback('No se pudo localizar la extensión: '+e.message,true);controls();return;}
   var config=null;try{if(action==='applyLabelDesign'){var design=labelValues();if(labelIssue(design))return;config={labelDesign:design,labelDesignTarget:labelDesignTarget};}if(action==='reviewOrder'||action==='generateOrder'){config=settings();config.orderText=window.SFOrderDraft.serialize(orderRows);config.orderName=orderName;if(action==='generateOrder')config.batchIndex=Number(el('orderBatch').value)||0;}if(action==='newModel'||action==='captureModel'||action==='saveModel'||action==='removeModelSize'||action==='removeModelPiece')config={modelName:el('modelName').value,modelSize:el('modelSize').value,modelKey:el('modelKey').value,modelRotation:el('modelRotation').value};if(modelSelection)for(var key in modelSelection)if(modelSelection.hasOwnProperty(key))config[key]=modelSelection[key];}catch(e){feedback(e.message,true);return;}
+  if(action==='generateOrder'&&license&&license.limited()){
+   busy=true;controls();feedback('Comprobando tus generaciones gratis de hoy…',false);
+   license.consume(function(quota){
+    if(!quota.ok){busy=false;finishControls();feedback(quota.message,'warning',true);return;}
+    toHost(quota.requestId||'');
+   });
+   return;
+  }
+  toHost('');
+  function toHost(refundId){
   if(action==='saveModel'||action==='useModel'||action==='defaultModel'||action==='importModel')invalidate();
   if(action==='loadCsv'||action==='restoreJob'||action==='open'||action==='assign'||action==='clear'||action==='preview'||action==='protect'||action==='unprotect')invalidate();
   if(action==='reviewOrder'){reviewed=false;el('batchControls').hidden=true;el('orderSummary').textContent='';notice('preflight','Comprobando datos, recursos y distribución…','info','Revisión en curso');feedback('Revisando datos y distribución, sin generar uniformes.',false);}
@@ -244,6 +262,7 @@
   try{bridge.evalScript('SFPanel.dispatch('+JSON.stringify(action)+','+JSON.stringify(role||'')+','+JSON.stringify(extensionRoot)+','+JSON.stringify(config)+')',function(raw){
    if(token!==requestId)return;
    clearTimeout(timer);busy=false;
+   if(refundId&&!generatedOk(raw))license.refund(refundId);
    if(labelAction(action)){
     labelLoading=labelStatusQueued;
     try{
@@ -265,8 +284,10 @@
    }
    try{var inspection=JSON.parse(raw);if(action==='reviewOrder'&&startRevision!==revision)notice('preflight','Los valores cambiaron durante la revisión. Vuelve a revisar.','warning','Revisión pendiente');else if(inspection.preflight){var issues=inspection.preflight;notice('preflight',issues.errors.concat(issues.warnings).join('\n')||'Datos, recursos y distribución correctos.',issues.errors.length?'error':issues.warnings.length?'warning':'success',issues.errors.length?'Corrige estos problemas':issues.warnings.length?'Revisión con advertencias':'Revisión correcta');}else if(action==='reviewOrder'&&!inspection.ok)notice('preflight',inspection.message||'No se pudo completar la revisión.','error','Revisión incompleta');else if(action==='generateOrder'){if(inspection.generated)notice('preflight',startRevision===revision?'Revisa el resultado en Illustrator y guárdalo desde Archivo > Guardar como.':'El resultado usa los ajustes anteriores. Vuelve a revisar para generar con los nuevos valores.',startRevision===revision?'success':'warning',startRevision===revision?'Pedido generado':'Ajustes cambiados');else if(!inspection.ok)notice('preflight',inspection.message||'No se pudo completar la generación.','error','Generación incompleta');}}catch(ignored){}
    try{var result=JSON.parse(raw);showModels(result);receiveSizes(result.orderSizes);if(pendingAdd&&action==='orderStatus'){pendingAdd=false;if(result.ok)addPlayer();}if(result.state)update(result.state);if(result.garmentLabel)updateGarmentLabel(result.garmentLabel);if(action==='importLogo'&&result.ok)invalidate();if(result.order&&!(action==='reviewOrder'&&startRevision!==revision))showOrder(result.order,result.csvName);if(result.settings){if(result.settings.replacement&&result.order){var originalRows=result.order.editableRows||result.order.rows,normalized=window.SFOrderDraft.identify(originalRows);for(var ri=0;ri<originalRows.length;ri++)if(originalRows[ri].row===result.settings.replacement.row){result.settings.replacement.row=normalized[ri].row;break;}}applySettings(result.settings);rememberSettings();showModule('order');}if(result.reviewed&&startRevision===revision){reviewed=true;if(!showBatchPlan(result.summary))el('orderSummary').textContent=(result.summary.replacement?'Reposición · ':'')+quantity(result.summary.uniforms,'uniforme','uniformes')+' · '+quantity(result.summary.pieces,'pieza','piezas')+' · '+quantity(result.summary.pages,'mesa','mesas')+' en un archivo.';}if(result.generated)el('returnFromOrder').hidden=false;if(action==='return'&&result.ok)el('returnFromOrder').hidden=true;if(result.generated&&startRevision!==revision)feedback('El pedido se generó con los valores anteriores y sigue abierto. Puedes guardarlo desde Archivo > Guardar como, o volver a la plantilla y generar con los nuevos valores.',true);else if(result.reviewed&&startRevision!==revision)feedback('Cambiaste los valores mientras se revisaba. Pulsa Revisar pedido otra vez.',true);else if(result.message)feedback(result.message,action==='return'&&result.saveConfirmed===false?'warning':resultKind(result));else if(!result.ok)feedback('No se pudo completar la operación.',true);}catch(e){reviewed=false;feedback('No se pudo conectar con el panel de Illustrator. Pulsa Actualizar para reintentar.',true);}finishControls();
-  });}catch(e){clearTimeout(timer);requestId++;busy=false;if(labelAction(action))labelLoading=false;else reviewed=false;feedback('La conexión con Illustrator falló: '+e.message+'. Pulsa Actualizar para reintentar.',true);finishControls();}
+  });}catch(e){clearTimeout(timer);requestId++;busy=false;if(labelAction(action))labelLoading=false;else reviewed=false;if(refundId)license.refund(refundId);feedback('La conexión con Illustrator falló: '+e.message+'. Pulsa Actualizar para reintentar.',true);finishControls();}
+  }
  }
+ function generatedOk(raw){try{return JSON.parse(raw).generated===true;}catch(e){return false;}}
  renderRows('sections',sections.slice(0,4));renderRows('optionalSections',sections.slice(4));renderRows('fields',fields);renderRows('garmentLabel',garmentLabel);
  modules.forEach(function(id){el('nav-'+id).onclick=function(){
   if(license)license.refresh();
@@ -292,6 +313,7 @@
   });
  });
  el('importLogo').onclick=function(){call('importLogo','garmentLogo');};
+ el('feedbackPlans').onclick=function(){if(license)license.openPlans();};
  ['validate','save','open'].forEach(function(id){el(id).onclick=el('free-'+id).onclick=function(){call(id);};});
  ['protect','unprotect'].forEach(function(id){el(id).onclick=function(){call(id);};});
  el('preview').onclick=function(){call('preview',el('size').value);};el('return').onclick=function(){call('return');};

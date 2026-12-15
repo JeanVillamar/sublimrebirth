@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
+from ..licenses import anonymous_email
 from . import queries, web
 
 
@@ -27,7 +28,7 @@ def register(app: FastAPI) -> None:
         if c is None:
             raise HTTPException(404)
         return web.render(request, "customer_detail.html", c=c, rows=queries.customer_licenses(conn, customer_id),
-                          msg=web.flash(request))
+                          msg=web.flash(request), anonymized=c["email"] == anonymous_email(customer_id))
 
     @app.get("/licenses", response_class=HTMLResponse)
     def licenses(request: Request, status: str = "", q: str = "", page: str = "1",

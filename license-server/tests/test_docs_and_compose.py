@@ -109,3 +109,51 @@ def test_docs_point_to_admin_web_guide():
     assert "ADMIN-WEB.md" in read("README.md")
     assert "ADMIN-WEB.md" in read("docs", "DEPLOY-SRV01-PLAN.md")
     assert "ADMIN-WEB.md" in read("docs", "DEPLOY.md")
+
+
+# ---- downloads / payments wiring -----------------------------------------------------------------------
+def test_api_mounts_downloads_read_only_and_srv01_wires_secrets_by_path_only():
+    assert "license_downloads:/srv/downloads:ro" in service_block(read("docker-compose.yml"), "api")
+    t = read("docker-compose.srv01.yml")
+    api = service_block(t, "api")
+    assert "/opt/kuskatech/clients/subliflow-license/downloads:/srv/downloads:ro" in api
+    for secret in ("download_link_secret", "polar_webhook_secret", "polar_product_map"):
+        assert secret in api and re.search(rf"^  {secret}:\n    file: /etc/subliflow-license/", t, re.M)
+    assert "DOWNLOAD_LINK_SECRET_FILE: /run/secrets/download_link_secret" in api
+    assert "polar_webhook_secret" not in service_block(t, "admin-web") and "whsec_" not in t
+
+
+def test_srv01_admin_cli_disables_polar_it_has_no_secrets_for():
+    # admin shares api.env (POLAR_ENABLED=true) but gets no Polar secrets; without the override every admin
+    # command (backup, anonymize, ...) dies with "POLAR_ENABLED=true requires POLAR_WEBHOOK_SECRET_FILE".
+    admin = service_block(read("docker-compose.srv01.yml"), "admin")
+    assert "env_file: [/etc/subliflow-license/api.env]" in admin
+    assert re.search(r'^\s+POLAR_ENABLED: "false"$', admin, re.M)
+    assert "polar_webhook_secret" not in admin
+
+def test_pagos_guide_is_spanish_complete_and_has_no_secrets():
+    d = read("docs", "PAGOS.md")
+    for needle in ("sandbox.polar.sh", "https://licencias.sublimrebirth.com/v1/webhooks/polar",
+                   "https://sublimrebirth.com/gracias?checkout_id={CHECKOUT_ID}", "read -rs", "POLAR_PRODUCT_MAP",
+                   "downloads.json", "/etc/subliflow-license/polar-webhook-secret", "NO ejecutado", "already_registered"):
+        assert needle in d, needle
+    assert "PAGOS.md" in read("README.md") and not re.search(r"whsec_[A-Za-z0-9+/=]{10,}|[0-9a-f]{40,}", d)
+
+
+def test_docs_cover_period_source_refund_protocol_and_anonymize():
+    pagos, web = read("docs", "PAGOS.md"), read("docs", "ADMIN-WEB.md").lower()
+    for needle in ("recurring_interval", "polar.period_mismatch", "Protocolo de reembolso", "customers anonymize"):
+        assert needle in pagos, needle
+    for needle in ("anonimizar cliente", "no se puede deshacer", "customers anonymize", "pagos se conservan"):
+        assert needle in web, needle
+
+
+def test_pagos_commands_are_runnable_as_written():
+    pagos = read("docs", "PAGOS.md")
+    assert "python -m app.admin" not in pagos  # the host has neither the pepper nor the production database
+    assert "docker compose run --rm admin customers anonymize" in pagos
+    assert "(\n  cd /opt/kuskatech/clients/subliflow-license/downloads" in pagos  # subshell: cd must not leak
+    assert 'logs --since "$RESTARTED_AT" api' in pagos and "RESTARTED_AT=$(date -u" in pagos
+    assert 'grep -Ei "no downloads manifest|installer is not servable|does not match its manifest"' in pagos
+    assert '"installer|downloads|manifest"' not in pagos  # the broad word would match healthy startup lines
+    assert '"previous"' in pagos  # keep the previous installer entry while outstanding links live

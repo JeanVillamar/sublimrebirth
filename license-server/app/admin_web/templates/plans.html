@@ -4,7 +4,10 @@
 <h1>Planes</h1>
 <p class="muted">Los planes se definen en el servidor; aquí solo se consultan.</p>
 <div class="scroll"><table>
-  <tr><th>Código</th><th>Nombre</th><th>Computadoras permitidas</th></tr>
-  {% for p in rows %}<tr><td>{{ p.code }}</td><td>{{ p.name }}</td><td>{{ p.max_devices }} dispositivos</td></tr>{% endfor %}
+  <tr><th>Código</th><th>Nombre</th><th>Computadoras permitidas</th><th>Generaciones al día</th><th>Ahorro de material</th><th>Modelos propios</th></tr>
+  {% for p in rows %}<tr><td>{{ p.code }}</td><td>{{ p.name }}</td><td>{{ p.max_devices }} dispositivos</td>
+    {% set f = p.features_json|fromjson %}
+    <td>{% set dg = f.get("daily_generations") %}{% if dg is none %}Ilimitadas{% else %}{{ dg }} por día{% endif %}</td>
+    <td>{{ "Sí" if f.get("material_saving") else "No" }}</td><td>{{ "Sí" if f.get("custom_models") else "No" }}</td></tr>{% endfor %}
 </table></div>
 {% endblock %}

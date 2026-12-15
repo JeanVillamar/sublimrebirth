@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .. import licenses
+from ..licenses import anonymous_email
 from ..licenses import AdminError
 from . import queries, web
 
@@ -71,6 +72,37 @@ def register(app: FastAPI) -> None:
         cid = licenses.add_customer(conn, values["name"], values["email"], request.app.state.clock(), web.actor(login))
         return _redirect(f"/customers/{cid}?msg=customer_added")
 
+    # ---- anonymize customer (privacy deletion request) ------------------------------------------------
+    def _customer_or_404(conn, customer_id):
+        c = queries.customer(conn, customer_id)
+        if c is None:
+            raise HTTPException(404)
+        return c
+
+    @app.get("/customers/{customer_id:int}/anonymize", response_class=HTMLResponse)
+    def anonymize_form(customer_id: int, request: Request, _l: str = Depends(web.require_session),
+                       conn=Depends(web.get_conn)):
+        c = _customer_or_404(conn, customer_id)
+        if c["email"] == anonymous_email(customer_id):
+            return _redirect(f"/customers/{customer_id}?msg=already_anonymized")
+        return web.render(request, "confirm_anonymize.html", c=c, errors={})
+
+    @app.post("/customers/{customer_id:int}/anonymize")
+    def anonymize_submit(customer_id: int, request: Request, login: str = Depends(web.require_csrf),
+                         conn=Depends(web.get_conn)):
+        c = _customer_or_404(conn, customer_id)
+        if c["email"] == anonymous_email(customer_id):
+            return _redirect(f"/customers/{customer_id}?msg=already_anonymized")
+        if request.state.form.get("understand") != "on":
+            return web.render(request, "confirm_anonymize.html", 422, c=c,
+                              errors={"understand": "Marca la casilla para confirmar que entiendes que es definitivo."})
+        try:
+            result = licenses.anonymize_customer(conn, customer_id, request.app.state.clock(), web.actor(login))
+        except AdminError:
+            return _redirect(f"/customers/{customer_id}?msg=invalid_state")
+        flash = "anonymized" if result["status"] == "anonymized" else "already_anonymized"
+        return _redirect(f"/customers/{customer_id}?msg={flash}")
+
     # ---- issue license ------------------------------------------------------------------------------------
     def _issue_ctx(conn, request, values, errors, token):
         return dict(values=values, errors=errors, token=token, customers=queries.customers(conn),
@@ -107,6 +139,8 @@ def register(app: FastAPI) -> None:
                 expires = _end_of_day(values["expires"])
                 if expires is None or expires <= now:
                     errors["expires"] = "Escribe una fecha futura válida (año-mes-día)."
+            elif values["plan"] == licenses.FREE_PLAN_CODE:
+                expires = now + licenses.FREE_LICENSE_SECONDS
             else:
                 expires = now + licenses.PERIOD_SECONDS[values["period"]]
         if errors:

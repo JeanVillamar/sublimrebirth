@@ -26,7 +26,8 @@ from app import signing
 DENY_CODES = {"license_revoked", "license_suspended", "license_expired", "activation_not_found", "invalid_license"}
 # Well-formed but transient / clock related: keep the local lease, tell the user.
 RETRY_CODES = {"stale_timestamp", "clock_rollback_detected", "replayed_nonce", "rate_limited", "invalid_signature",
-               "bad_request", "device_limit_reached"}
+               "bad_request", "device_limit_reached", "daily_limit_reached", "refund_window_expired",
+               "request_refunded", "usage_not_found"}
 RENEW_INTERVAL = 24 * 3600
 LOCAL_TOLERANCE = 60      # seconds the local clock may step back before we call it a rollback
 SERVER_TOLERANCE = 300    # tolerated difference between device clock and server_time
@@ -170,6 +171,23 @@ class SimClient:
             for k in ("lease", "activation_id", "denied"):
                 self.store.pop(k, None)
         return kind, (err or {}).get("code")
+
+    def consume(self, action="generate", request_id=None):
+        """Spend one daily generation. Returns (kind, data, err); quota errors never invalidate the license."""
+        rid = request_id or uuid.uuid4().hex
+        self.store["last_usage_request_id"] = rid
+        kind, data, err = self._signed("POST", "/v1/usage/consume", {
+            "activation_id": self.store.get("activation_id", "x"), "request_id": rid, "action": action})
+        if kind == "error" and err["code"] in DENY_CODES:
+            self.store["denied"] = err["code"]
+        return kind, data, err
+
+    def refund(self, request_id):
+        kind, data, err = self._signed("POST", "/v1/usage/refund", {
+            "activation_id": self.store.get("activation_id", "x"), "request_id": request_id})
+        if kind == "error" and err["code"] in DENY_CODES:
+            self.store["denied"] = err["code"]
+        return kind, data, err
 
     # ---- state machine ----------------------------------------------------------------
     def evaluate(self) -> Status:

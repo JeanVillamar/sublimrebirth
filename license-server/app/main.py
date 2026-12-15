@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import time
 
-from . import db, routes
+from . import db, routes, routes_public
 from .config import Settings
 from .ratelimit import RateLimiter
 from .errors import ApiError
@@ -34,6 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     finally:
         boot.close()
     routes.register(app)
+    routes_public.register(app)
 
     @app.middleware("http")
     async def _cors(request: Request, call_next):

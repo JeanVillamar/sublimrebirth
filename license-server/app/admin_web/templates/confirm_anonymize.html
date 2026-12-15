@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error %}
+{% block title %}Anonimizar cliente{% endblock %}
+{% block body %}
+<h1>Anonimizar cliente</h1>
+<p>Cliente <strong>{{ c.name }}</strong> ({{ c.email }}). Úsalo cuando la persona pidió que borremos sus datos personales.</p>
+<p class="alert error" role="alert"><strong>Esto no se puede deshacer.</strong></p>
+<ul>
+  <li>El nombre y el correo se reemplazan por datos genéricos; no hay forma de recuperarlos desde aquí.</li>
+  <li>Todas sus licencias se <strong>revocan</strong> y las computadoras activadas se liberan. El programa deja de funcionar en su próxima renovación.</li>
+  <li>Las claves pendientes de mostrar en la página de gracias se borran.</li>
+  <li>Los pagos se <strong>conservan</strong> (monto, fecha, referencia y período) por obligaciones contables y tributarias, sin datos personales.</li>
+  <li>Si tiene una suscripción activa en Polar, cancélala allí aparte; esto no la toca.</li>
+</ul>
+<form method="post" action="/customers/{{ c.id }}/anonymize" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}">
+  <label><input type="checkbox" name="understand"> Entiendo que es definitivo y que se revocarán todas las licencias de este cliente.</label>
+  {{ field_error(errors, 'understand') }}
+  <p class="actions"><button type="submit" class="danger">Anonimizar cliente</button>
+  <a class="button" href="/customers/{{ c.id }}">Cancelar</a></p>
+</form>
+{% endblock %}
