@@ -19,6 +19,8 @@ Permite gestionar moldes editables por talla, vincular diseños y textos, introd
 | `src/data/` | Registro de ejemplo: JSON fuente y JSX generado para Illustrator. |
 | `tests/` | Pruebas automáticas con Node. |
 | `tools/` | Instalación y verificaciones nativas vigentes. |
+| `license-server/` | Servidor de licencias (FastAPI, Docker); ver su README. |
+| `landing/` | Sitio público sublimrebirth.com (Astro + Tailwind, Docker); ver `landing/README.md`. |
 | `output/`, `work/` | Archivos locales, excluidos de Git. |
 
 ## Desarrollo

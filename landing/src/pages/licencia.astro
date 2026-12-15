@@ -1,0 +1,54 @@
+---
+import Legal from "../layouts/Legal.astro";
+import { site } from "../config/site";
+const l = site.legal;
+---
+<Legal title="Licencia de software" description="Licencia de uso del plugin SublimRebirth para Adobe Illustrator: concesión, activación por computadora, restricciones y terminación.">
+  <p>Esta licencia regula el uso del software SublimRebirth. Complementa los <a href="/terminos">Términos y condiciones</a>. Al instalar, activar o usar el software aceptas esta licencia.</p>
+
+  <h2>1. Titular</h2>
+  <p>El software pertenece a <strong>{l.ownerName}</strong>, RUC <strong>{l.ruc}</strong>, {l.city} (el "titular").</p>
+
+  <h2>2. Concesión de licencia</h2>
+  <p>El software se <strong>licencia, no se vende</strong>. Mientras tu suscripción esté vigente, te concedemos una licencia limitada, no exclusiva, revocable, intransferible y sin derecho a sublicenciar para usar SublimRebirth en el número de computadoras que incluye tu plan. Necesitas tu propia licencia de Adobe Illustrator, que no está incluida.</p>
+
+  <h2>3. Activación por computadora</h2>
+  <ul>
+    <li>La licencia se activa en línea, computadora por computadora, con tu clave de licencia.</li>
+    <li>Al activar, el plugin crea en tu computadora una identidad propia (un par de claves criptográficas). Al servidor llega y se guarda la clave pública (la clave privada nunca sale de tu computadora); su huella (hash) es lo que identifica tu equipo. No se envían tus archivos.</li>
+    <li>El plugin vuelve a validar la licencia periódicamente y puede funcionar sin conexión hasta 7 días.</li>
+    <li>Si cambias de computadora, pide a soporte que libere la anterior y activa la nueva. El plan limita cuántas computadoras puedes tener activas a la vez.</li>
+  </ul>
+
+  <h2>4. Restricciones</h2>
+  <p>No puedes:</p>
+  <ul>
+    <li>copiar, modificar o crear obras derivadas del software, salvo lo que la ley permita expresamente;</li>
+    <li>descompilar, desensamblar o aplicar ingeniería inversa, salvo lo que una norma imperativa permita;</li>
+    <li>compartir, publicar, alquilar o revender tu clave de licencia o el software;</li>
+    <li>eludir, desactivar o manipular los controles de licencia (incluida la alteración del reloj del sistema);</li>
+    <li>retirar avisos de propiedad o marcas del software.</li>
+  </ul>
+
+  <h2>5. Actualizaciones</h2>
+  <p>Tu suscripción incluye las actualizaciones que publiquemos mientras esté vigente. Podemos cambiar funciones y requisitos técnicos; es tu responsabilidad verificar que tu versión de Windows e Illustrator sea compatible. Las actualizaciones pueden requerir una nueva validación de la licencia.</p>
+
+  <h2>6. Vigencia y terminación</h2>
+  <p>La licencia dura el período que hayas pagado. Termina al vencer o cancelarse la suscripción, o si la revocamos. Podemos suspender o revocar una licencia por falta de pago, fraude, uso compartido de la clave o incumplimiento de esta licencia, avisándote cuando sea posible. Si se revoca tras un reembolso o terminación, debes dejar de usar el software y puedes desinstalarlo.</p>
+  <p>Una licencia vencida, suspendida o revocada <strong>no borra tus archivos, no cierra Illustrator y no impide guardar tu trabajo existente</strong>: solo bloquea nuevas operaciones de automatización.</p>
+
+  <h2>7. Tus diseños</h2>
+  <p>Los diseños, artes, plantillas y listas de pedidos que crees o cargues siguen siendo tuyos. El plugin nunca envía diseños, imágenes, nombres de jugadores ni listas de pedidos a nuestros servidores. No reclamamos derechos sobre ellos.</p>
+
+  <h2>8. Propiedad intelectual</h2>
+  <p>El software, su código, la marca SublimRebirth y la documentación son del titular y están protegidos por la ley. Esta licencia no te transfiere ninguna propiedad sobre ellos.</p>
+
+  <h2>9. Adobe y terceros</h2>
+  <p>SublimRebirth es un desarrollo independiente y no está afiliado, patrocinado ni respaldado por Adobe Inc. Adobe e Illustrator son marcas de Adobe Inc. Otras marcas mencionadas pertenecen a sus propietarios.</p>
+
+  <h2>10. Garantía y responsabilidad</h2>
+  <p>El software se ofrece "tal cual", con las funciones descritas en el sitio y corrección razonable de errores. La limitación de responsabilidad está en los <a href="/terminos">Términos y condiciones</a>. Nada de esto limita los derechos de los consumidores reconocidos por la ley ecuatoriana.</p>
+
+  <h2>11. Ley aplicable y contacto</h2>
+  <p>Esta licencia se rige por las leyes del Ecuador. Para consultas: <a href={`mailto:${l.email}`}>{l.email}</a> o WhatsApp {l.whatsapp}.</p>
+</Legal>

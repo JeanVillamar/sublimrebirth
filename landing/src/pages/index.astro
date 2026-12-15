@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import Navbar from '../components/Navbar.astro';
+import Hero from '../components/Hero.astro';
+import Performance from '../components/Performance.astro';
+import Showcase from '../components/Showcase.astro';
+import Modes from '../components/Modes.astro';
+import Pricing from '../components/Pricing.astro';
+import Workflow from '../components/Workflow.astro';
+import Compatibility from '../components/Compatibility.astro';
+import Finale from '../components/Finale.astro';
+import Footer from '../components/Footer.astro';
+import Lightbox from '../components/Lightbox.astro';
+import Starfield from '../components/Starfield.astro';
+---
+<Base>
+  <Starfield />
+  <Navbar />
+  <div class="page-frame">
+  <main id="contenido">
+    <Hero />
+    <Performance />
+    <Showcase />
+    <Modes />
+    <Pricing />
+    <Workflow />
+    <Compatibility />
+    <Finale />
+  </main>
+  <Footer />
+  </div>
+  <Lightbox />
+</Base>
+
+<script>
+  import '../scripts/motion';
+</script>

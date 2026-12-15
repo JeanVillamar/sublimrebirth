@@ -1,0 +1,26 @@
+---
+import { site } from '../config/site';
+import Cta from './Cta.astro';
+import logoSvg from '../assets/logo.svg?raw';
+const links = [
+  { href: '#funcionalidades', label: 'Funcionalidades' },
+  { href: '#rendimiento', label: 'Rendimiento' },
+  { href: '#como-funciona', label: 'Cómo funciona' },
+  { href: '#precios', label: 'Precios' },
+];
+---
+<header class="fixed inset-x-0 top-0 z-50 mx-auto max-w-[1440px] border-b border-line bg-ink/85 backdrop-blur-sm min-[1441px]:border-x" data-nav>
+  <nav class="shell flex h-14 items-center justify-between gap-6" aria-label="Principal">
+    <a href="#top" class="flex items-center gap-3" aria-label={`${site.name}, inicio`}>
+      <span class="brand-mark h-7 text-bone" aria-hidden="true" set:html={logoSvg} />
+      <span class="display text-xl tracking-wide">{site.name}</span>
+      <span class="tag hidden sm:inline">{site.version}</span>
+    </a>
+    <ul class="hidden items-center gap-8 md:flex">
+      {links.map((l) => (
+        <li><a href={l.href} class="tag transition-colors hover:text-bone">{l.label}</a></li>
+      ))}
+    </ul>
+    <Cta class="!px-3 !py-2 !text-[0.625rem] sm:!px-4 sm:!py-2.5 sm:!text-[0.6875rem]" />
+  </nav>
+</header>

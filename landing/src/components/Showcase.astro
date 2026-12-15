@@ -1,0 +1,36 @@
+---
+import { Image } from 'astro:assets';
+import shot from '../assets/referencia1.png';
+import SectionHead from './SectionHead.astro';
+---
+<section id="funcionalidades" class="relative border-t border-line py-24 md:py-36" aria-labelledby="showcase-title">
+  <div class="shell">
+    <div class="grid gap-10 md:grid-cols-12">
+      <SectionHead id="showcase-title" class="md:col-span-8" index="03" label="El plugin" lines={['Del diseño', 'a la producción.']} outlineLast />
+      <p class="self-end text-lg leading-relaxed text-ash md:col-span-4" data-reveal>
+        Automatiza la generación y distribución de piezas textiles directamente en tu entorno de trabajo, sin depender de procesos repetitivos de organización manual.
+      </p>
+    </div>
+
+    <figure class="mt-16">
+      <div class="frame bg-ink-2 p-2 md:p-3" data-reveal="mask">
+        <button type="button" class="group relative block w-full cursor-zoom-in" data-lightbox="lb-ref1" aria-label="Ampliar captura: panel de pedidos de SublimRebirth y mesas de trabajo generadas">
+          <Image
+            src={shot}
+            widths={[800, 1200, 1600]}
+            sizes="(min-width: 1440px) 1340px, 94vw"
+            format="webp"
+            alt="Captura real de Adobe Illustrator con el panel SublimRebirth en la pestaña Pedidos: pedido generado de 10 uniformes, 40 piezas y 9 mesas, con camisetas verdes numeradas distribuidas en las mesas de trabajo."
+            loading="lazy"
+            class="block w-full"
+          />
+          <span class="tag absolute bottom-3 right-3 border border-line bg-ink-2/90 px-3 py-1.5 text-bone opacity-90 transition-opacity group-hover:opacity-100">Ampliar ⤢</span>
+        </button>
+      </div>
+      <figcaption class="mt-4 flex flex-wrap justify-between gap-2">
+        <span class="tag">Fig. 01 — Captura real · Pestaña «Pedidos»</span>
+        <span class="tag">Adobe Illustrator · 10 uniformes / 40 piezas / 9 mesas</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
