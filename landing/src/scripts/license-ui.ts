@@ -11,7 +11,7 @@ export interface LicenseData {
 const q = <T extends HTMLElement>(sel: string) => document.querySelector<T>(`[data-lr] ${sel}`);
 const show = (el: HTMLElement | null, on: boolean) => { if (el) el.hidden = !on; };
 
-const PLAN_NAMES: Record<string, string> = { free: 'Gratis', individual: 'Individual', taller: 'Taller', fabrica: 'Fábrica' };
+const PLAN_NAMES: Record<string, string> = { free: 'Gratis', individual: 'Individual', workshop: 'Taller', taller: 'Taller', fabrica: 'Fábrica' };
 export const planName = (p?: string) => (p ? PLAN_NAMES[p] ?? p.charAt(0).toUpperCase() + p.slice(1) : '—');
 export const fmtDate = (ts?: number) =>
   ts ? new Date(ts * 1000).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
