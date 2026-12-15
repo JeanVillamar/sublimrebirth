@@ -97,6 +97,17 @@ Si el hash del archivo no coincide con el manifiesto el servidor **se niega a se
 Para una nueva versión: sube el archivo nuevo, actualiza `downloads.json` y listo (no hace falta reiniciar; el hash se
 revalida cuando cambia el archivo). Los enlaces duran 24 h; se emiten al reclamar la compra y en el registro gratis.
 
+**Al publicar una versión nueva, conserva la anterior.** Un enlace firmado solo se sirve si su archivo sigue en el manifiesto.
+Mueve la entrada vieja a `"previous"` (cualquier clave con `file` y `sha256` sirve) y **deja el archivo viejo en disco al
+menos 24 h** (lo que dura el enlace); pasado ese plazo puedes quitar `previous` y borrar el archivo. Sigue valiendo la
+verificación del hash para cada entrada. Si el instalador existe pero no se puede leer, el servidor arranca igual y responde
+`503 downloads_unavailable` a esa descarga.
+
+```json
+{"latest":   {"version": "0.9.4", "file": "SublimRebirth-0.9.4-Illustrator-2023-Piloto.exe", "sha256": "...", "illustrator": "2023"},
+ "previous": {"version": "0.9.3", "file": "SublimRebirth-0.9.3-Illustrator-2023-Piloto.exe", "sha256": "...", "illustrator": "2023"}}
+```
+
 **De dónde sale el período.** En una suscripción, el período (`monthly`/`annual`) de la licencia y del pago es el
 `recurring_interval` (`month`/`year`) que Polar envía en la suscripción del pedido, no el del mapa. Si no coinciden, la
 licencia se entrega igual con el período de Polar y queda una fila `polar.period_mismatch` en la auditoría (producto, período

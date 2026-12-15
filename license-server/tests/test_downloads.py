@@ -82,3 +82,31 @@ def test_secret_falls_back_to_pepper_derivation_and_file(tmp_path):
     f.write_text("q" * 40 + "\n")
     s2 = Settings.from_env({"LICENSE_KEY_PEPPER": "p" * 32, "DOWNLOAD_LINK_SECRET_FILE": str(f)})
     assert s2.download_link_secret == "q" * 40 and s2.download_secret_bytes() != s.download_secret_bytes()
+
+
+def test_unreadable_installer_does_not_crash_startup_and_is_not_served(pay_settings, downloads_dir, monkeypatch, caplog):
+    import builtins
+    real_open = builtins.open
+
+    def deny(path, *a, **kw):
+        if str(path).endswith(INSTALLER_NAME):
+            raise PermissionError(13, "denied", str(path))
+        return real_open(path, *a, **kw)
+
+    monkeypatch.setattr(builtins, "open", deny)
+    downloads.verify_at_startup(pay_settings)  # must log, not raise
+    with pytest.raises(ApiError) as exc:
+        downloads.resolve_file(pay_settings, INSTALLER_NAME)
+    assert exc.value.code == "downloads_unavailable"
+
+
+def test_previous_manifest_entry_keeps_outstanding_links_working(pay_client, pay_settings, downloads_dir):
+    old = b"older installer"
+    (downloads_dir / "SublimRebirth-0.9.2.exe").write_bytes(old)
+    manifest = json.loads((downloads_dir / "downloads.json").read_text())
+    manifest["previous"] = {"version": "0.9.2", "file": "SublimRebirth-0.9.2.exe",
+                            "sha256": hashlib.sha256(old).hexdigest(), "illustrator": "2023"}
+    (downloads_dir / "downloads.json").write_text(json.dumps(manifest))
+    t = downloads.make_token(pay_settings, "SublimRebirth-0.9.2.exe", T0, "paid")
+    r = pay_client.get(f"/v1/downloads/{t}")
+    assert r.status_code == 200 and r.content == old

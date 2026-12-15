@@ -99,9 +99,13 @@ def resolve_file(settings, file: str) -> tuple[str, str]:
     cache_key = (path, st.st_mtime_ns, st.st_size, entry["sha256"])
     if not _verified.get(cache_key):
         h = hashlib.sha256()
-        with open(path, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                h.update(chunk)
+        try:
+            with open(path, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+        except OSError:
+            log.error("installer %s cannot be read; refusing to serve it", file)
+            raise unavailable() from None
         if not hmac.compare_digest(h.hexdigest(), entry["sha256"].lower()):
             log.error("installer %s does not match its manifest sha256; refusing to serve it", file)
             raise unavailable()

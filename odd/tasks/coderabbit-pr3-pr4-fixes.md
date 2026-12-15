@@ -28,7 +28,7 @@ before merge.
 
 ## Tasks
 - [x] T1 Polar out-of-order events (`app/polar.py`): an older paid order must not replace a newer plan (comment 4924258355). A refund or revocation that arrives before fulfillment must still apply (4924258360).
-- [ ] T2 Downloads (`app/downloads.py`, docs):
+- [x] T2 Downloads (`app/downloads.py`, docs):
   - An installer read error must not block startup (4924258348).
   - Keep outstanding signed links valid when `latest` changes (4924258343). Recommended approach: keep the previous entry in the manifest, as already done on srv01.
 - [ ] T3 Free quota and plans (`service.py`, `ratelimit.py`, `signup.py`, `plans.html`):
@@ -59,6 +59,7 @@ Strict TDD enabled (global session config). Runners are listed above.
 
 ## Progress / evidence
 - T1 (route: delegated direct): RED = 4 new tests failed in test_polar_webhook.py; GREEN = full suite 334 passed. 4924258355 fixed (new `polar_orders.source_ts`, stale paid order extends expiry but keeps newer plan/period); 4924258360 fixed (new `polar_reversals` table, migration 005, applied at fulfillment for order refunds and subscription revocations). Commit: see git log (feat(license-server): handle out-of-order Polar events).
+- T2 (delegated direct): RED = unreadable-installer startup test failed (PermissionError escaped); GREEN = full suite passes. 4924258348 fixed (OSError on open/read -> downloads_unavailable). 4924258343 fixed by behavior+docs: server already resolves every manifest entry via `_entries` (characterization test added for a `previous` entry); PAGOS.md now documents keeping the previous entry and file for at least the 24 h link TTL.
 
 ## Next step
 Launch the T1–T5 writer.
