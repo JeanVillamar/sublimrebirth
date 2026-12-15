@@ -93,11 +93,13 @@ Directorio del host (montado de solo lectura en el contenedor como `/srv/downloa
 JSON
 )
 # Desde la carpeta que contiene docker-compose.yml y docker-compose.srv01.yml:
+RESTARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)   # antes del reinicio: solo cuentan las líneas posteriores
 docker compose -f docker-compose.yml -f docker-compose.srv01.yml restart api
-docker compose -f docker-compose.yml -f docker-compose.srv01.yml logs api | grep -Ei "installer|downloads|manifest"
+docker compose -f docker-compose.yml -f docker-compose.srv01.yml logs --since "$RESTARTED_AT" api \
+  | grep -Ei "no downloads manifest|installer is not servable|does not match its manifest"
 ```
 
-El `grep` debe salir **vacío**: cualquier línea (`no downloads manifest/latest entry`, `latest installer is not servable`,
+El `grep` mira solo lo posterior al reinicio y debe salir **vacío**: cualquier línea (`no downloads manifest/latest entry`, `latest installer is not servable`,
 `does not match its manifest sha256`) indica que el manifiesto falta o que el instalador no coincide o no se puede leer.
 Como confirmación final, genera un enlace desde el registro gratis (sección 6) y comprueba que la descarga responde `200`.
 

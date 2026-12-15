@@ -136,3 +136,11 @@ def test_plans_page_survives_a_plan_with_missing_feature_keys(logged, web_app):
     conn.close()
     r = logged.get("/plans")
     assert r.status_code == 200 and "custom" in r.text and "Ilimitadas" in r.text
+
+
+def test_plans_page_survives_a_plan_whose_features_are_not_an_object(logged, web_app):
+    conn = web_app.state.connect()
+    licenses.upsert_plan(conn, "arr", "Array", 1, "[]", T0)
+    conn.close()
+    r = logged.get("/plans")
+    assert r.status_code == 200 and "arr" in r.text and "Ilimitadas" in r.text

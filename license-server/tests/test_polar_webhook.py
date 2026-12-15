@@ -267,6 +267,16 @@ def test_refund_before_paid_renewal_does_not_extend_the_license(pay_client, pay_
     assert licenses_of(pay_conn)[0]["expires_at"] == exp
 
 
+def test_refund_before_paid_renewal_revokes_the_license_like_a_normal_refund(pay_client, pay_conn, clock):
+    post_event(pay_client, clock, order_event(order_id="o1", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o2", etype="order.refunded", sub="sub_1"))
+    post_event(pay_client, clock, order_event(order_id="o2", checkout=None, sub="sub_1", reason="subscription_cycle"))
+    assert licenses_of(pay_conn)[0]["status"] == "revoked"
+    assert pay_conn.execute("SELECT status FROM polar_orders WHERE order_id='o2'").fetchone()[0] == "refunded"
+    rows = pay_conn.execute("SELECT detail_json FROM audit_log WHERE action='license.revoke'").fetchall()
+    assert len(rows) == 1 and "o2" in rows[0][0]
+
+
 def test_subscription_revoked_before_first_paid_suspends_the_new_license(pay_client, pay_conn, clock):
     r = post_event(pay_client, clock, sub_event("subscription.revoked", sub="sub_9"))
     assert r.status_code == 200 and r.json()["status"] == "recorded"

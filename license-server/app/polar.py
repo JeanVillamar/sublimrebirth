@@ -198,6 +198,10 @@ def _order_paid(conn, settings, now, data):
                 conn.execute("UPDATE licenses SET expires_at=?, period=?, plan_code=? WHERE id=?",
                              (new_exp, period, spec["plan_code"], existing["id"]))
         license_id, public_id, kind, status = existing["id"], existing["public_id"], "extended", "renewed"
+        if refunded_early and existing["status"] != "revoked":  # same end state as paid, then refunded
+            conn.execute("UPDATE licenses SET status='revoked' WHERE id=?", (license_id,))
+            audit.log(conn, "polar", "license.revoke", "license", public_id, now,
+                      {"from": existing["status"], "reason": "polar_refund_before_fulfillment", "order_id": order_id})
     else:
         new_exp = (period_end or (now + seconds)) + grace
         cust = _customer_id(conn, email, customer.get("name"), now)

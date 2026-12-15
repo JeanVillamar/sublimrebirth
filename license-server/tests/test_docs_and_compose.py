@@ -153,5 +153,7 @@ def test_pagos_commands_are_runnable_as_written():
     assert "python -m app.admin" not in pagos  # the host has neither the pepper nor the production database
     assert "docker compose run --rm admin customers anonymize" in pagos
     assert "(\n  cd /opt/kuskatech/clients/subliflow-license/downloads" in pagos  # subshell: cd must not leak
-    assert 'grep -Ei "installer|downloads|manifest"' in pagos
+    assert 'logs --since "$RESTARTED_AT" api' in pagos and "RESTARTED_AT=$(date -u" in pagos
+    assert 'grep -Ei "no downloads manifest|installer is not servable|does not match its manifest"' in pagos
+    assert '"installer|downloads|manifest"' not in pagos  # the broad word would match healthy startup lines
     assert '"previous"' in pagos  # keep the previous installer entry while outstanding links live
