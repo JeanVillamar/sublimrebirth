@@ -278,7 +278,7 @@ internal static class Setup
     {
         string userSid;
         using (var identity = WindowsIdentity.GetCurrent()) userSid = identity.User.Value;
-        using (var mutex = new Mutex(false, @"GlobalSublimRebirth.Install." + userSid))
+        using (var mutex = new Mutex(false, @"Global\SublimRebirth.Install." + userSid))
         {
             bool locked;
             try { locked = mutex.WaitOne(0); }
