@@ -7,6 +7,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Threading;
 using System.Text;
 using System.Windows.Forms;
 using System.Xml;
@@ -141,14 +143,14 @@ internal static class Setup
                 File.WriteAllLines(Path.Combine(backup, "CEP-debug-previo.txt"), priorValues.ToArray());
                 File.WriteAllLines(Path.Combine(backup, "CEP-registro.txt"), paths.ToArray());
             }
-            if (Directory.Exists(destination)) { Directory.Move(destination, Path.Combine(backup, "extension")); movedOld = true; }
-            Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            Directory.Move(stage, destination); installed = true;
             foreach (var setting in settings)
             {
                 appliedSettings++;
                 setting.Enable();
             }
+            if (Directory.Exists(destination)) { Directory.Move(destination, Path.Combine(backup, "extension")); movedOld = true; }
+            Directory.CreateDirectory(Path.GetDirectoryName(destination));
+            Directory.Move(stage, destination); installed = true;
             return backup;
         }
         catch (Exception failure)
@@ -262,11 +264,33 @@ internal static class Setup
 #if ILLUSTRATOR_2026_PILOT || ILLUSTRATOR_2023_PILOT || ILLUSTRATOR_2019_PILOT || ILLUSTRATOR_UNIVERSAL
 #if ILLUSTRATOR_UNIVERSAL
             File.AppendAllText(report, "OK: configuración y restauración de CEP comprobadas en claves temporales.\r\n", Encoding.UTF8);
+            string runtimeReport = "CEP " + string.Join(", ", CepVersions);
+#else
+            string runtimeReport = RegistryPath + @"\CSXS." + CepMajor;
 #endif
-            File.AppendAllText(report, "Target: " + IllustratorName + " | ILST " + HostRange + " | CSXS " + CepRuntime + " | CEP " + string.Join(", ", CepVersions) + "\r\n", Encoding.UTF8);
+            File.AppendAllText(report, "Target: " + IllustratorName + " | ILST " + HostRange + " | CSXS " + CepRuntime + " | " + runtimeReport + "\r\n", Encoding.UTF8);
 #endif
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    static void InstallForUser()
+    {
+        string userSid;
+        using (var identity = WindowsIdentity.GetCurrent()) userSid = identity.User.Value;
+        using (var mutex = new Mutex(false, @"GlobalSublimRebirth.Install." + userSid))
+        {
+            bool locked;
+            try { locked = mutex.WaitOne(0); }
+            catch (AbandonedMutexException) { locked = true; }
+            if (!locked) throw new Exception("Ya hay otro instalador de SublimRebirth en ejecución para tu usuario. Espera a que termine.");
+            try
+            {
+                string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                Install(Path.Combine(appData, "Adobe", "CEP", "extensions", BundleId), Path.Combine(appData, "SublimRebirth", "installer"), RegistryPath);
+            }
+            finally { mutex.ReleaseMutex(); }
+        }
     }
 
     sealed class InstallerForm : Form
@@ -295,8 +319,7 @@ internal static class Setup
                 install.Enabled = false;
                 try
                 {
-                    string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                    Install(Path.Combine(appData, "Adobe", "CEP", "extensions", BundleId), Path.Combine(appData, "SublimRebirth", "installer"), RegistryPath);
+                    InstallForUser();
                     status.Text = "Instalación completada.\r\n\r\n1. Abre " + IllustratorName + ".\r\n2. Ve a Ventana > Extensiones > SUBLIMREBIRTH · Diseños.\r\n3. Activa tu licencia y abre tu plantilla AI.";
                     status.ForeColor = Color.FromArgb(165,222,188); close.Focus();
                 }

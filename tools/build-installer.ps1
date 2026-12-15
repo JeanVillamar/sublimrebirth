@@ -16,6 +16,7 @@ Usa como máximo un piloto. Sin opciones se genera el instalador de Illustrator 
 param([switch]$Illustrator2026Pilot,[switch]$Illustrator2023Pilot,[switch]$Illustrator2019Pilot,[switch]$IllustratorUniversal)
 
 $ErrorActionPreference='Stop'
+if($Illustrator2023Pilot -and $Illustrator2026Pilot){throw 'No combines -Illustrator2023Pilot y -Illustrator2026Pilot.'}
 $selectedPilots=@($Illustrator2019Pilot,$Illustrator2023Pilot,$Illustrator2026Pilot,$IllustratorUniversal) | Where-Object { $_ }
 if(@($selectedPilots).Count -gt 1){throw 'Selecciona un solo piloto de Illustrator.'}
 $projectRoot=Split-Path -Parent $PSScriptRoot
