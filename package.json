@@ -1,6 +1,6 @@
 {
   "name": "subliflow-illustrator-prototype",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "private": true,
   "description": "Extensión CEP SublimRebirth para Illustrator CC 2017",
   "scripts": { "test": "node --test tests/*.test.cjs", "build:registry": "node tools/build-size-registry.cjs" },

@@ -1,25 +1,318 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');const vm=require('node:vm');
-function panel(throwBridge=false,storage=null){
+function panel(throwBridge=false,storage=null,licensing={}){
  const nodes=[],ids={},requests=[],timers=new Map,interests=[];let serial=0;
  class Element{
-  constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';nodes.push(this);}
+  constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';this.style={};nodes.push(this);}
   set id(v){this._id=v;ids[v]=this;}get id(){return this._id;}
   appendChild(n){this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
   addEventListener(name,fn){this.events[name]=fn;}
   setAttribute(name,value){this[name]=value;}
+  getAttribute(name){return this[name];}
+  contains(node){return this===node||this.children.some(child=>child.contains(node));}
   getElementsByTagName(tag){return this.children.filter(n=>n.tagName===tag);}
+  getBoundingClientRect(){return this.bounds||{top:0,bottom:100,height:100};}
   select(){this.selected=true;}
  }
  const html=fs.readFileSync('panel/index.html','utf8');for(const match of html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)){const n=new Element(match[1]);n.id=match[2];const value=match[0].match(/value="([^"]*)"/);if(value)n.value=value[1];}
  ids.orderTable.appendChild(new Element('tbody'));ids.mode.value='material';ids.size.value='S,M,L';
- const document={getElementById:id=>ids[id],createElement:tag=>new Element(tag),querySelectorAll:selector=>nodes.filter(n=>selector.split(',').includes(n.tagName))};
+ for(const match of html.matchAll(/<button id="(help-[^"]+)" class="help-button"[^>]*aria-controls="([^"]+)" aria-expanded="false"[^>]*>[^<]+<\/button>\s*<div id="\2" class="help-copy" hidden>/g)){
+  const button=ids[match[1]],tip=ids[match[2]],anchor=new Element('div');
+  button.className='help-button';button.setAttribute('aria-controls',tip.id);button.setAttribute('aria-expanded','false');
+  tip.hidden=true;button.parentNode=anchor;anchor.appendChild(button);anchor.appendChild(tip);
+ }
+ const events={},document={getElementById:id=>ids[id],createElement:tag=>new Element(tag),addEventListener:(name,fn)=>{events[name]=fn;},
+  querySelectorAll:selector=>nodes.filter(n=>selector==='.help-button'?n.className==='help-button':selector.split(',').includes(n.tagName))};
  const bridge={getSystemPath:()=> 'file:///C:/extension',registerKeyEventsInterest:s=>interests.push(s),evalScript:(code,cb)=>{if(throwBridge)throw new Error('Bridge caído');requests.push({code,cb});}};
- const context=vm.createContext({document,window:{__adobe_cep__:bridge,localStorage:storage,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements')},setTimeout:fn=>{const id=++serial;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id)});
+ const context=vm.createContext({document,window:{__adobe_cep__:bridge,localStorage:storage,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements'),...licensing},setTimeout:fn=>{const id=++serial;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id)});
  vm.runInContext(fs.readFileSync('panel/app.js','utf8'),context);
- return {ids,requests,interests,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
+ return {ids,requests,interests,events,document,expire(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},reply(data){requests.at(-1).cb(typeof data==='string'?data:JSON.stringify(data));}};
 }
+
+test('revisión muestra la capacidad y genera únicamente el lote seleccionado',()=>{
+ const p=panel();p.reply({ok:true});
+ const batches=[{uniforms:14,pieces:98,pages:12},{uniforms:14,pieces:98,pages:12},{uniforms:2,pieces:14,pages:2}];
+ p.ids.reviewOrder.onclick();
+ p.reply({ok:true,reviewed:true,summary:{...batches[0],batches}});
+ assert.match(p.ids.orderSummary.textContent,/Caben 14 uniformes/);
+ assert.equal(p.ids.batchControls.hidden,false);
+ assert.equal(p.ids.orderBatch.children.length,3);
+ p.ids.orderBatch.value='1';
+ p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();
+ p.ids.generateOrder.onclick();
+ assert.match(p.requests.at(-1).code,/"batchIndex":1/);
+ p.reply({ok:true,generated:true,batchIndex:1,batchCount:3});
+ assert.equal(p.ids.confirmOrder.checked,false);
+ assert.equal(p.ids.orderBatch.value,'1');
+ assert.equal(p.ids.returnFromOrder.hidden,false);
+ p.ids.returnFromOrder.onclick();
+ assert.match(p.requests.at(-1).code,/dispatch\("return"/);
+ p.reply({ok:true});
+ assert.equal(p.ids.returnFromOrder.hidden,true);
+ p.ids.reviewOrder.onclick();
+ assert.equal(p.ids.batchControls.hidden,true);
+ p.reply({ok:false,message:'Falta vincular el frente.'});
+ assert.equal(p.ids.batchControls.hidden,true);
+ assert.equal(p.ids.orderSummary.textContent,'');
+ p.ids.reviewOrder.onclick();
+ p.reply({ok:true,reviewed:true,summary:{...batches[0],batches}});
+ assert.equal(p.ids.orderBatch.value,'1');
+ assert.equal(p.ids.generateOrder.disabled,true);
+});
+
+test('los seis módulos ofrecen ayuda contextual vinculada y conservan avisos y controles fuera de la ayuda',()=>{
+ const html=fs.readFileSync('panel/index.html','utf8'),topics={
+  models:{model:/biblioteca.*Aplicar modelo/i},
+  template:{design:/grupo completo.*rectángulo cerrado/,text:/texto editable/},
+  label:{logo:/PNG local.*Illustrator.*Asignar selección/,labelDesign:/plantilla/},
+  preview:{preview:/cobertura.*orientación/},
+  order:{csv:/UTF-8.*nombre,numero,talla,cantidad/,distribution:/coma o punto.*Por tipo de pieza/,labels:/independientes de la etiqueta integrada.*capa separada/},
+  license:{license:/correo de compra.*Activar licencia/}
+ };
+ const p=panel();
+ for(const [mod,helps] of Object.entries(topics)){
+  const part=html.split('id="module-'+mod+'"')[1].split(/id="module-|<\/main>/)[0];
+  for(const [topic,copy] of Object.entries(helps)){
+   const control=part.match(new RegExp('<button id="help-'+topic+'" class="help-button" type="button" aria-label="Ayuda: [^"]+" aria-describedby="hint-'+topic+'" aria-controls="hint-'+topic+'" aria-expanded="false">[?]<\\/button>'));
+   assert.ok(control,mod+'/'+topic);
+   const tip=part.match(new RegExp('<div id="hint-'+topic+'" class="help-copy" hidden>([^<]+)<\\/div>'));
+   assert.ok(tip,mod+'/'+topic);assert.match(tip[1],copy);
+   assert.equal(p.ids['hint-'+topic].hidden,true);
+  }
+ }
+ const hintsRemoved=html.replace(/<div id="hint-[^"]+" class="help-copy" hidden>[^<]+<\/div>/g,'');
+ for(const id of ['activeModel','captureModel','garmentLabel','importLogo','validate','preview','csvName','csvErrors','orderWarnings','orderGarmentLabel','preflight','confirmOrder','generateOrder','licenseRequired','freeTemplateActions','licKeyHint','licMessage','licActivationTransport','licConnectionResult']){
+  assert.ok(hintsRemoved.includes('id="'+id+'"'),id);
+ }
+ assert.match(hintsRemoved,/Hasta 30 uniformes por pedido/);
+ const css=fs.readFileSync('panel/style.css','utf8');
+ assert.match(css,/\.help-button:focus\s*\{[^}]*outline:/);
+});
+
+test('la ayuda ocupa espacio en el contenido desplazable, nunca sobre los avisos o controles',()=>{
+ const html=fs.readFileSync('panel/index.html','utf8');
+ const shell=html.match(/<\/header>\s*<nav class="modules"[^>]*>.*?<\/nav>\s*<main id="panel-content">([\s\S]*?)<\/main>/);
+ assert.ok(shell,'el encabezado y las pestañas quedan fuera del área desplazable');
+ assert.equal([...shell[1].matchAll(/class="help-copy"/g)].length,[...html.matchAll(/class="help-copy"/g)].length);
+ const css=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)]
+  .map(([,sheet])=>fs.readFileSync('panel/'+sheet,'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g,'');
+ assert.match(css,/header,\.modules\s*\{[^}]*flex:\s*none/);
+ assert.match(css,/\bmain\s*\{[^}]*overflow-y:\s*(?:scroll|auto)/);
+ const copyRules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([,selector])=>/\.help-copy\b/.test(selector));
+ assert.ok(copyRules.some(([, ,declarations])=>/(?:word-wrap|overflow-wrap):\s*break-word/.test(declarations)),'el texto largo se ajusta al ancho');
+ for(const [rule,selector,declarations] of copyRules){
+  assert.doesNotMatch(declarations,/\b(?:position:\s*(?:absolute|fixed|sticky)\b|float:\s*(?:left|right)\b)/,selector.trim()+' saca la ayuda del flujo: '+rule.trim());
+ }
+});
+
+test('ayuda: hover legible y transitorio, foco, Escape y activación nativa por teclado o toque',()=>{
+ const p=panel(),button=p.ids['help-logo'],tip=p.ids['hint-logo'];
+ function visible(expected){
+  assert.equal(tip.hidden,!expected);assert.equal(button.getAttribute('aria-expanded'),String(expected));
+ }
+ function focus(){p.document.activeElement=button;button.events.focus();}
+ function blur(){p.document.activeElement=null;button.events.blur();}
+ function click(target=button){if(target===button)button.events.click();p.events.click({target});}
+ function escape(){let prevented=false;p.events.keydown({keyCode:27,preventDefault(){prevented=true;}});return prevented;}
+ visible(false);assert.equal(button.disabled,false); // available during Illustrator work
+ button.events.mouseenter();visible(true);button.parentNode.events.mouseleave();visible(false);
+ button.events.mouseenter();visible(true);assert.equal(escape(),false);visible(false);
+ button.parentNode.events.mouseleave();
+ button.events.mouseenter();visible(true);click(p.ids.document);visible(false);
+ button.parentNode.events.mouseleave();
+ focus();visible(true);blur();visible(false);
+ focus();visible(true);assert.equal(escape(),true);visible(false);
+ blur();focus();click();visible(true); // native button click fired by Enter/Space
+ click();visible(false); // toggling does not reopen just because focus remains
+ blur();click();visible(true); // touch can produce click without focus
+ button.parentNode.events.mouseleave();visible(true);
+ click(tip);visible(true);
+ assert.equal(p.requests.length,1);assert.deepEqual(p.interests,[]);
+ p.reply({ok:true});p.ids['nav-order'].onclick();visible(false);
+ p.reply({ok:true});p.ids['nav-template'].onclick();visible(false);
+});
+
+test('la ayuda fijada solo cambia por activación explícita, Escape o cambio de módulo',()=>{
+ const p=panel(),logo=p.ids['help-logo'],text=p.ids['help-text'];
+ function visible(expected,step){
+  for(const button of [logo,text]){
+   assert.equal(p.ids[button.getAttribute('aria-controls')].hidden,button!==expected,step+': '+button.id+' hidden');
+   assert.equal(button.getAttribute('aria-expanded'),String(button===expected),step+': '+button.id+' aria-expanded');
+  }
+ }
+ function click(target){if(target===logo||target===text)target.events.click();p.events.click({target});}
+ function focus(button){p.document.activeElement=button;button.events.focus();}
+ function blur(button){p.document.activeElement=null;button.events.blur();}
+ click(logo);visible(logo,'fijar con toque');
+ text.events.mouseenter();visible(logo,'pasar sobre otro botón no cambia la ayuda fijada');
+ text.parentNode.events.mouseleave();visible(logo,'retirar el puntero');
+ focus(logo);blur(logo);visible(logo,'salir del foco del botón fijado');
+ focus(text);visible(logo,'enfocar otro botón no cambia la ayuda fijada');
+ click(p.ids.document);visible(logo,'pulsar fuera no cierra la ayuda fijada');
+ p.reply({ok:true});p.ids['nav-template'].onclick();click(p.ids['nav-template']);visible(logo,'la pestaña activa no cambia el módulo');
+ click(text);visible(text,'activar otro botón mueve la ayuda fijada');
+ let prevented=false;p.events.keydown({key:'Escape',preventDefault(){prevented=true;}});
+ assert.equal(prevented,true);visible(null,'Escape cierra la ayuda fijada');
+ blur(text);focus(logo);visible(logo,'el foco vuelve a mostrar ayuda transitoria');
+ click(logo);p.ids['nav-order'].onclick();visible(null,'el cambio de módulo cierra la ayuda fijada');
+});
+
+test('PNG local: el estado se ve en Etiqueta y Pedidos, solo importar con éxito invalida la aprobación',()=>{
+ const p=panel(),missing='Sin logo vinculado: no se imprimirá etiqueta integrada',bound='Logo vinculado: se imprimirá la etiqueta integrada en el frente';
+ p.reply({ok:true,state:{bindings:{},garmentLabel:{kind:'missing',message:missing}}});
+ assert.equal(p.ids['state-garmentLogo'].textContent,missing);
+ assert.match(fs.readFileSync('panel/index.html','utf8'),/<button id="importLogo"[^>]*>Cargar PNG…<\/button>/);
+ p.ids['nav-order'].onclick();p.reply({ok:true,garmentLabel:{kind:'missing',message:missing}});
+ assert.equal(p.ids.orderGarmentLabel.textContent,missing);
+ p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,garmentLabel:{kind:'missing',message:missing},summary:{uniforms:1,pieces:4,pages:1}});
+ p.ids.confirmOrder.checked=true;p.ids.confirmOrder.onchange();assert.equal(p.ids.generateOrder.disabled,false);
+ p.ids['nav-label'].onclick();labelStatus(p);
+ for(const message of ['Carga de PNG cancelada.','No se pudo incrustar el PNG. El logo anterior se conserva.']){
+  p.ids.importLogo.onclick();assert.match(p.requests.at(-1).code,/dispatch\("importLogo","garmentLogo",/);
+  p.reply({ok:false,message});assert.equal(p.ids.generateOrder.disabled,false);assert.equal(p.ids.confirmOrder.checked,true);
+ }
+ p.ids.importLogo.onclick();p.reply({ok:true,state:{bindings:{},garmentLabel:{kind:'bound',message:bound}}});
+ assert.equal(p.ids['state-garmentLogo'].textContent,bound);assert.equal(p.ids.generateOrder.disabled,true);assert.equal(p.ids.confirmOrder.checked,false);
+ for(const kind of ['invalid','duplicate']){
+  const garmentLabel={kind,message:'Logo '+kind};p.ids.reviewOrder.onclick();p.reply({ok:false,state:{bindings:{},garmentLabel}});
+  assert.equal(p.ids['state-garmentLogo'].textContent,garmentLabel.message);assert.equal(p.ids.orderGarmentLabel.textContent,garmentLabel.message);
+ }
+});
+test('el estado del documento generado se muestra sin estilo de advertencia',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();
+ const message='Documento de pedido generado: el logo guardado es para recuperar la plantilla. Revisa el arte de salida.';
+ p.reply({ok:true,garmentLabel:{kind:'generated',message}});
+ assert.equal(p.ids.orderGarmentLabel.textContent,message);
+ assert.equal(p.ids['state-garmentLogo'].textContent,message);
+ assert.equal(p.ids['state-garmentLogo'].className,'state');
+});
+test('Cargar PNG usa el mismo bloqueo de licencia que asignar; las acciones gratuitas no lo invocan',()=>{
+ const allowed=[],lic=require('../panel/license');const p=panel(false,null,{SFLicense:lic,SFLicenseConfig:{},SFLicenseUI:{create(){return {
+  allow(action){allowed.push(action);return lic.isActionAllowed(action,{state:'not_activated'});},blocked(){return 'Bloqueado';}
+ };}}});
+ p.reply({ok:true});const n=p.requests.length;p.ids.importLogo.onclick();assert.equal(p.requests.length,n);assert.equal(allowed.at(-1),'importLogo');
+ p.ids['free-validate'].onclick();assert.match(p.requests.at(-1).code,/dispatch\("validate"/);
+});
+
+const legacyLabel={layout:'legacy',background:'solid',backgroundColor:'#FFFFFF',textColor:'#000000',font:'Arial-BoldMT'};
+const nativeFonts=[{name:'Arial-BoldMT',family:'Arial',style:'Bold'},{name:'Work-Regular',family:'Work Sans',style:'Regular'},{name:'Work-Bold',family:'Work Sans',style:'Bold'}];
+function labelStatus(p,extra={}){
+ assert.match(p.requests.at(-1).code,/^SFPanel\.dispatch\("labelDesignStatus","",[^,]+,null\)$/);
+ p.reply({ok:true,labelDesign:legacyLabel,labelDesignEditable:true,labelDesignTarget:'editor-A',labelFonts:nativeFonts,...extra});
+}
+test('Etiqueta mueve los controles de logo, conserva seis nombres y muestra las dos muestras esquemáticas',()=>{
+ const html=fs.readFileSync('panel/index.html','utf8');
+ const tabs=html.match(/<nav[^>]+aria-label="Módulos">([^\n]+)<\/nav>/)[1];
+ assert.deepEqual([...tabs.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m=>m[1]),['Moldes','Plantilla','Etiqueta','Vista previa','Pedidos','Licencia']);
+ const part=html.split('id="module-label"')[1].split('id="module-preview"')[0];
+ for(const id of ['garmentLabel','importLogo']){
+  assert.equal(html.split('id="'+id+'"').length,2);
+  assert.ok(part.includes('id="'+id+'"'));
+ }
+ assert.match(part,/Esquemas/);assert.match(part,/>TALLA S</);assert.match(part,/>S</);
+ const css=fs.readFileSync('panel/style.css','utf8');
+ assert.match(css,/@media\(max-width:380px\)\{\.modules\{flex-wrap:wrap\}\.modules button\{flex:0 0 33\.333%/);
+ const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();labelStatus(p);
+ assert.equal(p.ids.applyLabelDesign.disabled,true);
+ assert.match(p.ids.labelDesignStatus.textContent,/original/);
+ p.ids.labelLivePreview.onclick();assert.equal(p.ids['module-preview'].hidden,false);
+ assert.match(p.requests.at(-1).code,/dispatch\("modelStatus"/);
+});
+test('el borrador usa familias y estilos nativos, colores HEX y modo transparente; solo aplica de forma explícita',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();labelStatus(p);
+ const ids=p.ids,n=p.requests.length;
+ assert.deepEqual(ids.labelFontFamily.children.map(o=>o.value),['','Arial','Work Sans']);
+ ids.labelFontFamily.value='Work Sans';ids.labelFontFamily.events.change();
+ assert.deepEqual(ids.labelFontStyle.children.map(o=>o.value),['','Work-Regular','Work-Bold']);
+ ids.labelFontStyle.value='Work-Bold';ids.labelFontStyle.events.change();
+ ids.labelLayout.value='talla';ids.labelLayout.events.change();
+ ids.labelBackground.value='transparent';ids.labelBackground.events.change();
+ assert.equal(ids.labelBackgroundColor.disabled,true);
+ ids.labelTextColor.value='#1';ids.labelTextColor.events.input();
+ assert.equal(ids.applyLabelDesign.disabled,true);
+ assert.match(ids.labelDesignStatus.textContent,/HEX/);
+ ids.labelTextColor.value='#123abc';ids.labelTextColor.events.input();
+ assert.equal(ids.applyLabelDesign.disabled,false);assert.equal(p.requests.length,n);
+ assert.equal(ids.labelSampleTalla.style.backgroundColor,'transparent');
+ assert.equal(ids.labelSampleSize.style.color,'#123ABC');
+ ids.applyLabelDesign.onclick();
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"transparent","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Work-Bold"},"labelDesignTarget":"editor-A"})');
+});
+test('reentrar a Etiqueta descarta la respuesta de la visita anterior y consulta otra vez',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});
+ ids['nav-label'].onclick();
+ ids['nav-template'].onclick();
+ ids['nav-label'].onclick();
+ labelStatus(p,{labelDesignTarget:'editor-A'});
+ assert.equal(p.requests.length,3);
+ assert.equal(ids.applyLabelDesign.disabled,true);
+ labelStatus(p,{labelDesign:{...legacyLabel,layout:'size'},labelDesignTarget:'editor-B'});
+ ids.applyLabelDesign.onclick();
+ assert.match(p.requests.at(-1).code,/"labelDesignTarget":"editor-B"/);
+});
+test('fuente ausente y documento no editable enseñan cómo continuar sin aplicar',()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-label'].onclick();
+ labelStatus(p,{labelDesign:{...legacyLabel,layout:'size',font:'Missing-PS'}});
+ assert.match(p.ids.labelDesignStatus.textContent,/Missing-PS.*instala.*elige/i);
+ assert.equal(p.ids.applyLabelDesign.disabled,true);
+ p.ids['nav-label'].onclick();labelStatus(p,{labelDesignEditable:false,labelFonts:[]});
+ assert.match(p.ids.labelDesignStatus.textContent,/plantilla maestra/);
+ assert.equal(p.ids.labelLayout.disabled,true);assert.equal(p.ids.applyLabelDesign.disabled,true);
+});
+for(const outcome of ['reject','noop','changed','transport'])test('aplicar etiqueta: aprobación y respuesta pendiente al navegar · '+outcome,()=>{
+ const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();p.reply({ok:true});
+ p.ids.reviewOrder.onclick();p.reply({ok:true,reviewed:true,summary:{uniforms:1,pieces:1,pages:1}});
+ const ids=p.ids;ids.confirmOrder.checked=true;ids.confirmOrder.onchange();
+ ids['nav-label'].onclick();labelStatus(p);
+ ids.labelLayout.value='size';ids.labelLayout.events.change();
+ assert.equal(ids.generateOrder.disabled,false);
+ ids.applyLabelDesign.onclick();assert.equal(ids.generateOrder.disabled,true);
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"size","background":"solid","backgroundColor":"#FFFFFF","textColor":"#000000","font":"Arial-BoldMT"},"labelDesignTarget":"editor-A"})');
+ const n=p.requests.length;
+ ids['nav-order'].onclick();
+ assert.equal(p.requests.length,n);
+ const design={...legacyLabel,layout:'size'};
+ if(outcome==='transport'){p.expire();assert.equal(ids.applyLabelDesign.disabled,true);assert.equal(p.requests.length,n);p.reply('sin respuesta JSON');}
+ else if(outcome==='reject')p.reply({ok:false,changed:true,message:'Illustrator rechazó los ajustes.'});
+ else p.reply({ok:true,labelDesign:design,labelDesignEditable:true,labelDesignTarget:'editor-A',changed:outcome==='changed'});
+ assert.equal(ids['module-order'].hidden,false);
+ assert.equal(ids.confirmOrder.checked,outcome!=='changed'&&outcome!=='transport');
+ assert.equal(ids.generateOrder.disabled,outcome==='changed'||outcome==='transport');
+ assert.equal(p.requests.length,n);
+ assert.equal(ids.feedback.hidden,false);
+ assert.match(ids.feedback.textContent,{reject:/Illustrator rechazó/,noop:/se realizaron cambios/,changed:/aplicado/,transport:/Illustrator/}[outcome]);
+});
+test('un destino rechazado conserva el borrador bloqueado hasta Actualizar; la plantilla nueva carga su propio diseño',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});ids['nav-label'].onclick();labelStatus(p);
+ ids.labelLayout.value='talla';ids.labelLayout.events.change();
+ ids.labelTextColor.value='#123ABC';ids.labelTextColor.events.input();
+ ids.applyLabelDesign.onclick();
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"talla","background":"solid","backgroundColor":"#FFFFFF","textColor":"#123ABC","font":"Arial-BoldMT"},"labelDesignTarget":"editor-A"})');
+ const message='La plantilla activa ya no coincide con el editor de etiqueta. Selecciona la plantilla que quieras editar y pulsa Actualizar antes de aplicar.';
+ p.reply({ok:false,labelDesignEditable:false,labelDesignTarget:null,message});
+ assert.equal(ids.labelDesignMessage.textContent,'Error\n'+message);
+ assert.equal(ids.labelLayout.value,'talla');assert.equal(ids.labelTextColor.value,'#123ABC');
+ assert.equal(ids.applyLabelDesign.disabled,true);assert.equal(ids.refresh.disabled,false);
+ const n=p.requests.length;ids.applyLabelDesign.onclick();assert.equal(p.requests.length,n);
+ ids.refresh.onclick();assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("status","","C:/extension",null)');
+ p.reply({ok:true});labelStatus(p,{labelDesign:{...legacyLabel,layout:'size'},labelDesignTarget:'editor-B'});
+ assert.equal(p.requests.length,n+2);assert.equal(ids.labelLayout.value,'size');assert.equal(ids.labelTextColor.value,'#000000');
+ ids.applyLabelDesign.onclick();
+ assert.equal(p.requests.at(-1).code,'SFPanel.dispatch("applyLabelDesign","","C:/extension",{"labelDesign":{"layout":"size","background":"solid","backgroundColor":"#FFFFFF","textColor":"#000000","font":"Arial-BoldMT"},"labelDesignTarget":"editor-B"})');
+});
+test('el editor no aplica con una respuesta de estado sin destino',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});ids['nav-label'].onclick();
+ labelStatus(p,{labelDesign:{...legacyLabel,layout:'size'},labelDesignTarget:undefined});
+ assert.equal(ids.applyLabelDesign.disabled,true);assert.match(ids.labelDesignStatus.textContent,/Actualizar/);
+ const n=p.requests.length;ids.applyLabelDesign.onclick();assert.equal(p.requests.length,n);
+});
+test('entrar en Etiqueta durante otra acción espera su resultado antes de consultar el diseño',()=>{
+ const p=panel();const first=p.requests[0];p.ids['nav-label'].onclick();assert.equal(p.requests.length,1);
+ first.cb(JSON.stringify({ok:true,state:{document:'Maestro.ai'}}));
+ assert.equal(p.ids.document.textContent,'Maestro.ai');
+ assert.equal(p.requests.length,2);labelStatus(p);assert.equal(p.ids.labelLayout.disabled,false);
+});
 
 test('jugadores manuales y CSV comparten tabla; editar conserva 07 e invalida la aprobación',()=>{
  const p=panel();p.reply({ok:true});p.ids['nav-order'].onclick();p.reply({ok:true,orderSizes:['12','14']});p.ids.addPlayer.onclick();

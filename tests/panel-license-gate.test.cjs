@@ -3,10 +3,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');const vm=require('node:vm');
 const L=require('../panel/license.js');
 const LicenseUI=require('../panel/license-ui.js');
-const workTabs=['models','template','preview','order'];
+const workTabs=['models','template','label','preview','order'];
 function panel(stateRef){
  const nodes=[],ids={},requests=[],windowEvents={};
- class Element{constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';this.hidden=false;nodes.push(this);}
+ class Element{constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';this.style={};this.hidden=false;nodes.push(this);}
   set id(v){this._id=v;ids[v]=this;}get id(){return this._id;}appendChild(n){n.parentElement=this;this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
   addEventListener(n,f){this.events[n]=f;}setAttribute(n,v){this[n]=v;}getElementsByTagName(t){return this.children.filter(n=>n.tagName===t);}select(){}}
  const html=fs.readFileSync('panel/index.html','utf8'),stack=[];
@@ -147,6 +147,30 @@ test('with a valid license gated actions run; an in-flight call is never interru
  assert.equal(p.ids['module-license'].hidden,false);
  const n=p.requests.length;p.reply({ok:true,settings:{widthMm:1200,heightMm:900,marginMm:10,gapMm:5,mode:'material',labelFontPt:10},reviewed:true,summary:{uniforms:1,pieces:1,pages:1}});
  assert.equal(p.requests.length,n);assert.equal(p.ids['module-order'].hidden,true);assert.equal(p.ids['module-license'].hidden,false);
+});
+test('tener un destino cargado no permite aplicar cuando vence la licencia',()=>{
+ const s={state:'valid_offline'},p=panel(s),ids=p.ids;p.reply({ok:true});
+ ids['nav-label'].onclick();assert.match(p.requests.at(-1).code,/^SFPanel\.dispatch\("labelDesignStatus",/);
+ p.reply({ok:true,labelDesignEditable:true,labelDesignTarget:'current-editor',labelDesign:{layout:'size',font:'Arial-BoldMT'},labelFonts:[{name:'Arial-BoldMT',family:'Arial',style:'Bold'}]});
+ assert.equal(ids.applyLabelDesign.disabled,false);
+ s.state='expired';p.windowEvents.focus();
+ const n=p.requests.length;ids.applyLabelDesign.onclick();ids['nav-label'].onclick();
+ assert.equal(p.requests.length,n);assert.equal(p.blocked(),1);
+ assert.equal(ids['module-license'].hidden,false);assert.equal(ids['module-label'].hidden,true);
+ assert.match(ids.feedback.textContent,/licencia activa/);
+});
+for(const transition of ['switch','expire'])test('la respuesta de vincular el logo sigue visible después de '+transition,()=>{
+ const s={state:'valid_offline'},p=panel(s);p.reply({ok:true});
+ p.ids['nav-label'].onclick();p.reply({ok:true,labelDesignEditable:true,labelFonts:[]});
+ const assign=p.ids.garmentLabel.children[0].children[0].children[1];
+ assert.ok(visible(assign));assign.onclick();
+ assert.match(p.requests.at(-1).code,/dispatch\("assign","garmentLogo"/);
+ if(transition==='switch')p.ids['nav-template'].onclick();else{s.state='expired';p.windowEvents.focus();}
+ const n=p.requests.length;p.reply({ok:true,message:'Logo asignado'});
+ assert.equal(p.requests.length,n);
+ assert.equal(p.ids['message-garmentLogo'].textContent,'Correcto\nVinculado correctamente.');
+ assert.equal(visible(p.ids['message-garmentLogo']),false);
+ assert.equal(p.ids.feedback.textContent,'Correcto\nLogo asignado');assert.ok(visible(p.ids.feedback));
 });
 test('license nav button shows the license module',()=>{
  const p=panel({state:'valid'});p.reply({ok:true});p.ids['nav-license'].onclick();assert.equal(p.ids['module-license'].hidden,false);assert.equal(p.ids['module-template'].hidden,true);

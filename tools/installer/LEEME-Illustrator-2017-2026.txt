@@ -1,0 +1,18 @@
+SUBLIMREBIRTH · INSTALADOR DE PRUEBAS PARA ILLUSTRATOR 2017–2026
+
+Windows 10/11 con .NET Framework 4.8. Illustrator 21.x a 30.x.
+Una sola instalación por usuario comparte el panel entre esas versiones.
+
+1. Guarda tu trabajo y cierra todas las ventanas de Illustrator.
+2. Abre el ejecutable y pulsa Instalar.
+3. En cada Illustrator, ve a Ventana > Extensiones > SUBLIMREBIRTH · Diseños.
+4. Prueba la licencia y genera un pedido sobre una copia de tu plantilla AI.
+
+El panel piloto no tiene firma comercial. El instalador habilita PlayerDebugMode
+en CEP 7 a 12 para el usuario actual, incluso si algún runtime no está instalado.
+El ajuste también afecta otras extensiones CEP del mismo usuario.
+La copia anterior y los ajustes previos quedan en:
+%APPDATA%\SublimRebirth\installer\backups
+
+La autoprueba del instalador comprueba el paquete. Valida la carga del panel
+en cada versión de Illustrator antes de anunciar su compatibilidad.

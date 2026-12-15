@@ -1,23 +1,131 @@
 (function(){
  'use strict';
  var sections=[['front','Frente'],['back','Espalda'],['sleeveLeft','Manga izquierda'],['sleeveRight','Manga derecha'],['strip','Tira · opcional'],['pantsLeft','Pantalón izquierdo · opcional'],['pantsRight','Pantalón derecho · opcional']];
+ var garmentLabel=[['garmentLogo','Logo de etiqueta integrada · opcional']];
  var fields=[['name','Nombre del jugador'],['number','Dorsal']];
  var busy=false,reviewed=false,revision=0,requestId=0,activeRole=null,activeAction=null;
  var orderRows=[],orderSizes=[],orderName='Pedido manual',pendingAdd=false,hasModelDraft=false;
  var pieceNames={FRENTE:'Frente',ESPALDA:'Espalda',MANGA_IZQ:'Manga izquierda',MANGA_DER:'Manga derecha',TIRA:'Tira',PANTALON_IZQ:'Pantalón izquierdo',PANTALON_DER:'Pantalón derecho'};
  function el(id){return document.getElementById(id);}
- var modules=['models','template','preview','order','license'],licenseLocked=false,activeModule=null;
+ var modules=['models','template','label','preview','order','license'],licenseLocked=false,activeModule=null,activeHelp=null;
+ function closeHelp(){if(activeHelp){activeHelp.hide();activeHelp=null;}}
+ function bindHelp(){
+  var buttons=document.querySelectorAll('.help-button');
+  if(!buttons.length)return;
+  Array.prototype.forEach.call(buttons,function(button){
+   var anchor=button.parentNode,copy=el(button.getAttribute('aria-controls')),hovered=false;
+   var help={button:button,copy:copy,pinned:false,hide:function(){
+    help.pinned=false;copy.hidden=true;button.setAttribute('aria-expanded','false');
+   }};
+   function show(pin){
+    if(!pin&&activeHelp&&activeHelp.pinned)return;
+    if(activeHelp!==help){
+     closeHelp();activeHelp=help;copy.hidden=false;button.setAttribute('aria-expanded','true');
+    }
+    help.pinned=pin;
+   }
+   button.addEventListener('mouseenter',function(){hovered=true;show(false);});
+   anchor.addEventListener('mouseleave',function(){
+    hovered=false;if(activeHelp===help&&!help.pinned&&document.activeElement!==button)closeHelp();
+   });
+   button.addEventListener('focus',function(){show(false);});
+   button.addEventListener('blur',function(){if(activeHelp===help&&!help.pinned&&!hovered)closeHelp();});
+   button.addEventListener('click',function(){if(help.pinned)closeHelp();else show(true);});
+  });
+  document.addEventListener('click',function(e){
+   if(activeHelp&&!activeHelp.pinned&&!activeHelp.button.contains(e.target)&&!activeHelp.copy.contains(e.target))closeHelp();
+  });
+  document.addEventListener('keydown',function(e){
+   if(activeHelp&&(e.key==='Escape'||e.keyCode===27)){
+    if(document.activeElement===activeHelp.button)e.preventDefault();
+    closeHelp();
+   }
+  },true);
+ }
+ var labelDesignTarget=null,labelFonts=[],labelMissingFont='',labelLayoutOriginal=false,labelLoading=true,labelStatusQueued=false;
+ var labelInputs=['labelLayout','labelBackground','labelBackgroundColor','labelTextColor','labelFontFamily','labelFontStyle'];
  var license=window.SFLicenseUI&&window.SFLicense&&window.SFLicenseConfig?window.SFLicenseUI.create({document:document,window:window,license:window.SFLicense,config:window.SFLicenseConfig,showModule:function(){showModule('license');},onStatus:updateLicenseNavigation}):null;
  function notice(id,message,kind,title){var node=el(id);if(!message){node.textContent='';node.className='';return;}kind=kind||'info';node.className='notice '+kind;node.textContent=(title||{info:'Información',success:'Correcto',warning:'Atención',error:'Error'}[kind])+'\n'+message;}
- function feedback(message,kind,upsell){el('feedbackPlans').hidden=!upsell;kind=typeof kind==='boolean'?(kind?'error':'info'):kind;var shortSuccess={useModel:'Modelo aplicado. Guarda tu AI para conservarlo.',saveModel:'Modelo guardado y aplicado.',captureModel:'Contorno registrado.'};if(kind==='success'&&shortSuccess[activeAction])message=shortSuccess[activeAction];notice('feedback',message,kind);
-  var inlineVisible=activeRole&&!el('module-template').hidden;
+ function feedback(message,kind,upsell){el('feedbackPlans').hidden=!upsell;kind=typeof kind==='boolean'?(kind?'error':'info'):kind;
+  if(labelAction(activeAction)){notice('labelDesignMessage',message,kind);el('feedback').hidden=activeModule==='label';if(activeModule!=='label')notice('feedback',message,kind);return;}
+  var shortSuccess={useModel:'Modelo aplicado. Guarda tu AI para conservarlo.',saveModel:'Modelo guardado y aplicado.',captureModel:'Contorno registrado.'};if(kind==='success'&&shortSuccess[activeAction])message=shortSuccess[activeAction];notice('feedback',message,kind);
+  var inlineVisible=activeRole&&activeModule===(activeRole==='garmentLogo'?'label':'template');
   el('feedback').hidden=kind==='success'&&(inlineVisible||['status','modelStatus','orderStatus'].indexOf(activeAction)>=0);
-  if(activeRole){var inline=kind==='success'&&activeAction==='assign'?'Vinculado correctamente.':kind==='success'&&activeAction==='clear'?'Vínculo retirado.':message;notice('message-'+activeRole,inline,kind);var node=el('message-'+activeRole);if(node.getBoundingClientRect&&node.scrollIntoView){var box=node.getBoundingClientRect();if(box.bottom>window.innerHeight||box.top<0)node.scrollIntoView(false);}}}
+  if(activeRole){var inline=kind==='success'&&activeAction==='assign'?'Vinculado correctamente.':kind==='success'&&activeAction==='clear'?'Vínculo retirado.':message;notice('message-'+activeRole,inline,kind);var node=el('message-'+activeRole);if(inlineVisible&&node.getBoundingClientRect&&node.scrollIntoView){var box=node.getBoundingClientRect();if(box.bottom>window.innerHeight||box.top<0)node.scrollIntoView(false);}}}
  function resultKind(result){if(!result.ok)return 'error';var checks=[result.preflight,result.validation,result.order,result.previewReport];for(var i=0;i<checks.length;i++)if(checks[i]&&checks[i].warnings&&checks[i].warnings.length)return 'warning';return 'success';}
  function quantity(n,one,many){return n+' '+(n===1?one:many);}
- function controls(){Array.prototype.forEach.call(document.querySelectorAll('button'),function(b){if(b.id&&(b.id.indexOf('nav-')===0||b.id.indexOf('lic')===0))return;if(b.disabled!==busy)b.disabled=busy;});Array.prototype.forEach.call(document.querySelectorAll('input,select'),function(b){b.disabled=busy&&b.className==='player-field';});el('saveModel').disabled=busy||!hasModelDraft;el('cancelModelEdit').disabled=busy||!hasModelDraft;el('generateOrder').disabled=busy||!reviewed||!el('confirmOrder').checked;el('generateOrder').textContent=busy&&activeAction==='generateOrder'?'Generando uniformes…':'Generar uniformes con diseño';el('reviewOrder').textContent=busy&&activeAction==='reviewOrder'?'Revisando datos…':'Revisar datos y distribución';el('preview').textContent=busy&&activeAction==='preview'?'Creando vista previa…':'Aplicar diseño y previsualizar';featureControls();}
+ function validHex(value){return /^#[0-9A-F]{6}$/i.test(value);}
+ function labelOption(select,value,title){var option=document.createElement('option');option.value=value;option.textContent=title;select.appendChild(option);}
+ function labelSelect(id,placeholder){var select=el(id);while(select.firstChild)select.removeChild(select.firstChild);labelOption(select,'',placeholder);return select;}
+ function showLabelStyles(name){
+  var style=labelSelect('labelFontStyle','Elige un estilo'),family=el('labelFontFamily').value;
+  labelFonts.forEach(function(font){if(font.family===family)labelOption(style,font.name,font.style||font.name);});
+  style.value=name||'';
+ }
+ function labelValues(){
+  return {layout:el('labelLayout').value,background:el('labelBackground').value,backgroundColor:el('labelBackgroundColor').value.toUpperCase(),textColor:el('labelTextColor').value.toUpperCase(),font:el('labelFontStyle').value};
+ }
+ function labelIssue(design){
+  if(labelLoading)return 'Consultando la plantilla…';
+  if(!labelDesignTarget)return 'Abre la plantilla maestra en Illustrator y pulsa Actualizar.';
+  if(labelMissingFont&&!design.font)return 'No está disponible '+labelMissingFont+'. Instala la fuente en este equipo y pulsa Actualizar, o elige una fuente instalada.';
+  if(!labelFonts.length)return 'Illustrator no encontró fuentes disponibles. Instala una fuente y pulsa Actualizar.';
+  if(!design.layout)return labelLayoutOriginal?'Se conserva el diseño original hasta que elijas una distribución y apliques.':'Elige una distribución.';
+  if(!validHex(design.backgroundColor)||!validHex(design.textColor))return 'Usa colores HEX de seis dígitos, por ejemplo #FFFFFF.';
+  if(!design.font)return 'Elige una familia y un estilo instalados.';
+  return '';
+ }
+ function labelControls(){
+  var design=labelValues(),issue=labelIssue(design),locked=busy||licenseLocked||labelLoading||!labelDesignTarget;
+  labelInputs.forEach(function(id){el(id).disabled=locked;});
+  el('labelBackgroundColor').setAttribute('aria-invalid',String(!validHex(design.backgroundColor)));
+  el('labelTextColor').setAttribute('aria-invalid',String(!validHex(design.textColor)));
+  el('labelFontFamily').disabled=locked||!labelFonts.length;
+  el('labelFontStyle').disabled=locked||!el('labelFontFamily').value;
+  el('labelBackgroundColor').disabled=locked||design.background==='transparent';
+  el('applyLabelDesign').disabled=locked||!!issue;
+  el('labelLivePreview').disabled=licenseLocked;
+  el('labelDesignStatus').textContent=issue||'Los cambios del editor solo se guardan al aplicar.';
+  ['labelSampleTalla','labelSampleSize'].forEach(function(id,index){
+   var sample=el(id);
+   sample.style.backgroundColor=design.background==='transparent'?'transparent':validHex(design.backgroundColor)?design.backgroundColor:'#FFFFFF';
+   sample.style.color=validHex(design.textColor)?design.textColor:'#000000';
+   sample.className='label-sample-content'+(design.layout===(index?'size':'talla')?' label-sample-selected':'');
+  });
+ }
+ function receiveLabelDesign(result){
+  labelLoading=false;
+  labelDesignTarget=result.labelDesignEditable===true&&typeof result.labelDesignTarget==='string'&&result.labelDesignTarget?result.labelDesignTarget:null;
+  if(result.labelFonts)labelFonts=result.labelFonts;
+  var design=result.labelDesign||{},family=labelSelect('labelFontFamily','Elige una familia'),seen=[],selectedFamily='';
+  labelFonts.forEach(function(font){
+   if(seen.indexOf(font.family)<0){seen.push(font.family);labelOption(family,font.family,font.family);}
+   if(font.name===design.font)selectedFamily=font.family;
+  });
+  family.value=selectedFamily;showLabelStyles(selectedFamily?design.font:'');
+  labelMissingFont=selectedFamily?'':design.font||'';
+  labelLayoutOriginal=design.layout==='legacy';
+  el('labelLayout').value=design.layout==='talla'||design.layout==='size'?design.layout:'';
+  el('labelBackground').value=design.background==='transparent'?'transparent':'solid';
+  el('labelBackgroundColor').value=design.backgroundColor||'#FFFFFF';
+  el('labelTextColor').value=design.textColor||'#000000';
+ }
+ function labelAction(action){return action==='labelDesignStatus'||action==='applyLabelDesign';}
+ function requestLabelStatus(){
+  if(activeModule!=='label'||licenseLocked)return;
+  labelLoading=true;labelDesignTarget=null;labelStatusQueued=true;
+  finishControls();
+ }
+ function finishControls(){
+  controls();
+  if(!busy&&labelStatusQueued){
+   labelStatusQueued=false;
+   if(activeModule==='label'&&!licenseLocked)call('labelDesignStatus');
+  }
+ }
+ function controls(){Array.prototype.forEach.call(document.querySelectorAll('button'),function(b){if(b.className==='help-button'||(b.id&&(b.id.indexOf('nav-')===0||b.id.indexOf('lic')===0)))return;if(b.disabled!==busy)b.disabled=busy;});Array.prototype.forEach.call(document.querySelectorAll('input,select'),function(b){b.disabled=busy&&b.className==='player-field';});el('saveModel').disabled=busy||!hasModelDraft;el('cancelModelEdit').disabled=busy||!hasModelDraft;el('generateOrder').disabled=busy||!reviewed||!el('confirmOrder').checked;el('generateOrder').textContent=busy&&activeAction==='generateOrder'?'Generando uniformes…':'Generar uniformes con diseño';el('reviewOrder').textContent=busy&&activeAction==='reviewOrder'?'Revisando datos…':'Revisar datos y distribución';el('preview').textContent=busy&&activeAction==='preview'?'Creando vista previa…':'Aplicar diseño y previsualizar';labelControls();featureControls();}
  function featureControls(){
-  var f=license?license.features():{materialSaving:true,customModels:true},mode=el('mode');
+  var f=license&&license.features?license.features():{materialSaving:true,customModels:true},mode=el('mode');
   el('modeMaterial').disabled=!f.materialSaving;if(!f.materialSaving&&mode.value==='material')mode.value='fast';
   ['newModel','captureModel','importModel','editModel'].forEach(function(id){if(!f.customModels){el(id).disabled=true;el(id).title='Disponible en los planes Individual y Taller';}else if(el(id).title)el(id).title='';});
   if(!f.customModels)el('saveModel').disabled=true;
@@ -26,7 +134,7 @@
   if(licenseLocked)name='license';
   modules.forEach(function(id){el('module-'+id).hidden=id!==name;el('nav-'+id).setAttribute('aria-pressed',id===name?'true':'false');});
   if(activeModule!==name){
-   activeModule=name;
+   closeHelp();activeModule=name;if(name!=='label')labelStatusQueued=false;
    el('panel-content').scrollTop=0;
   }
  }
@@ -53,7 +161,23 @@
    }
   }
  }
- function invalidate(){revision++;reviewed=false;el('confirmOrder').checked=false;el('orderSummary').textContent='Revisa de nuevo el pedido después de cambiar la configuración.';notice('preflight','La plantilla o la configuración han cambiado. Revisa el pedido antes de generar.','warning','Revisión pendiente');controls();}
+ function invalidate(){revision++;el('batchControls').hidden=true;el('orderBatch').value='0';reviewed=false;el('confirmOrder').checked=false;el('orderSummary').textContent='Revisa de nuevo el pedido después de cambiar la configuración.';notice('preflight','La plantilla o la configuración han cambiado. Revisa el pedido antes de generar.','warning','Revisión pendiente');controls();}
+ function showBatchPlan(summary){
+  var select=el('orderBatch'),previous=Number(select.value)||0,batches=summary.batches||[];
+  while(select.firstChild)select.removeChild(select.firstChild);
+  el('batchControls').hidden=batches.length<2;
+  if(batches.length<2)return false;
+  for(var i=0;i<batches.length;i++){
+   var batch=batches[i],option=document.createElement('option');
+   option.value=String(i);
+   option.textContent='Lote '+(i+1)+' · '+quantity(batch.uniforms,'uniforme','uniformes')+' · '+quantity(batch.pages,'mesa','mesas');
+   select.appendChild(option);
+  }
+  select.value=String(Math.min(previous,batches.length-1));
+  var total=0;for(var j=0;j<batches.length;j++)total+=batches[j].uniforms;
+  el('orderSummary').textContent='Caben '+quantity(batches[0].uniforms,'uniforme','uniformes')+' del inicio del pedido en el primer archivo. '+total+' uniformes en '+batches.length+' lotes.';
+  return true;
+ }
  function settings(includeReplacement){var s={mode:el('mode').value,labelsEnabled:el('labelsEnabled').checked,labelFontPt:Number(el('labelFontPt').value),replacement:null};['widthMm','heightMm','marginMm','gapMm'].forEach(function(key){s[key]=window.SFMeasurements.parse(el(key).value);});if(includeReplacement!==false&&el('replaceEnabled').checked){var selected=el('replaceUnit').value.split(':');if(selected.length!==2||!Number(selected[0])||!Number(selected[1]))throw new Error('Elige un uniforme de la lista para la reposición.');s.replacement={row:Number(selected[0]),unit:Number(selected[1]),role:el('replaceRole').value};}return s;}
  function preferenceStorage(){try{return window.localStorage;}catch(e){return null;}}
  function applySettings(config){['widthMm','heightMm','marginMm','gapMm','mode','labelFontPt'].forEach(function(key){el(key).value=String(config[key]);});el('labelsEnabled').checked=config.labelsEnabled;el('replaceEnabled').checked=!!config.replacement;el('replaceUnit').value=config.replacement?config.replacement.row+':'+config.replacement.unit:'';el('replaceRole').value=config.replacement?config.replacement.role:'all';if(config.replacement)el('replacementPanel').open=true;}
@@ -65,7 +189,7 @@
  function receiveSizes(sizes){if(!sizes)return;if(orderSizes.join('|')!==sizes.join('|')){orderSizes=sizes.slice();if(orderRows.length)invalidate();renderPlayers();}}
  function rebuildUnits(){
   var units=el('replaceUnit'),previous=units.value,keep=false;while(units.firstChild)units.removeChild(units.firstChild);var placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Elige un uniforme de la lista';units.appendChild(placeholder);
-  window.SFOrderDraft.identify(orderRows).forEach(function(row){if(!row.nombre||!row.numero||orderSizes.indexOf(row.talla)<0||!/^\d+$/.test(row.cantidad))return;for(var unit=1;unit<=Number(row.cantidad)&&unit<=10;unit++){var option=document.createElement('option');option.value=row.row+':'+unit;option.textContent=row.nombre+' · #'+row.numero+' · '+row.talla+' · unidad '+unit+'/'+row.cantidad;units.appendChild(option);if(option.value===previous)keep=true;}});units.value=keep?previous:'';
+  window.SFOrderDraft.identify(orderRows).forEach(function(row){if(!row.nombre||!row.numero||orderSizes.indexOf(row.talla)<0||!/^\d+$/.test(row.cantidad))return;for(var unit=1;unit<=Number(row.cantidad)&&unit<=30;unit++){var option=document.createElement('option');option.value=row.row+':'+unit;option.textContent=row.nombre+' · #'+row.numero+' · '+row.talla+' · unidad '+unit+'/'+row.cantidad;units.appendChild(option);if(option.value===previous)keep=true;}});units.value=keep?previous:'';
  }
  function draftChanged(){invalidate();el('replaceEnabled').checked=false;rebuildUnits();notice('csvErrors','','info');notice('orderWarnings','','info');el('csvName').textContent=orderName==='Pedido manual'?'Pedido manual · '+quantity(orderRows.length,'jugador','jugadores'):orderName+' · lista editable';}
  function rowKeyboard(input){input.addEventListener('focus',function(){keyboardInterest(true);if(input.select)input.select();});input.addEventListener('blur',function(){keyboardInterest(false);});input.addEventListener('keydown',function(e){e.stopPropagation();});input.addEventListener('keyup',function(e){e.stopPropagation();});}
@@ -87,26 +211,34 @@
   var top=document.createElement('div');top.className='row-top';
   var title=document.createElement('span');title.className='label';title.textContent=item[1];top.appendChild(title);
   var assign=document.createElement('button');assign.className='assign';assign.textContent='Asignar selección';assign.onclick=function(){call('assign',item[0]);};top.appendChild(assign);row.appendChild(top);
-  var state=document.createElement('div');state.id='state-'+item[0];state.className='state';state.textContent='Sin asignar';row.appendChild(state);
+  var state=document.createElement('div');state.id='state-'+item[0];state.className='state';state.textContent='Sin asignar';if(item[0]==='garmentLogo'){state.setAttribute('role','status');state.textContent='Comprobando vínculo del logo…';}row.appendChild(state);
   var tools=document.createElement('div');tools.className='tools';
   [['Mostrar','select'],['Quitar vínculo','clear']].forEach(function(action){var b=document.createElement('button');b.textContent=action[0];b.onclick=function(){call(action[1],item[0]);};tools.appendChild(b);});row.appendChild(tools);el(container).appendChild(row);
   var message=document.createElement('div');message.id='message-'+item[0];message.setAttribute('role','status');row.appendChild(message);
  });}
+ function updateGarmentLabel(status){
+  if(!status)return;
+  var node=el('state-garmentLogo');
+  node.className='state'+(status.kind==='generated'?'':status.kind==='bound'?' bound':status.kind==='missing'?' pending':' duplicate');node.textContent=status.message;
+  el('orderGarmentLabel').textContent=status.message;
+ }
  function update(state){
   el('document').textContent=state.document||'Abre un archivo AI para comenzar';
   el('adaptationState').textContent=state.fixedCount?state.fixedCount+' objetos conservan su tamaño original.':'Sin objetos con tamaño protegido.';
-  sections.concat(fields).forEach(function(item){el('message-'+item[0]).textContent='';el('message-'+item[0]).className='';var b=state.bindings&&state.bindings[item[0]],node=el('state-'+item[0]);node.className='state '+(!b||!b.count?'pending':b.count===1?'bound':'duplicate');node.textContent=!b||!b.count?'Sin asignar':(b.count>1?'Vínculo duplicado. Reasigna.':'Asignado · '+b.widthMm+' × '+b.heightMm+' mm');node.title=b&&b.count===1?b.label||'':'';});
+  sections.concat(fields,garmentLabel).forEach(function(item){el('message-'+item[0]).textContent='';el('message-'+item[0]).className='';var b=state.bindings&&state.bindings[item[0]],node=el('state-'+item[0]);node.className='state '+(!b||!b.count?'pending':b.count===1?'bound':'duplicate');node.textContent=!b||!b.count?'Sin asignar':(b.count>1?'Vínculo duplicado. Reasigna.':'Asignado · '+b.widthMm+' × '+b.heightMm+' mm');node.title=b&&b.count===1?b.label||'':'';});
+  updateGarmentLabel(state.garmentLabel);
  }
  function call(action,role,modelSelection){
-  if(busy)return;if(license&&!license.allow(action)){activeRole=null;feedback(license.blocked(),'warning');return;}
-  var upsell=license?license.featureBlock(action,{mode:el('mode').value}):'';if(upsell){activeRole=null;feedback(upsell,'warning',true);return;}activeAction=action;activeRole=action==='assign'||action==='clear'||action==='select'?role:null;var bridge=window.__adobe_cep__;
-  if(!bridge){feedback('Abre este panel desde Ventana > Extensiones en Illustrator.',true);return;}
-  var extensionRoot;try{extensionRoot=window.SFPaths.localPath(bridge.getSystemPath('extension'));}catch(e){feedback('No se pudo localizar la extensión: '+e.message,true);return;}
-  var config=null;try{if(action==='reviewOrder'||action==='generateOrder'){config=settings();config.orderText=window.SFOrderDraft.serialize(orderRows);config.orderName=orderName;}if(action==='newModel'||action==='captureModel'||action==='saveModel'||action==='removeModelSize'||action==='removeModelPiece')config={modelName:el('modelName').value,modelSize:el('modelSize').value,modelKey:el('modelKey').value,modelRotation:el('modelRotation').value};if(modelSelection)for(var key in modelSelection)if(modelSelection.hasOwnProperty(key))config[key]=modelSelection[key];}catch(e){feedback(e.message,true);return;}
+  if(busy)return;if(license&&!license.allow(action)){activeAction=null;activeRole=null;feedback(license.blocked(),'warning');return;}
+  var upsell=license&&license.featureBlock?license.featureBlock(action,{mode:el('mode').value}):'';if(upsell){activeAction=null;activeRole=null;feedback(upsell,'warning',true);return;}activeAction=action;activeRole=action==='assign'||action==='clear'||action==='select'||action==='importLogo'?role:null;var bridge=window.__adobe_cep__;
+  if(action==='labelDesignStatus')notice('labelDesignMessage','');
+  if(!bridge){labelLoading=false;feedback('Abre este panel desde Ventana > Extensiones en Illustrator.',true);controls();return;}
+  var extensionRoot;try{extensionRoot=window.SFPaths.localPath(bridge.getSystemPath('extension'));}catch(e){labelLoading=false;feedback('No se pudo localizar la extensión: '+e.message,true);controls();return;}
+  var config=null;try{if(action==='applyLabelDesign'){var design=labelValues();if(labelIssue(design))return;config={labelDesign:design,labelDesignTarget:labelDesignTarget};}if(action==='reviewOrder'||action==='generateOrder'){config=settings();config.orderText=window.SFOrderDraft.serialize(orderRows);config.orderName=orderName;if(action==='generateOrder')config.batchIndex=Number(el('orderBatch').value)||0;}if(action==='newModel'||action==='captureModel'||action==='saveModel'||action==='removeModelSize'||action==='removeModelPiece')config={modelName:el('modelName').value,modelSize:el('modelSize').value,modelKey:el('modelKey').value,modelRotation:el('modelRotation').value};if(modelSelection)for(var key in modelSelection)if(modelSelection.hasOwnProperty(key))config[key]=modelSelection[key];}catch(e){feedback(e.message,true);return;}
   if(action==='generateOrder'&&license&&license.limited()){
    busy=true;controls();feedback('Comprobando tus generaciones gratis de hoy…',false);
    license.consume(function(quota){
-    if(!quota.ok){busy=false;controls();feedback(quota.message,'warning',true);return;}
+    if(!quota.ok){busy=false;finishControls();feedback(quota.message,'warning',true);return;}
     toHost(quota.requestId||'');
    });
    return;
@@ -115,37 +247,72 @@
   function toHost(refundId){
   if(action==='saveModel'||action==='useModel'||action==='defaultModel'||action==='importModel')invalidate();
   if(action==='loadCsv'||action==='restoreJob'||action==='open'||action==='assign'||action==='clear'||action==='preview'||action==='protect'||action==='unprotect')invalidate();
-  if(action==='reviewOrder'){reviewed=false;notice('preflight','Comprobando datos, recursos y distribución…','info','Revisión en curso');feedback('Revisando datos y distribución, sin generar uniformes.',false);}
+  if(action==='reviewOrder'){reviewed=false;el('batchControls').hidden=true;el('orderSummary').textContent='';notice('preflight','Comprobando datos, recursos y distribución…','info','Revisión en curso');feedback('Revisando datos y distribución, sin generar uniformes.',false);}
   if(action==='loadCsv'){el('replaceEnabled').checked=false;el('replaceUnit').value='';}
-  if(action==='generateOrder'){reviewed=false;notice('preflight','Adaptando las piezas y comprobando textos y etiquetas. Espera a que Illustrator termine.','info','Generación en curso');feedback('Generando las piezas con el diseño. Espera a que Illustrator termine; el proceso puede tardar varios minutos.',false);}
+  if(action==='generateOrder'){reviewed=false;el('confirmOrder').checked=false;notice('preflight','Adaptando las piezas y comprobando textos y etiquetas. Espera a que Illustrator termine.','info','Generación en curso');feedback('Generando las piezas con el diseño. Espera a que Illustrator termine; el proceso puede tardar varios minutos.',false);}
+  if(action==='applyLabelDesign')feedback('Aplicando el diseño a la plantilla…','info');
   busy=true;controls();var token=++requestId,startRevision=revision;
-  var shortRequest=action==='status'||action==='validate'||action==='select'||action==='reviewOrder'||action==='orderStatus';
+  var shortRequest=action==='status'||action==='validate'||action==='select'||action==='reviewOrder'||action==='orderStatus'||action==='labelDesignStatus';
   var timer=setTimeout(function(){
    if(token!==requestId)return;
-   if(shortRequest){requestId++;busy=false;reviewed=false;controls();feedback('Illustrator no respondió. Los campos siguen editables. Cierra cualquier diálogo abierto y pulsa Actualizar para reconectar.',true);}
-   else feedback(action==='save'||action==='open'||action==='loadCsv'||action==='restoreJob'?'Completa o cancela el diálogo de archivos en Illustrator para continuar.':'Illustrator sigue procesando. Puedes editar las medidas, pero espera a que termine antes de enviar otra operación.',false);
+   if(shortRequest){requestId++;busy=false;if(labelAction(action))labelLoading=false;else reviewed=false;feedback('Illustrator no respondió. Los campos siguen editables. Cierra cualquier diálogo abierto y pulsa Actualizar para reconectar.',true);finishControls();}
+   else if(action==='applyLabelDesign')feedback('Illustrator sigue aplicando la etiqueta. Espera a que termine antes de enviar otra operación.','info');
+   else feedback(action==='save'||action==='open'||action==='loadCsv'||action==='restoreJob'||action==='importLogo'?'Completa o cancela el diálogo de archivos en Illustrator para continuar.':'Illustrator sigue procesando. Puedes editar las medidas, pero espera a que termine antes de enviar otra operación.',false);
   },20000);
   try{bridge.evalScript('SFPanel.dispatch('+JSON.stringify(action)+','+JSON.stringify(role||'')+','+JSON.stringify(extensionRoot)+','+JSON.stringify(config)+')',function(raw){
    if(token!==requestId)return;
    clearTimeout(timer);busy=false;
    if(refundId&&!generatedOk(raw))license.refund(refundId);
+   if(labelAction(action)){
+    labelLoading=labelStatusQueued;
+    try{
+     var labelResult=JSON.parse(raw);
+     if(!labelStatusQueued&&labelResult.state)update(labelResult.state);
+     if(!labelStatusQueued&&labelResult.garmentLabel)updateGarmentLabel(labelResult.garmentLabel);
+     if(labelResult.ok){
+      if(!labelStatusQueued)receiveLabelDesign(labelResult);
+      if(action==='applyLabelDesign'){
+       if(labelResult.changed===true)invalidate();
+       feedback(labelResult.changed===true?'Diseño aplicado a la plantilla. Guarda el archivo AI para conservarlo.':'No se realizaron cambios en el diseño.','success');
+      }
+     }else{
+      if(labelResult.labelDesignEditable===false)labelDesignTarget=null;
+      feedback(labelResult.message||(action==='labelDesignStatus'?'No se pudo consultar la etiqueta. Pulsa Actualizar.':'No se pudo aplicar la etiqueta. Revisa los ajustes y vuelve a intentarlo.'),true);
+     }
+    }catch(e){if(action==='applyLabelDesign'){labelDesignTarget=null;invalidate();}feedback('No se pudo confirmar la operación de etiqueta en Illustrator. Pulsa Actualizar para reintentar.',true);}
+    finishControls();return;
+   }
    try{var inspection=JSON.parse(raw);if(action==='reviewOrder'&&startRevision!==revision)notice('preflight','Los valores cambiaron durante la revisión. Vuelve a revisar.','warning','Revisión pendiente');else if(inspection.preflight){var issues=inspection.preflight;notice('preflight',issues.errors.concat(issues.warnings).join('\n')||'Datos, recursos y distribución correctos.',issues.errors.length?'error':issues.warnings.length?'warning':'success',issues.errors.length?'Corrige estos problemas':issues.warnings.length?'Revisión con advertencias':'Revisión correcta');}else if(action==='reviewOrder'&&!inspection.ok)notice('preflight',inspection.message||'No se pudo completar la revisión.','error','Revisión incompleta');else if(action==='generateOrder'){if(inspection.generated)notice('preflight',startRevision===revision?'Revisa el resultado en Illustrator y guárdalo desde Archivo > Guardar como.':'El resultado usa los ajustes anteriores. Vuelve a revisar para generar con los nuevos valores.',startRevision===revision?'success':'warning',startRevision===revision?'Pedido generado':'Ajustes cambiados');else if(!inspection.ok)notice('preflight',inspection.message||'No se pudo completar la generación.','error','Generación incompleta');}}catch(ignored){}
-   try{var result=JSON.parse(raw);showModels(result);receiveSizes(result.orderSizes);if(pendingAdd&&action==='orderStatus'){pendingAdd=false;if(result.ok)addPlayer();}if(result.state)update(result.state);if(result.order&&!(action==='reviewOrder'&&startRevision!==revision))showOrder(result.order,result.csvName);if(result.settings){if(result.settings.replacement&&result.order){var originalRows=result.order.editableRows||result.order.rows,normalized=window.SFOrderDraft.identify(originalRows);for(var ri=0;ri<originalRows.length;ri++)if(originalRows[ri].row===result.settings.replacement.row){result.settings.replacement.row=normalized[ri].row;break;}}applySettings(result.settings);rememberSettings();showModule('order');}if(result.reviewed&&startRevision===revision){reviewed=true;el('orderSummary').textContent=(result.summary.replacement?'Reposición · ':'')+quantity(result.summary.uniforms,'uniforme','uniformes')+' · '+quantity(result.summary.pieces,'pieza','piezas')+' · '+quantity(result.summary.pages,'mesa','mesas')+' en un archivo.';}if(result.generated&&startRevision!==revision)feedback('El pedido se generó con los valores anteriores y sigue abierto. Puedes guardarlo desde Archivo > Guardar como, o volver a la plantilla y generar con los nuevos valores.',true);else if(result.reviewed&&startRevision!==revision)feedback('Cambiaste los valores mientras se revisaba. Pulsa Revisar pedido otra vez.',true);else if(result.message)feedback(result.message,resultKind(result));else if(!result.ok)feedback('No se pudo completar la operación.',true);}catch(e){reviewed=false;feedback('No se pudo conectar con el panel de Illustrator. Pulsa Actualizar para reintentar.',true);}controls();
-  });}catch(e){clearTimeout(timer);requestId++;busy=false;reviewed=false;controls();if(refundId)license.refund(refundId);feedback('La conexión con Illustrator falló: '+e.message+'. Pulsa Actualizar para reintentar.',true);}
+   try{var result=JSON.parse(raw);showModels(result);receiveSizes(result.orderSizes);if(pendingAdd&&action==='orderStatus'){pendingAdd=false;if(result.ok)addPlayer();}if(result.state)update(result.state);if(result.garmentLabel)updateGarmentLabel(result.garmentLabel);if(action==='importLogo'&&result.ok)invalidate();if(result.order&&!(action==='reviewOrder'&&startRevision!==revision))showOrder(result.order,result.csvName);if(result.settings){if(result.settings.replacement&&result.order){var originalRows=result.order.editableRows||result.order.rows,normalized=window.SFOrderDraft.identify(originalRows);for(var ri=0;ri<originalRows.length;ri++)if(originalRows[ri].row===result.settings.replacement.row){result.settings.replacement.row=normalized[ri].row;break;}}applySettings(result.settings);rememberSettings();showModule('order');}if(result.reviewed&&startRevision===revision){reviewed=true;if(!showBatchPlan(result.summary))el('orderSummary').textContent=(result.summary.replacement?'Reposición · ':'')+quantity(result.summary.uniforms,'uniforme','uniformes')+' · '+quantity(result.summary.pieces,'pieza','piezas')+' · '+quantity(result.summary.pages,'mesa','mesas')+' en un archivo.';}if(result.generated)el('returnFromOrder').hidden=false;if(action==='return'&&result.ok)el('returnFromOrder').hidden=true;if(result.generated&&startRevision!==revision)feedback('El pedido se generó con los valores anteriores y sigue abierto. Puedes guardarlo desde Archivo > Guardar como, o volver a la plantilla y generar con los nuevos valores.',true);else if(result.reviewed&&startRevision!==revision)feedback('Cambiaste los valores mientras se revisaba. Pulsa Revisar pedido otra vez.',true);else if(result.message)feedback(result.message,action==='return'&&result.saveConfirmed===false?'warning':resultKind(result));else if(!result.ok)feedback('No se pudo completar la operación.',true);}catch(e){reviewed=false;feedback('No se pudo conectar con el panel de Illustrator. Pulsa Actualizar para reintentar.',true);}finishControls();
+  });}catch(e){clearTimeout(timer);requestId++;busy=false;if(labelAction(action))labelLoading=false;else reviewed=false;if(refundId)license.refund(refundId);feedback('La conexión con Illustrator falló: '+e.message+'. Pulsa Actualizar para reintentar.',true);finishControls();}
   }
  }
  function generatedOk(raw){try{return JSON.parse(raw).generated===true;}catch(e){return false;}}
- renderRows('sections',sections.slice(0,4));renderRows('optionalSections',sections.slice(4));renderRows('fields',fields);
+ renderRows('sections',sections.slice(0,4));renderRows('optionalSections',sections.slice(4));renderRows('fields',fields);renderRows('garmentLabel',garmentLabel);
  modules.forEach(function(id){el('nav-'+id).onclick=function(){
   if(license)license.refresh();
   if(licenseLocked&&id!=='license')return;
   showModule(id);
-  if(id==='models'||id==='preview')call('modelStatus');if(id==='order')call('orderStatus');
+  if(id==='models'||id==='preview')call('modelStatus');if(id==='order')call('orderStatus');if(id==='label')requestLabelStatus();
  };});
  if(license&&window.addEventListener)window.addEventListener('focus',function(){license.refresh();});
+ bindHelp();
  showModule('template');
  ['newModel','captureModel','saveModel','cancelModelEdit','importModel','exportModel','defaultModel'].forEach(function(id){el(id).onclick=function(){call(id);};});el('useModel').onclick=function(){call('useModel',el('modelLibrary').value);};el('editModel').onclick=function(){call('editModel',el('modelLibrary').value);};
- el('refresh').onclick=function(){call('status');};
+ el('refresh').onclick=function(){if(!busy&&activeModule==='label'){labelLoading=true;labelDesignTarget=null;labelStatusQueued=true;}call('status');};
+ el('labelLivePreview').onclick=function(){el('nav-preview').onclick();};
+ el('applyLabelDesign').onclick=function(){call('applyLabelDesign');};
+ labelInputs.forEach(function(id){
+  var input=el(id);
+  function changed(){notice('labelDesignMessage','');labelControls();}
+  input.addEventListener('input',changed);
+  input.addEventListener('change',function(){
+   if(id==='labelFontFamily')showLabelStyles('');
+   if(id==='labelBackground'&&input.value==='transparent'&&!validHex(el('labelBackgroundColor').value))el('labelBackgroundColor').value='#FFFFFF';
+   changed();
+  });
+ });
+ el('importLogo').onclick=function(){call('importLogo','garmentLogo');};
  el('feedbackPlans').onclick=function(){if(license)license.openPlans();};
  ['validate','save','open'].forEach(function(id){el(id).onclick=el('free-'+id).onclick=function(){call(id);};});
  ['protect','unprotect'].forEach(function(id){el(id).onclick=function(){call(id);};});
@@ -153,6 +320,7 @@
  el('addPlayer').onclick=function(){if(busy)return;if(!orderSizes.length){pendingAdd=true;call('orderStatus');}else addPlayer();};
  el('loadCsv').onclick=function(){call('loadCsv');};el('reviewOrder').onclick=function(){call('reviewOrder');};
  el('restoreJob').onclick=function(){call('restoreJob');};
+ el('returnFromOrder').onclick=function(){call('return');};
  el('generateOrder').onclick=function(){if(reviewed&&el('confirmOrder').checked)call('generateOrder');};
  ['widthMm','heightMm','marginMm','gapMm','mode','labelsEnabled','labelFontPt'].forEach(function(id){var changed=function(){invalidate();rememberSettings();};el(id).addEventListener('input',changed);el(id).addEventListener('change',changed);});el('confirmOrder').onchange=controls;
  ['replaceEnabled','replaceUnit','replaceRole'].forEach(function(id){el(id).addEventListener('change',invalidate);});
@@ -160,7 +328,7 @@
  var preferences=window.SFPreferences.read(preferenceStorage());applySettings(preferences.config);
  el('preferencesStatus').textContent=preferences.status==='restored'?'Se recuperaron los últimos ajustes de este equipo.':preferences.status==='unavailable'?'Los ajustes funcionan en esta sesión, pero el almacenamiento local no está disponible.':preferences.status==='invalid'?'No se pudieron recuperar los ajustes anteriores. Se usan los valores iniciales.':'Los ajustes se recordarán automáticamente en este equipo.';
  function keyboardInterest(active){var bridge=window.__adobe_cep__;if(!bridge||!bridge.registerKeyEventsInterest)return;try{var keys=[];if(active){for(var code=8;code<=222;code++)keys.push({keyCode:code});}bridge.registerKeyEventsInterest(active?JSON.stringify(keys):'');}catch(e){}}
- ['widthMm','heightMm','marginMm','gapMm','modelName','modelSize','licKey','licLabel'].forEach(function(id){var input=el(id);input.addEventListener('focus',function(){keyboardInterest(true);input.select();});input.addEventListener('blur',function(){keyboardInterest(false);});input.addEventListener('keydown',function(e){e.stopPropagation();});input.addEventListener('keyup',function(e){e.stopPropagation();});});
+ ['widthMm','heightMm','marginMm','gapMm','modelName','modelSize','labelBackgroundColor','labelTextColor','licKey','licLabel'].forEach(function(id){var input=el(id);input.addEventListener('focus',function(){keyboardInterest(true);input.select();});input.addEventListener('blur',function(){keyboardInterest(false);});input.addEventListener('keydown',function(e){e.stopPropagation();});input.addEventListener('keyup',function(e){e.stopPropagation();});});
  controls();
  call('status');
 }());

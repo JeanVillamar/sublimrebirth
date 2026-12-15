@@ -5,14 +5,20 @@ Compila y verifica el instalador de pruebas de SublimRebirth.
 Genera el piloto para Illustrator 2026 / CEP 12 en un directorio separado.
 .PARAMETER Illustrator2023Pilot
 Genera el piloto para Illustrator 2023 / CEP 11 en un directorio separado.
+.PARAMETER Illustrator2019Pilot
+Genera el piloto para Illustrator CC 2019 / CEP 9 en un directorio separado.
+.PARAMETER IllustratorUniversal
+Genera un instalador compartido para Illustrator 2017–2026 / CEP 7–12.
 .NOTES
 Usa como máximo un piloto. Sin opciones se genera el instalador de Illustrator CC 2017.
 #>
 [CmdletBinding()]
-param([switch]$Illustrator2026Pilot,[switch]$Illustrator2023Pilot)
+param([switch]$Illustrator2026Pilot,[switch]$Illustrator2023Pilot,[switch]$Illustrator2019Pilot,[switch]$IllustratorUniversal)
 
 $ErrorActionPreference='Stop'
 if($Illustrator2023Pilot -and $Illustrator2026Pilot){throw 'No combines -Illustrator2023Pilot y -Illustrator2026Pilot.'}
+$selectedPilots=@($Illustrator2019Pilot,$Illustrator2023Pilot,$Illustrator2026Pilot,$IllustratorUniversal) | Where-Object { $_ }
+if(@($selectedPilots).Count -gt 1){throw 'Selecciona un solo piloto de Illustrator.'}
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $version=(Get-Content -LiteralPath (Join-Path $projectRoot 'package.json') -Raw | ConvertFrom-Json).version
 if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Versión inválida.'}
@@ -34,6 +40,10 @@ if($Illustrator2026Pilot){
  $pilotYear='2023'
  $pilotHostRange='[27.0,27.99]'
  $pilotCepRuntime='11.0'
+}elseif($Illustrator2019Pilot){
+ $pilotYear='2019'
+ $pilotHostRange='[23.0,23.99]'
+ $pilotCepRuntime='9.0'
 }
 if($pilotYear){
  $dist=Join-Path $dist "illustrator-$pilotYear-pilot"
@@ -41,9 +51,17 @@ if($pilotYear){
  $readme="LEEME-Illustrator-$pilotYear.txt"
  $compilerOptions=@("/define:ILLUSTRATOR_${pilotYear}_PILOT")
 }
+if($IllustratorUniversal){
+ $dist=Join-Path $dist 'illustrator-2017-2026'
+ $exeName="SublimRebirth-$version-Illustrator-2017-2026.exe"
+ $readme='LEEME-Illustrator-2017-2026.txt'
+ $compilerOptions=@('/define:ILLUSTRATOR_UNIVERSAL')
+ $pilotHostRange='[21.0,30.99]'
+ $pilotCepRuntime='7.0'
+}
 New-Item -ItemType Directory -Path $payload,$dist -Force | Out-Null
 Copy-Item -Path (Join-Path $projectRoot 'panel/*') -Destination $payload -Recurse
-if($pilotYear){
+if($pilotYear -or $IllustratorUniversal){
  $pilotManifest=Join-Path $payload 'CSXS/manifest.xml'
  $xml=New-Object System.Xml.XmlDocument
  $xml.XmlResolver=$null

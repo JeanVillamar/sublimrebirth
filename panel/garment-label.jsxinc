@@ -1,0 +1,116 @@
+/* Etiqueta de talla dentro del frente; toda transformación se aplica a copias. */
+$.global.SFGarmentLabel=(function(){
+ var PT=72/25.4;
+ function dimensions(b){return isFinite(b[2]-b[0])&&isFinite(b[1]-b[3])&&b[2]>b[0]&&b[1]>b[3];}
+ function midpoint(a,b){return [(a[0]+b[0])/2,(a[1]+b[1])/2];}
+ // Prove the expanded label rectangle misses the entire curve. Once a control hull
+ // is disjoint, replacing its arc with the chord preserves ray parity at the center.
+ function crossing(a,b,c,d,r,x,y,depth){
+  if(Math.max(a[0],b[0],c[0],d[0])<r[0]||Math.min(a[0],b[0],c[0],d[0])>r[2]||
+     Math.min(a[1],b[1],c[1],d[1])>r[1]||Math.max(a[1],b[1],c[1],d[1])<r[3]){
+   return (a[1]>y)!==(d[1]>y)&&a[0]+(d[0]-a[0])*(y-a[1])/(d[1]-a[1])>x?1:0;
+  }
+  if(depth===12||(a[0]>=r[0]&&a[0]<=r[2]&&a[1]<=r[1]&&a[1]>=r[3]))return -1;
+  var ab=midpoint(a,b),bc=midpoint(b,c),cd=midpoint(c,d),abc=midpoint(ab,bc),bcd=midpoint(bc,cd),mid=midpoint(abc,bcd);
+  var first=crossing(a,ab,abc,mid,r,x,y,depth+1);if(first<0)return -1;
+  var second=crossing(mid,bcd,cd,d,r,x,y,depth+1);return second<0?-1:first+second;
+ }
+ function placement(mask,w,h,custom){
+  var bounds=mask.geometricBounds,points=mask.pathPoints,segments=[],i;
+  for(i=0;i<points.length;i++){
+   var p=points[i],q=points[(i+1)%points.length];segments.push([p.anchor,p.rightDirection,q.leftDirection,q.anchor]);
+  }
+  var inset=5*PT,clearance=0.5*PT,step=2*PT;
+  var rightInset=custom?Math.max(inset,(bounds[2]-bounds[0])*.10):inset;
+  var bottomInset=custom?Math.max(inset,(bounds[1]-bounds[3])*.085):inset;
+  for(var offset=0;offset<=15;offset++)for(var up=0;up<=offset;up++){
+   var right=bounds[2]-rightInset-(offset-up)*step,bottom=bounds[3]+bottomInset+up*step,left=right-w,top=bottom+h;
+   if(left<bounds[0]+inset||top>bounds[1]-inset)continue;
+   var expanded=[left-clearance,top+clearance,right+clearance,bottom-clearance],count=0;
+   for(i=0;i<segments.length;i++){
+    var s=segments[i],part=crossing(s[0],s[1],s[2],s[3],expanded,(left+right)/2,(top+bottom)/2,0);
+    if(part<0)break;count+=part;
+   }
+   if(i===segments.length&&count%2===1)return [left,top,right,bottom];
+  }
+  return null;
+ }
+ function neutral(doc,white){
+  var color;
+  if(doc.documentColorSpace===DocumentColorSpace.CMYK){color=new CMYKColor();color.cyan=0;color.magenta=0;color.yellow=0;color.black=white?0:100;}
+  else{color=new RGBColor();color.red=color.green=color.blue=white?255:0;}
+  return color;
+ }
+ function center(item,left,top,right,bottom,b){
+  b=b||item.visibleBounds;item.translate((left+right-b[0]-b[2])/2,(top+bottom-b[1]-b[3])/2);
+ }
+ function background(label,b,color){
+  var bg=label.pathItems.add();bg.setEntirePath([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]);bg.closed=true;bg.stroked=false;bg.filled=true;bg.fillOverprint=false;bg.fillColor=color;
+ }
+ function copyLogo(logo,layer,label,stripTags){
+  // As with other template art, duplicate into a layer before moving across groups (CC 2017).
+  var copy=logo.duplicate(layer,ElementPlacement.PLACEATEND);copy.move(label,ElementPlacement.PLACEATBEGINNING);stripTags(copy);try{copy.tags.getByName('SUBLIFLOW_IMPORTED_PNG_V1').remove();}catch(ignored){}app.redraw();return copy;
+ }
+ function color(doc,hex){
+  var r=parseInt(hex.substr(1,2),16),g=parseInt(hex.substr(3,2),16),b=parseInt(hex.substr(5,2),16),out;
+  if(doc.documentColorSpace!==DocumentColorSpace.CMYK){out=new RGBColor();out.red=r;out.green=g;out.blue=b;return out;}
+  var max=Math.max(r,g,b);out=new CMYKColor();out.black=100*(255-max)/255;
+  out.cyan=max?100*(max-r)/max:0;out.magenta=max?100*(max-g)/max:0;out.yellow=max?100*(max-b)/max:0;return out;
+ }
+ function contourError(size){return new Error('Talla '+size+': no cabe la etiqueta integrada dentro del borde inferior derecho del frente. Revisa el molde o quita el vínculo del logo.');}
+ function fitError(size){return new Error('Talla '+size+': el logo o el texto no cabe en la etiqueta integrada. Revisa el logo o quita su vínculo.');}
+ var FIT_TOLERANCE=.1;
+ function fits(bounds,slot){return dimensions(bounds)&&bounds[0]>=slot[0]-FIT_TOLERANCE&&bounds[1]<=slot[1]+FIT_TOLERANCE&&bounds[2]<=slot[2]+FIT_TOLERANCE&&bounds[3]>=slot[3]-FIT_TOLERANCE;}
+ function slotScale(bounds,slot){return dimensions(bounds)?Math.min((slot[2]-slot[0])/(bounds[2]-bounds[0]),(slot[1]-slot[3])/(bounds[1]-bounds[3])):0;}
+ function drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds){
+  // The etiqueta.ai artboard and its outer background measure 50 × 20 mm.
+  var design=custom.design,w=50*PT,h=20*PT,padding=1*PT,split=17*PT,textLeft=split+padding;
+  var text=label.textFrames.add();text.contents=(design.layout==='talla'?'TALLA ':'')+size;
+  var attrs=text.textRange.characterAttributes;
+  attrs.textFont=custom.font;attrs.size=12;attrs.fillColor=color(doc,design.textColor);attrs.overprintFill=false;app.redraw();
+  var factor=slotScale(text.visibleBounds,[textLeft,h-padding,w-padding,padding]);
+  if(!factor)throw fitError(size);
+  if(factor<1){attrs.size=Math.max(8,12*factor);app.redraw();}
+  var tb=text.visibleBounds,required=tb[2]-tb[0]+textLeft+padding;
+  if(!dimensions(tb)||tb[1]-tb[3]>h-2*padding+2*FIT_TOLERANCE)throw fitError(size);
+  // Keep the usual width when centered text fits; otherwise request only the measured
+  // width needed at this point size. Placement bounds it to the inset and actual contour.
+  if(required>w+2*FIT_TOLERANCE)w=required;
+  var b=placement(mask,w,h,true);if(!b)throw contourError(size);
+  var logoSlot=[b[0]+padding,b[1]-padding,b[0]+split-padding,b[3]+padding];
+  var textSlot=[b[0]+textLeft,b[1]-padding,b[2]-padding,b[3]+padding];
+  if(design.background==='solid')background(label,b,color(doc,design.backgroundColor));
+  var copy=copyLogo(logo,layer,label,stripTags),scale=100*slotScale(logoBounds(copy),logoSlot);
+  if(!scale)throw fitError(size);
+  copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);app.redraw();
+  center(copy,logoSlot[0],logoSlot[1],logoSlot[2],logoSlot[3],logoBounds(copy));
+  center(text,textSlot[0],textSlot[1],textSlot[2],textSlot[3]);app.redraw();
+  if(!fits(logoBounds(copy),logoSlot)||!fits(text.visibleBounds,textSlot))throw fitError(size);
+  text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
+ }
+ function draw(doc,layer,piece,mask,logo,size,stripTags,custom,logoBounds){
+  var label=piece.groupItems.add();label.name='Etiqueta integrada';
+  if(custom)return drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds);
+  var text=label.textFrames.add();text.contents=size;
+  var attrs=text.textRange.characterAttributes;
+  try{attrs.textFont=app.textFonts.getByName('Arial-BoldMT');}catch(e){throw new Error('Instala o activa Arial Bold para crear la etiqueta integrada.');}
+  attrs.size=12;attrs.fillColor=neutral(doc,false);app.redraw();
+  var tb=text.visibleBounds,padding=2*PT,w=Math.max(45*PT,tb[2]-tb[0]+2*padding),h=20*PT;
+  var b=placement(mask,w,h);
+  if(!b)throw contourError(size);
+  background(label,b,neutral(doc,true));
+  var copy=copyLogo(logo,layer,label,stripTags);
+  var cb=logoBounds(copy),logoTop=b[1]-padding,logoBottom=b[3]+8*PT;
+  if(!dimensions(cb)||!dimensions(tb)||tb[1]-tb[3]>5.5*PT)throw fitError(size);
+  var scale=100*Math.min((w-2*padding)/(cb[2]-cb[0]),(logoTop-logoBottom)/(cb[1]-cb[3]));
+  copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);app.redraw();
+  center(copy,b[0],logoTop,b[2],logoBottom,logoBounds(copy));center(text,b[0],b[3]+7*PT,b[2],b[3]+padding);app.redraw();
+  for(var i=0;i<2;i++){
+   var finalBounds=i?text.visibleBounds:logoBounds(copy);
+   if(!dimensions(finalBounds)||finalBounds[0]<b[0]+padding-0.1||finalBounds[2]>b[2]-padding+0.1||
+      finalBounds[1]>(i?b[3]+7.5*PT:logoTop)+0.1||finalBounds[3]<(i?b[3]+1.5*PT:logoBottom)-0.1)throw fitError(size);
+  }
+  text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
+ }
+ return {draw:draw};
+})();

@@ -28,7 +28,7 @@ function panel(plan,statusUsage){
  env.queue.push(json(200,leaseBody()));/* renewIfDue on load */
  if(plan==='free')env.queue.push(json(200,{usage:statusUsage||{limit:2,remaining:2,resets_at_ts:T0+3600},server_time:T0}));/* usage refresh on load */
  const nodes=[],ids={},hostRequests=[],opened=[];
- class Element{constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';this.hidden=false;nodes.push(this);}
+ class Element{constructor(tag){this.tagName=tag;this.children=[];this.disabled=false;this.value='';this.checked=false;this.events={};this.textContent='';this.hidden=false;this.style={};nodes.push(this);}
   set id(v){this._id=v;ids[v]=this;}get id(){return this._id;}appendChild(n){n.parentElement=this;this.children.push(n);}removeChild(n){this.children.splice(this.children.indexOf(n),1);}get firstChild(){return this.children[0]||null;}
   addEventListener(n,f){this.events[n]=f;}setAttribute(n,v){this[n]=v;}getElementsByTagName(t){return this.children.filter(n=>n.tagName===t);}select(){}}
  const html=fs.readFileSync('panel/index.html','utf8'),stack=[];

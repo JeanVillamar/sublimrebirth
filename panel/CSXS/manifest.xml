@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.subliflow.designer" ExtensionBundleVersion="0.9.3" ExtensionBundleName="SUBLIMREBIRTH">
- <ExtensionList><Extension Id="com.subliflow.designer.panel" Version="0.9.3"/></ExtensionList>
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.subliflow.designer" ExtensionBundleVersion="0.9.4" ExtensionBundleName="SUBLIMREBIRTH">
+ <ExtensionList><Extension Id="com.subliflow.designer.panel" Version="0.9.4"/></ExtensionList>
  <ExecutionEnvironment><HostList><Host Name="ILST" Version="[21.0,21.9]"/></HostList><LocaleList><Locale Code="All"/></LocaleList><RequiredRuntimeList><RequiredRuntime Name="CSXS" Version="7.0"/></RequiredRuntimeList></ExecutionEnvironment>
  <DispatchInfoList><Extension Id="com.subliflow.designer.panel"><DispatchInfo>
   <Resources><MainPath>./index.html</MainPath><ScriptPath>./host.jsx</ScriptPath></Resources>
