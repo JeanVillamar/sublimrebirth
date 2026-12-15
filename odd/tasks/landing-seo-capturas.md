@@ -39,8 +39,10 @@ Out of scope: prices, legal text, Polar mode, pushing, PR, and uploading `landin
   tablet footer overflow (already live), overlapping /descargar/ heading lines, and a 5 mm margin claim that is only true
   for the default label. No overflow or broken eager images on 6 pages at 6 widths.
 - SEO audit was technical only: the OpenSEO MCP (volumes, rankings, backlinks) is not connected.
+- Live 2026-12-15: owner uploaded the build; the live index.html matches `dist`, and unknown paths serve the 404 page.
+- Search Console 2026-12-15: domain property verified; sitemap read (Correcto, 6 pages); indexing requested for `/` and `/descargar/`.
 
 ## Next step (owner)
-- Upload `landing/dist`. In Cloudflare: redirect http to https and www to the apex, and serve 404.html for unknown paths.
+- In Cloudflare: redirect http to https and www to the apex (still 200 without redirect on 2026-12-15).
 - Point the Polar success URL at `/gracias/` with the trailing slash.
 - Decide whether to build a 2017-2026 installer from the current main; the published one is 2026 only.
