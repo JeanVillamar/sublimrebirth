@@ -1,0 +1,65 @@
+---
+import { pricing, site } from '../config/site';
+import SectionHead from './SectionHead.astro';
+
+const r = site.requirements;
+const free = pricing.free;
+const taller = pricing.plans.find((p) => p.id === 'taller');
+
+// Every answer comes from the site config, the legal pages or the installer instructions.
+const items = [
+  {
+    q: '¿Con qué versión de Illustrator y qué sistema funciona?',
+    a: `Con ${r.illustrator} en ${r.windows}, y necesita ${r.dotnet}. ${r.unsupported} CorelDRAW está en desarrollo, sin fecha confirmada. Además necesitas tu propia licencia de Adobe Illustrator: no está incluida.`,
+  },
+  {
+    q: '¿Qué incluye el plan gratis?',
+    a: `${free.headline}. Incluye ${free.included.map((f) => f.charAt(0).toLowerCase() + f.slice(1)).join(', ')}. No incluye ${free.notIncluded.map((f) => f.charAt(0).toLowerCase() + f.slice(1)).join(' ni ')}. Es sin tarjeta y se emite una licencia gratis por correo.`,
+  },
+  {
+    q: '¿Necesito internet para usarlo?',
+    a: 'Sí para activar la licencia, y en el plan gratis también para generar, porque el límite diario se cuenta en nuestro servidor. Con un plan de pago el plugin puede funcionar sin conexión hasta 7 días antes de volver a validar la licencia. Tus diseños, imágenes y listas de pedidos nunca se envían a nuestros servidores.',
+  },
+  {
+    q: '¿Puedo cambiar mi licencia a otra computadora?',
+    a: `Sí. Pide a soporte que libere la computadora anterior y activa la nueva. El plan Individual cubre ${pricing.plans[0].seats} y el plan Taller ${taller?.seats}${taller?.features.some((f) => f.startsWith('Cambio de computadora')) ? ', con cambio de computadora desde soporte sin costo' : ''}.`,
+  },
+  {
+    q: '¿Cómo puedo pagar?',
+    a: `${pricing.paymentMethods.methods.join('; ')}. ${pricing.paymentMethods.note} Si pagas desde Ecuador por transferencia, escríbenos por WhatsApp.`,
+  },
+  {
+    q: '¿Puedo cargar mi lista de jugadores desde un CSV?',
+    a: 'Sí. En la pestaña Pedidos puedes añadir jugadores con nombre, dorsal, talla y cantidad, o cargar la lista desde un CSV.',
+  },
+  {
+    q: '¿Por qué Windows avisa de un «editor desconocido»?',
+    a: 'Porque el instalador del piloto aún no está firmado digitalmente. Pulsa «Más información» y luego «Ejecutar de todas formas». Cierra Illustrator antes de instalar.',
+  },
+];
+---
+<section id="preguntas" class="relative border-t border-line py-24 md:py-36" aria-labelledby="faq-title">
+  <div class="shell grid gap-12 md:grid-cols-12">
+    <SectionHead id="faq-title" class="md:col-span-5" lines={['Preguntas', 'frecuentes.']} outlineLast size="text-[clamp(2.75rem,7vw,6rem)]" />
+    <div class="border-t border-line md:col-span-7" data-reveal>
+      {items.map((it) => (
+        <details class="faq group border-b border-line">
+          <summary class="flex cursor-pointer list-none items-start justify-between gap-6 py-5 text-lg font-medium text-bone hover:text-ember [&::-webkit-details-marker]:hidden">
+            <span>{it.q}</span>
+            <span class="faq-mark mt-2 h-3 w-3 shrink-0" aria-hidden="true"></span>
+          </summary>
+          <p class="max-w-prose pb-6 text-base leading-relaxed text-ash">{it.a}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq-mark { position: relative; }
+  .faq-mark::before, .faq-mark::after { content: ''; position: absolute; background: var(--color-ember); }
+  .faq-mark::before { left: 0; right: 0; top: 50%; height: 1px; }
+  .faq-mark::after { top: 0; bottom: 0; left: 50%; width: 1px; transition: transform 0.3s ease; }
+  .faq[open] .faq-mark::after { transform: scaleY(0); }
+  summary:focus-visible { outline: 1px solid var(--color-ember); outline-offset: 2px; }
+</style>

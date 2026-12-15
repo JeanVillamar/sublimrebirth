@@ -8,6 +8,8 @@ import Modes from '../components/Modes.astro';
 import Pricing from '../components/Pricing.astro';
 import Workflow from '../components/Workflow.astro';
 import Compatibility from '../components/Compatibility.astro';
+import Etiqueta from '../components/Etiqueta.astro';
+import Faq from '../components/Faq.astro';
 import Finale from '../components/Finale.astro';
 import Footer from '../components/Footer.astro';
 import Lightbox from '../components/Lightbox.astro';
@@ -73,10 +75,12 @@ const jsonLd = graph.map((g) => JSON.stringify(g).replace(/</g, '\\u003c'));
     <Hero />
     <Performance />
     <Showcase />
+    <Etiqueta />
     <Modes />
     <Pricing />
     <Workflow />
     <Compatibility />
+    <Faq />
     <Finale />
   </main>
   <Footer />

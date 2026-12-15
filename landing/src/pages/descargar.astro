@@ -1,6 +1,7 @@
 ---
 import Simple from '../layouts/Simple.astro';
 import LicenseResult from '../components/LicenseResult.astro';
+import Requirements from '../components/Requirements.astro';
 import { payments, pricing, site } from '../config/site';
 const free = pricing.free;
 ---
@@ -21,6 +22,11 @@ const free = pricing.free;
           <li class="grid grid-cols-[1rem_1fr] gap-2 text-sm text-ash"><span class="mt-[0.1rem] text-center" aria-hidden="true">—</span><span>No incluye: {f}</span></li>
         ))}
       </ul>
+
+      <div class="flex flex-col gap-3 border border-line p-4 md:p-5">
+        <span class="tag text-bone">Antes de descargar, comprueba que tu equipo cumple</span>
+        <Requirements variant="list" />
+      </div>
 
       <form class="lr-card frame" data-form novalidate>
         <label for="email" class="tag text-bone">Tu correo</label>

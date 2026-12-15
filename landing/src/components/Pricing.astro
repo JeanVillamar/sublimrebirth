@@ -1,6 +1,7 @@
 ---
 import { pricing, payments, planHref, whatsappLink } from '../config/site';
 import SectionHead from './SectionHead.astro';
+import Requirements from './Requirements.astro';
 
 const fmt = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 const helpHref = whatsappLink(pricing.helpMessage);
@@ -10,7 +11,7 @@ const free = pricing.free;
 <section id="precios" class="relative overflow-hidden border-t border-line py-24 md:py-36" aria-labelledby="precios-title" data-pricing data-billing="monthly">
   <div class="shell flex flex-col gap-12 md:gap-16">
     <div class="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-      <SectionHead id="precios-title" index="05" label="Planes y precios" lines={['Un plan', 'para tu taller.']} outlineLast />
+      <SectionHead id="precios-title" lines={['Un plan', 'para tu taller.']} outlineLast />
       <div class="flex flex-col gap-3" data-reveal>
         <div class="billing-toggle hidden" role="group" aria-label="Periodo de facturación" data-toggle>
           <button type="button" class="tag" data-period="monthly" aria-pressed="true">{pricing.toggle.monthly}</button>
@@ -90,6 +91,8 @@ const free = pricing.free;
         </li>
       ))}
     </ul>
+
+    <Requirements class="max-w-3xl" />
 
     <div class="flex flex-col gap-2 text-sm text-ash" data-reveal>
       {payments.mode === 'sandbox' && <p class="tag normal-case tracking-normal text-ember" data-sandbox-note>{payments.sandboxNote}</p>}

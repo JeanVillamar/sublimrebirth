@@ -2,27 +2,25 @@
 import { Picture } from 'astro:assets';
 import valkyrie from '../assets/imagen2.png';
 import { site } from '../config/site';
-import Cta from './Cta.astro';
 import Compat from './CompatInline.astro';
+import Requirements from './Requirements.astro';
 ---
 <section id="top" class="relative overflow-hidden" aria-labelledby="hero-title">
-  <!-- Stage: three-layer composition -->
-  <div class="hero-stage relative h-[min(100svh,1080px)] min-h-[620px] w-full">
-    <div class="grid-bg absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]" aria-hidden="true"></div>
+  <!-- Art stage: three-layer composition (decorative; the offer below carries the meaning) -->
+  <div class="hero-art relative w-full" aria-hidden="true">
+    <div class="grid-bg absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]"></div>
 
     <!-- Compass rings behind the figure -->
-    <svg class="pointer-events-none absolute left-1/2 top-[46%] h-[78%] -translate-x-1/2 -translate-y-1/2 text-line" viewBox="0 0 400 400" aria-hidden="true">
+    <svg class="pointer-events-none absolute left-1/2 top-[46%] h-[78%] -translate-x-1/2 -translate-y-1/2 text-line" viewBox="0 0 400 400">
       <circle cx="200" cy="200" r="198" fill="none" stroke="currentColor" />
       <circle cx="200" cy="200" r="150" fill="none" stroke="currentColor" stroke-dasharray="2 6" />
       <line x1="0" y1="200" x2="400" y2="200" stroke="currentColor" />
       <line x1="200" y1="0" x2="200" y2="400" stroke="currentColor" />
     </svg>
 
-    <h1 id="hero-title" class="sr-only">Master the pattern — {site.name}, plugin para Adobe Illustrator</h1>
-
     <!-- Layer 1: solid word behind -->
-    <p class="hero-back display absolute inset-x-0 top-[17%] text-center text-[17.5vw] leading-none text-bone md:top-[14%] lg:text-[min(17.5vw,260px)]" aria-hidden="true" data-hero-back>
-      <span class="block overflow-hidden"><span class="block" data-hero-line>Master the</span></span>
+    <p class="hero-back display absolute inset-x-0 top-[17%] text-center leading-none text-bone md:top-[14%]" data-hero-back>
+      <span class="line-mask block"><span class="block" data-hero-line>Master the</span></span>
     </p>
 
     <!-- Layer 2: valkyrie -->
@@ -33,7 +31,7 @@ import Compat from './CompatInline.astro';
           formats={['avif', 'webp']}
           widths={[420, 640, 750]}
           sizes="(min-width: 1024px) 640px, 70vw"
-          alt="Valquiria grabada en blanco y negro, de frente, con alas desplegadas y espada"
+          alt=""
           loading="eager"
           fetchpriority="high"
           class="h-full w-auto max-w-none object-contain"
@@ -43,46 +41,61 @@ import Compat from './CompatInline.astro';
     </div>
 
     <!-- Layer 3: outline word in front -->
-    <p class="hero-front display outline-text pointer-events-none absolute inset-x-0 bottom-[13%] text-center text-[24vw] leading-none lg:text-[min(24vw,360px)]" aria-hidden="true" data-hero-front>
-      <span class="block overflow-hidden"><span class="block" data-hero-line>Pattern</span></span>
+    <p class="hero-front display outline-text pointer-events-none absolute inset-x-0 bottom-[13%] text-center leading-none" data-hero-front>
+      <span class="line-mask block"><span class="block" data-hero-line>Pattern</span></span>
     </p>
 
-    <!-- Technical marks -->
-    <div class="shell pointer-events-none absolute inset-x-0 top-20 flex justify-between">
-      <span class="tag hidden sm:inline">N.º 01 — Plate</span>
-      <span class="tag hidden sm:inline">Sublimación / Automatización</span>
-    </div>
     <div class="absolute left-1/2 top-[4.5rem] -translate-x-1/2 whitespace-nowrap">
       <span class="tag inline-flex items-center gap-2 border border-line bg-ink-2/80 px-3 py-1.5 text-bone">
-        <span class="status-dot" aria-hidden="true"></span>
-        Compatible con Adobe Illustrator
+        <span class="status-dot"></span>
+        Para Adobe Illustrator 2026 · Windows
       </span>
-    </div>
-    <div class="shell pointer-events-none absolute inset-x-0 bottom-6 flex items-end justify-between">
-      <span class="tag">{site.version}</span>
-      <span class="tag">Desplázate ↓</span>
     </div>
   </div>
 
-  <!-- Intro copy -->
-  <div class="shell relative grid gap-10 border-t border-line py-16 md:grid-cols-12 md:py-24">
-    <p class="display text-[clamp(2.25rem,5vw,4.5rem)] md:col-span-6" data-reveal>
+  <!-- Offer: always inside the first viewport -->
+  <div class="hero-offer shell relative z-10 grid gap-6 pb-10 md:grid-cols-12 md:items-end md:gap-x-10 md:pb-12">
+    <div class="pointer-events-none absolute inset-x-0 -top-14 h-14 bg-[linear-gradient(to_bottom,transparent,#141517)]" aria-hidden="true"></div>
+    <h1 id="hero-title" class="display text-[clamp(2rem,4.4vw,3.75rem)] leading-[0.95] md:col-span-7">
+      Uniformes sublimados, <span class="outline-text">generados dentro de Illustrator</span>
+    </h1>
+    <div class="flex flex-col gap-5 md:col-span-5">
+      <p class="max-w-xl text-base leading-relaxed text-bone/85 md:text-lg">
+        Carga la lista con nombres, números y tallas, y {site.name} arma las piezas de cada uniforme en mesas de trabajo listas para producción.
+      </p>
+      <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <a href="/descargar/" class="btn btn-primary justify-between"><span>Descargar gratis</span><span class="arrow" aria-hidden="true">→</span></a>
+        <a href="#como-funciona" class="btn btn-ghost justify-between"><span>Ver cómo funciona</span><span class="arrow" aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Intro copy (kept short: the offer above already says what the product does) -->
+  <div class="shell relative grid gap-8 border-t border-line py-12 md:grid-cols-12 md:py-16">
+    <p class="display text-[clamp(1.75rem,3.6vw,3rem)] md:col-span-6" data-reveal>
       Automatiza lo repetitivo.<br /><span class="outline-text">Domina lo creativo.</span>
     </p>
-    <div class="flex flex-col gap-8 md:col-span-5 md:col-start-8" data-reveal>
-      <p class="text-lg leading-relaxed text-ash">
-        Transforma tus diseños textiles en uniformes personalizados y piezas listas para producción mediante un flujo de trabajo automatizado dentro de Adobe Illustrator.
-      </p>
-      <div class="flex flex-wrap gap-3">
-        <Cta />
-        <a href="#como-funciona" class="btn btn-ghost">Descubrir cómo funciona <span class="arrow" aria-hidden="true">↓</span></a>
-      </div>
+    <div class="flex flex-col gap-5 md:col-span-5 md:col-start-8" data-reveal>
       <Compat />
+      <Requirements />
     </div>
   </div>
 </section>
 
 <style>
+  /* The art stage leaves room for the offer block below it, so heading and buttons never need the art to be dim. */
+  .hero-art {
+    --offer: 26rem;
+    height: clamp(400px, calc(100svh - var(--offer)), 960px);
+    container-type: size;
+  }
+  @media (min-width: 768px) { .hero-art { --offer: 16rem; } }
+  @media (min-width: 1024px) { .hero-art { --offer: 14rem; } }
+  .hero-offer { margin-top: -2rem; }
+  .hero-back { font-size: min(17.5vw, 260px, 36cqh); }
+  .hero-front { font-size: min(24vw, 360px, 46cqh); }
+  /* Extra room below the line so the outlined word keeps its bottom stroke. */
+  .hero-art :global(.line-mask) { padding-bottom: 0.2em; margin-bottom: -0.2em; }
   .hero-figure :global(img) {
     -webkit-mask-image: linear-gradient(to bottom, black 62%, transparent 97%);
     mask-image: linear-gradient(to bottom, black 62%, transparent 97%);

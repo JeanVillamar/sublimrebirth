@@ -166,6 +166,18 @@
   .frame::before { top: -1px; left: -1px; border-top: 1px solid; border-left: 1px solid; }
   .frame::after { bottom: -1px; right: -1px; border-bottom: 1px solid; border-right: 1px solid; }
 
+  /*
+   * Line mask for revealed headings. The display face runs at line-height .86, so accents on capitals
+   * (Ó, Ñ, Á) rise above the line box and would be clipped by overflow:hidden. The padding gives them room
+   * and the equal negative margin keeps the line spacing unchanged. Reveal animations start at
+   * yPercent 150 so the line (accent included) is fully below the padded box before it rises.
+   */
+  .line-mask {
+    overflow: hidden;
+    padding-block: 0.22em 0.1em;
+    margin-block: -0.22em -0.1em;
+  }
+
   .rule { height: 1px; background: var(--color-line); }
 
   /* Engineering grid background */

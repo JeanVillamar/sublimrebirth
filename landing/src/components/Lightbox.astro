@@ -1,8 +1,8 @@
 ---
 import { getImage } from 'astro:assets';
-import ref1 from '../assets/referencia1.png';
+import captura from '../assets/captura-illustrator.png';
 const items = [
-  { id: 'lb-ref1', img: await getImage({ src: ref1, format: 'webp', quality: 90 }), alt: 'Captura ampliada: pestaña Pedidos de SublimRebirth y mesas de trabajo generadas' },
+  { id: 'lb-captura', img: await getImage({ src: captura, format: 'webp', quality: 90 }), alt: 'Captura ampliada: Adobe Illustrator con el panel SublimRebirth en la pestaña Etiqueta, una camiseta verde, un short y la etiqueta de talla' },
 ];
 ---
 {items.map((it) => (

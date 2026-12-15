@@ -1,7 +1,5 @@
 ---
 interface Props {
-  index: string;
-  label: string;
   lines: string[];
   outlineLast?: boolean;
   id?: string;
@@ -9,17 +7,12 @@ interface Props {
   /** Tailwind text-size class for the heading. */
   size?: string;
 }
-const { index, label, lines, outlineLast = false, id, class: cls = '', size = 'text-[clamp(2.75rem,8vw,7.5rem)]' } = Astro.props;
+const { lines, outlineLast = false, id, class: cls = '', size = 'text-[clamp(2.75rem,8vw,7.5rem)]' } = Astro.props;
 ---
-<header class:list={['flex flex-col gap-6', cls]}>
-  <div class="flex items-center gap-4">
-    <span class="tag text-bone">{index}</span>
-    <span class="h-px w-10 bg-line" aria-hidden="true"></span>
-    <span class="tag">{label}</span>
-  </div>
+<header class={cls}>
   <h2 id={id} class:list={['display', size]} data-split>
     {lines.map((l, i) => (
-      <span class="block overflow-hidden pb-[0.04em]">
+      <span class="line-mask block">
         <span class:list={['block', outlineLast && i === lines.length - 1 && 'outline-text']} data-line>{l}</span>
       </span>
     ))}

@@ -1,11 +1,12 @@
 ---
 import { site } from '../config/site';
 import SectionHead from './SectionHead.astro';
+import Requirements from './Requirements.astro';
 const { illustrator, coreldraw } = site.platforms;
 ---
 <section id="compatibilidad" class="relative border-t border-line py-24 md:py-36" aria-labelledby="compat-title">
   <div class="shell">
-    <SectionHead id="compat-title" index="07" label="Compatibilidad" lines={['Tu entorno.', 'Tu flujo.']} outlineLast />
+    <SectionHead id="compat-title" lines={['Tu entorno.', 'Tu flujo.']} outlineLast />
     <div class="mt-16 grid border-t border-line md:grid-cols-2">
       <article class="flex flex-col gap-8 border-b border-line py-10 md:border-r md:pr-10" data-reveal>
         <div class="flex items-center justify-between">
@@ -14,7 +15,7 @@ const { illustrator, coreldraw } = site.platforms;
         </div>
         <h3 class="display text-5xl">{illustrator.name}</h3>
         <ul class="flex flex-col gap-3 text-ash">
-          <li class="flex gap-3"><span class="tag pt-1 text-bone">—</span>Disponible actualmente.</li>
+          <li class="flex gap-3"><span class="tag pt-1 text-bone">—</span>Disponible actualmente para la versión 2026 (30.x).</li>
           <li class="flex gap-3"><span class="tag pt-1 text-bone">—</span>Integrado como panel dentro de tu entorno de diseño: trabaja sobre el documento activo y sus mesas de trabajo.</li>
         </ul>
       </article>
@@ -30,6 +31,7 @@ const { illustrator, coreldraw } = site.platforms;
         </ul>
       </article>
     </div>
+    <Requirements variant="list" class="mt-8 max-w-xl" />
     <p class="tag mt-8 max-w-3xl normal-case tracking-normal leading-relaxed">{site.disclaimer}</p>
   </div>
 </section>
