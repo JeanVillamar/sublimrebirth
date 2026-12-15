@@ -43,6 +43,11 @@ before merge.
   - Refund even after the lease expires (4924258435).
   - Reject stale status snapshots (4924258440).
 - [x] T5 PAGOS.md commands (4924258400, 4924258411, 4924258418). Reply on 4924258335: already fixed by bcfa88c, the admin service pins `POLAR_ENABLED=false`.
+- [ ] T7 Follow-ups from the native review of T1–T5 (lineage review-dd1305aa5011aa93, approved, advisory only):
+  - (a) An early refund of a renewal that maps to an existing license must end in the same state as normal order, i.e. license revoked, with an audit entry. Today it only skips the extension (R1-002/R4-001).
+  - (b) The panel must not share a pending consume id between overlapping calls. Reuse it only after an uncertain or unavailable outcome, and keep an in-flight guard (R1-001/R3-001/R4-002).
+  - (c) `plans.html` must render plans whose features_json is valid JSON but not an object, normalized like the service (R2-001/R3-002/R4-004).
+  - (d) The PAGOS.md log check must only count lines since the restart and match the specific error messages (R2-002/R4-003).
 - [ ] T6 Landing (PR #3): footer links, build-script path, README contact, `/gracias` pending-checkout recovery, `device_pub` wording, privacy IP logging, focus after success, fetch timeout (4924218689…4924218754). Reply on 4924218721: the routes ship in PR #4, so merge #4 first.
 
 ## Acceptance criteria
@@ -65,4 +70,4 @@ Strict TDD enabled (global session config). Runners are listed above.
 - T5 (docs only, no RED): PAGOS.md fixed: download steps in a subshell with Compose commands run from the compose directory (4924258400), grep widened to installer|downloads|manifest with expected-empty explanation (4924258411), anonymize/refund steps use `docker compose run --rm admin` (4924258418). Docs test added in tests/test_docs_and_compose.py (18 pass). Reply-only: 4924258335 (already fixed by bcfa88c).
 
 ## Next step
-Launch the T1–T5 writer.
+T1–T5 reviewed: native review approved and acknowledged (lineage review-dd1305aa5011aa93, risk high, 4 lenses, no blockers). Next: T7 follow-ups, then T6 landing.
