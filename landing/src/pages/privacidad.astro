@@ -1,0 +1,67 @@
+---
+import Legal from "../layouts/Legal.astro";
+import { site } from "../config/site";
+const l = site.legal;
+---
+<Legal title="Política de privacidad" description="Cómo SublimRebirth trata tus datos personales conforme a la Ley Orgánica de Protección de Datos Personales del Ecuador.">
+  <p>Tratamos tus datos conforme a la Ley Orgánica de Protección de Datos Personales (LOPDP) del Ecuador y su normativa. Queremos recoger lo mínimo necesario.</p>
+
+  <h2>1. Responsable del tratamiento</h2>
+  <p><strong>{l.ownerName}</strong>, persona natural, RUC <strong>{l.ruc}</strong>, {l.city}. Contacto: <a href={`mailto:${l.email}`}>{l.email}</a>.</p>
+
+  <h2>2. Qué datos tratamos</h2>
+  <ul>
+    <li><strong>Cliente:</strong> nombre y correo electrónico.</li>
+    <li><strong>Plan gratis:</strong> tu correo electrónico, para emitir tu licencia gratis, y el número de generaciones que haces cada día (límite de 2 por día), que se cuenta en nuestro servidor.</li>
+    <li><strong>Pagos:</strong> monto, moneda, referencia y período. No recibimos ni guardamos datos de tarjeta: los procesa el proveedor de pago.</li>
+    <li><strong>Licencia:</strong> tu clave de licencia (guardada solo como un hash irreversible y nunca registrada completa), el identificador de tu computadora (hash de la clave pública del dispositivo), la versión del plugin, y las fechas de activación y última validación.</li>
+    <li><strong>Seguridad:</strong> tu dirección IP se usa de forma transitoria para limitar abusos y no se guarda por cada solicitud. Registramos las acciones administrativas sobre licencias (bitácora de auditoría).</li>
+    <li><strong>Soporte:</strong> los mensajes que nos envías por correo o WhatsApp.</li>
+  </ul>
+  <p><strong>Lo que nunca recibimos:</strong> el plugin no envía a nuestros servidores tus diseños, artes, imágenes, nombres de jugadores ni listas de pedidos.</p>
+
+  <h2>3. Para qué los usamos y con qué base</h2>
+  <ul>
+    <li>Gestionar tu compra, activar y validar tu licencia y darte soporte: ejecución del contrato.</li>
+    <li>Cumplir obligaciones contables y tributarias: obligación legal.</li>
+    <li>Prevenir fraude, uso compartido de claves y abusos: interés legítimo.</li>
+    <li>Enviarte avisos de servicio (renovaciones, cambios importantes): ejecución del contrato e interés legítimo.</li>
+  </ul>
+  <p>No vendemos tus datos ni los usamos para publicidad.</p>
+
+  <h2>4. Conservación</h2>
+  <p>Conservamos los datos mientras dure tu suscripción y, después, solo el tiempo necesario para cumplir obligaciones legales (por ejemplo, contables y tributarias) o atender posibles reclamos. Luego los eliminamos o anonimizamos.</p>
+
+  <h2>5. Encargados y terceros</h2>
+  <ul>
+    <li><strong>Cloudflare:</strong> alojamiento del sitio web y red/túnel de acceso a la API de licencias.</li>
+    <li><strong>Polar (polar.sh):</strong> proveedor de pagos y comerciante de registro en compras en línea con tarjeta; procesa datos de pago e impuestos bajo sus propios términos y política de privacidad.</li>
+    <li><strong>PayPhone:</strong> procesador de pagos con tarjeta en Ecuador; trata los datos de pago bajo sus propios términos y política de privacidad.</li>
+    <li><strong>Banco:</strong> transferencias en Ecuador (nos envías el comprobante).</li>
+    <li><strong>Hostinger:</strong> correo electrónico.</li>
+    <li><strong>WhatsApp:</strong> atención de soporte.</li>
+    <li><strong>Google Fonts:</strong> el sitio carga sus tipografías desde Google, lo que puede implicar que Google reciba tu dirección IP.</li>
+  </ul>
+  <p>El servicio de licencias se ejecuta en un servidor propio.</p>
+
+  <h2>6. Transferencias internacionales</h2>
+  <p>Algunos proveedores (Cloudflare, Polar, Google, WhatsApp) pueden tratar datos fuera del Ecuador. Lo hacemos solo con proveedores que ofrecen garantías adecuadas de protección y para las finalidades descritas.</p>
+
+  <h2>7. Tus derechos</h2>
+  <p>Tienes derecho de acceso, rectificación y actualización, eliminación, oposición, limitación del tratamiento y portabilidad, así como a no ser objeto de decisiones basadas únicamente en tratamientos automatizados. Para ejercerlos escribe a <a href={`mailto:${l.email}`}>{l.email}</a> indicando tu nombre y el correo de la compra; responderemos dentro de los plazos legales. Si consideras que no atendimos tu solicitud, puedes presentar un reclamo ante la Superintendencia de Protección de Datos Personales del Ecuador.</p>
+
+  <h2>8. Seguridad</h2>
+  <p>Aplicamos medidas técnicas y organizativas razonables: claves de licencia guardadas solo como hash, transmisión cifrada, identificación del dispositivo con claves criptográficas, acceso administrativo restringido y bitácora de auditoría.</p>
+
+  <h2>9. Cookies</h2>
+  <p>Este sitio no establece cookies propias ni usa cookies de analítica o publicidad. Los proveedores de pago pueden usar las suyas cuando accedes a sus páginas, bajo sus propias políticas.</p>
+
+  <h2>10. Menores</h2>
+  <p>El producto está dirigido a profesionales y negocios. No recopilamos a sabiendas datos de menores de edad; si detectamos que lo hicimos, los eliminaremos.</p>
+
+  <h2>11. Cambios</h2>
+  <p>Podemos actualizar esta política; publicaremos la nueva versión aquí con su fecha y avisaremos si el cambio es importante.</p>
+
+  <h2>12. Contacto</h2>
+  <p><a href={`mailto:${l.email}`}>{l.email}</a> · WhatsApp {l.whatsapp}. Ver también <a href="/terminos">Términos</a> y <a href="/licencia">Licencia</a>.</p>
+</Legal>

@@ -1,0 +1,90 @@
+---
+import Simple from '../layouts/Simple.astro';
+import LicenseResult from '../components/LicenseResult.astro';
+import { payments, site, supportMailtoUrl, whatsappLink } from '../config/site';
+const supportWa = whatsappLink('Hola, hice un pago y necesito ayuda con mi licencia de SublimRebirth.');
+---
+<Simple title="Gracias por tu compra" description="Confirmación de compra y entrega de tu licencia de SublimRebirth." noindex>
+  <div data-gracias data-api={payments.licenseApi} class="flex flex-col gap-8">
+    <div class="flex flex-col gap-3">
+      <span class="tag text-ember">Compra</span>
+      <h1 class="display text-[clamp(2.5rem,9vw,5rem)]">Gracias por tu compra</h1>
+    </div>
+
+    <div class="lr-card" data-missing hidden>
+      <h2 class="display text-3xl">No encontramos tu compra</h2>
+      <p class="text-ash">Esta página se abre al terminar un pago. Si ya pagaste, revisa tu correo o escríbenos; si aún no, elige un plan.</p>
+      <div class="flex flex-wrap gap-3">
+        <a href="/#precios" class="btn btn-primary"><span>Ver planes</span><span class="arrow" aria-hidden="true">→</span></a>
+        <a href={supportWa} target="_blank" rel="noopener noreferrer" class="btn btn-ghost"><span>Escribir a soporte</span></a>
+      </div>
+    </div>
+
+    <LicenseResult mascot />
+
+    <p class="tag normal-case tracking-normal">
+      ¿Algún problema? <a href={supportWa} target="_blank" rel="noopener noreferrer" class="lr-link">WhatsApp {site.contact.whatsappDisplay}</a> o <a href={supportMailtoUrl} class="lr-link">{site.contact.supportEmail}</a>.
+    </p>
+  </div>
+</Simple>
+
+<script>
+  import { api, showStatus, showResult } from '../scripts/license-ui';
+
+  const root = document.querySelector<HTMLElement>('[data-gracias]');
+  const apiBase = root?.dataset.api ?? '';
+  // Read the checkout id once and take it out of the address bar and history.
+  const params = new URLSearchParams(location.search);
+  const checkoutId = params.get('checkout_id');
+  if (params.has('checkout_id')) history.replaceState(null, '', location.pathname);
+
+  const POLL_MS = 3000;
+  const MAX_POLLS = 40; // ~2 minutes
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let polls = 0;
+
+  function claim() {
+    clearTimeout(pollTimer);
+    polls = 0;
+    attempt();
+  }
+
+  async function attempt() {
+    if (polls === 0) showStatus({ title: 'Confirmando tu pago…', text: 'Esto toma unos segundos. No cierres esta página.', spinner: true });
+    try {
+      const { status, body } = await api(`${apiBase}/v1/checkout/claim?checkout_id=${encodeURIComponent(checkoutId as string)}`);
+      if (status === 202) {
+        if (++polls >= MAX_POLLS) {
+          showStatus({
+            title: 'Tu pago se está procesando',
+            text: 'Si no aparece en unos minutos, escríbenos y te ayudamos con tu licencia.',
+            support: true,
+            retry: claim,
+          });
+          return;
+        }
+        pollTimer = setTimeout(attempt, POLL_MS);
+      } else if (status === 200 && (body.status === 'ok' || body.status === 'extended')) {
+        if (!showResult(body)) showStatus({ title: 'No pudimos mostrar tu licencia', text: 'Escríbenos y te la enviamos.', support: true });
+      } else if (status === 410) {
+        showStatus({
+          title: 'Tu clave ya fue mostrada',
+          text: 'Por seguridad la clave solo se muestra una vez (o venció el plazo de 24 horas). Escríbenos con el correo de tu compra y te generamos una nueva.',
+          support: true,
+        });
+      } else if (status === 403) {
+        showStatus({ title: 'Esta compra fue reembolsada', text: 'La licencia asociada ya no está activa. Si crees que es un error, escríbenos.', support: true });
+      } else {
+        showStatus({ title: 'No pudimos confirmar tu pago', text: 'El servicio no respondió como esperábamos. Reintenta o escríbenos.', retry: claim, support: true });
+      }
+    } catch {
+      showStatus({ title: 'Sin conexión con el servidor', text: 'Revisa tu internet y reintenta. Tu pago no se pierde.', retry: claim, support: true });
+    }
+  }
+
+  if (!checkoutId) {
+    root?.querySelector<HTMLElement>('[data-missing]')?.removeAttribute('hidden');
+  } else {
+    claim();
+  }
+</script>

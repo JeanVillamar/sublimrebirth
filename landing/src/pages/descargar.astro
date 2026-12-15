@@ -1,0 +1,103 @@
+---
+import Simple from '../layouts/Simple.astro';
+import LicenseResult from '../components/LicenseResult.astro';
+import { payments, pricing, site } from '../config/site';
+const free = pricing.free;
+---
+<Simple title="Descargar gratis" description="Descarga SublimRebirth gratis: 2 generaciones al día, funciones básicas y 1 computadora. Recibe tu licencia al instante.">
+  <div data-descargar data-api={payments.licenseApi} class="flex flex-col gap-8">
+    <div class="flex flex-col gap-3">
+      <span class="tag text-ember">{free.label} · {site.version}</span>
+      <h1 class="display text-[clamp(2.5rem,9vw,5rem)]">Descarga SublimRebirth gratis</h1>
+      <p class="max-w-xl text-ash">{free.headline}. {free.note}</p>
+    </div>
+
+    <div data-form-wrap class="flex flex-col gap-8">
+      <ul class="grid gap-2 sm:grid-cols-2">
+        {free.included.map((f) => (
+          <li class="grid grid-cols-[1rem_1fr] gap-2 text-sm text-bone"><span class="status-dot mt-[0.45rem]" aria-hidden="true"></span><span>{f}</span></li>
+        ))}
+        {free.notIncluded.map((f) => (
+          <li class="grid grid-cols-[1rem_1fr] gap-2 text-sm text-ash"><span class="mt-[0.1rem] text-center" aria-hidden="true">—</span><span>No incluye: {f}</span></li>
+        ))}
+      </ul>
+
+      <form class="lr-card frame" data-form novalidate>
+        <label for="email" class="tag text-bone">Tu correo</label>
+        <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="tu@correo.com" class="lr-input" />
+        <div class="lr-hp" aria-hidden="true">
+          <label for="website">Sitio web</label>
+          <input id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+        <label class="flex items-start gap-3 text-sm text-ash">
+          <input type="checkbox" name="terms" required class="mt-1 h-4 w-4 shrink-0 accent-[#ff6b00]" />
+          <span>Acepto los <a href="/terminos" target="_blank" class="lr-link">Términos</a> y la <a href="/privacidad" target="_blank" class="lr-link">Política de privacidad</a>.</span>
+        </label>
+        <p class="text-sm font-medium text-ember" role="alert" data-error hidden></p>
+        <button type="submit" class="btn btn-primary justify-between" data-submit>
+          <span data-submit-label>{free.cta}</span><span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <p class="text-xs text-ash">Usamos tu correo solo para emitir tu licencia gratis. Una licencia gratis por correo.</p>
+      </form>
+    </div>
+
+    <LicenseResult />
+  </div>
+</Simple>
+
+<style is:global>
+  .lr-input { width: 100%; padding: 0.9rem 1rem; background: #000; border: 1px solid var(--color-line); color: var(--color-bone); font-family: var(--font-mono); font-size: 1rem; }
+  .lr-input:focus { border-color: var(--color-ember); outline: none; }
+  .lr-hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+</style>
+
+<script>
+  import { api, showResult } from '../scripts/license-ui';
+
+  const root = document.querySelector<HTMLElement>('[data-descargar]');
+  const apiBase = root?.dataset.api ?? '';
+  const form = root?.querySelector<HTMLFormElement>('[data-form]');
+  const wrap = root?.querySelector<HTMLElement>('[data-form-wrap]');
+  const err = root?.querySelector<HTMLElement>('[data-error]');
+  const btn = root?.querySelector<HTMLButtonElement>('[data-submit]');
+  const label = root?.querySelector<HTMLElement>('[data-submit-label]');
+  const idle = label?.textContent ?? 'Descargar gratis';
+
+  const fail = (msg: string) => { if (err) { err.textContent = msg; err.hidden = false; } };
+  const busy = (on: boolean) => {
+    if (btn) btn.disabled = on;
+    if (label) label.textContent = on ? 'Generando tu licencia…' : idle;
+  };
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (err) err.hidden = true;
+    const data = new FormData(form);
+    const email = String(data.get('email') ?? '').trim();
+    if (!email || !(form.elements.namedItem('email') as HTMLInputElement).checkValidity()) return fail('Escribe un correo válido.');
+    if (!(form.elements.namedItem('terms') as HTMLInputElement).checked) return fail('Debes aceptar los Términos y la Política de privacidad.');
+    busy(true);
+    try {
+      const { status, body } = await api(`${apiBase}/v1/free/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, website: String(data.get('website') ?? '') }),
+      });
+      if (status === 200 && body.status === 'ok') {
+        if (showResult(body)) { wrap?.setAttribute('hidden', ''); form.reset(); return; }
+        fail('No pudimos mostrar tu licencia. Escríbenos por WhatsApp o a contacto@sublimrebirth.com.');
+      } else if (status === 409) {
+        fail('Este correo ya tiene una licencia gratis. Si la perdiste escríbenos.');
+      } else if (status === 422) {
+        fail('El correo no parece válido. Revísalo e inténtalo de nuevo.');
+      } else if (status === 429) {
+        fail('Demasiados intentos. Espera un rato e inténtalo de nuevo.');
+      } else {
+        fail('El servicio no está disponible ahora. Inténtalo en unos minutos o escríbenos.');
+      }
+    } catch {
+      fail('No pudimos conectar con el servidor. Revisa tu internet e inténtalo de nuevo.');
+    }
+    busy(false);
+  });
+</script>

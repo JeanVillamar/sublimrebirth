@@ -1,0 +1,205 @@
+---
+import SectionHead from './SectionHead.astro';
+
+/**
+ * Conceptual schematics of the four distribution modes.
+ * They illustrate the *intent* of each mode, not the plugin's real algorithm output.
+ */
+type Kind = 'front' | 'back' | 'sleeve';
+interface Piece { kind: Kind; player: 1 | 2 | 3; board: 0 | 1 | 2; x: number; y: number }
+
+const BOARD = { w: 180, h: 220, y: 24, xs: [12, 210, 408] };
+const SIZE: Record<Kind, { w: number; h: number }> = {
+  front: { w: 44, h: 56 },
+  back: { w: 44, h: 56 },
+  sleeve: { w: 34, h: 20 },
+};
+const PATHS: Record<Kind, string> = {
+  front: 'M0 8 L10 0 L16 0 Q22 10 28 0 L34 0 L44 8 L44 56 L0 56 Z',
+  back: 'M0 8 L10 0 L16 0 Q22 4 28 0 L34 0 L44 8 L44 56 L0 56 Z',
+  sleeve: 'M0 20 Q2 0 17 0 Q32 0 34 20 Z',
+};
+const players = [1, 2, 3] as const;
+const seq: { kind: Kind; player: 1 | 2 | 3 }[] = players.flatMap((p) => [
+  { kind: 'front' as Kind, player: p },
+  { kind: 'back' as Kind, player: p },
+  { kind: 'sleeve' as Kind, player: p },
+  { kind: 'sleeve' as Kind, player: p },
+]);
+
+// 01 Rápida: fixed grid cells, sequential order, ignores piece size.
+const fast: Piece[] = seq.map((s, i) => {
+  const board = Math.floor(i / 9) as 0 | 1;
+  const cell = i % 9;
+  const cx = (cell % 3) * 56 + 6;
+  const cy = Math.floor(cell / 3) * 68 + 10;
+  const sz = SIZE[s.kind];
+  return { ...s, board, x: BOARD.xs[board] + cx + (56 - sz.w) / 2, y: BOARD.y + cy + (68 - sz.h) / 2 };
+});
+
+// 02 Ahorro de material: dense packing in as little space as possible.
+const bodies = seq.filter((s) => s.kind !== 'sleeve');
+const sleeves = seq.filter((s) => s.kind === 'sleeve');
+const saving: Piece[] = [
+  ...bodies.map((s, i) => ({ ...s, board: 0 as const, x: BOARD.xs[0] + 16 + (i % 3) * 52, y: BOARD.y + 10 + Math.floor(i / 3) * 62 })),
+  ...sleeves.map((s, i) => ({ ...s, board: 0 as const, x: BOARD.xs[0] + 13 + (i % 4) * 40, y: BOARD.y + 138 + Math.floor(i / 4) * 26 })),
+];
+
+// 03 Por jugador: one group per player.
+const byPlayer: Piece[] = seq.map((s) => {
+  const board = (s.player - 1) as 0 | 1 | 2;
+  const bx = BOARD.xs[board];
+  const sameSleeves = seq.filter((q) => q.player === s.player && q.kind === 'sleeve');
+  if (s.kind === 'front') return { ...s, board, x: bx + 38, y: BOARD.y + 24 };
+  if (s.kind === 'back') return { ...s, board, x: bx + 98, y: BOARD.y + 24 };
+  const k = sameSleeves.indexOf(s);
+  return { ...s, board, x: bx + 38 + k * 70, y: BOARD.y + 100 };
+});
+
+// 04 Por tipo de pieza: fronts, backs and sleeves separated.
+const byType: Piece[] = (() => {
+  const out: Piece[] = [];
+  const fr = seq.filter((s) => s.kind === 'front');
+  const bk = seq.filter((s) => s.kind === 'back');
+  const sl = seq.filter((s) => s.kind === 'sleeve');
+  fr.forEach((s, i) => out.push({ ...s, board: 0, x: BOARD.xs[0] + 14 + i * 54, y: BOARD.y + 24 }));
+  bk.forEach((s, i) => out.push({ ...s, board: 1, x: BOARD.xs[1] + 14 + i * 54, y: BOARD.y + 24 }));
+  sl.forEach((s, i) => out.push({ ...s, board: 2, x: BOARD.xs[2] + 50 + (i % 2) * 46, y: BOARD.y + 24 + Math.floor(i / 2) * 32 }));
+  return out;
+})();
+
+const modes = [
+  { id: 'rapida', n: '01', name: 'Distribución rápida', desc: 'Prioriza la velocidad de organización de las piezas.', pieces: fast, boardLabels: ['Mesa 01', 'Mesa 02', '—'] },
+  { id: 'ahorro', n: '02', name: 'Ahorro de material', desc: 'Prioriza el aprovechamiento del espacio disponible mediante una distribución optimizada.', pieces: saving, boardLabels: ['Mesa 01', '—', '—'] },
+  { id: 'jugador', n: '03', name: 'Por jugador', desc: 'Organiza las piezas correspondientes a cada jugador de forma agrupada.', pieces: byPlayer, boardLabels: ['Jugador 01', 'Jugador 02', 'Jugador 03'] },
+  { id: 'tipo', n: '04', name: 'Por tipo de pieza', desc: 'Agrupa los elementos según su tipo, facilitando la organización del proceso productivo.', pieces: byType, boardLabels: ['Frentes', 'Espaldas', 'Mangas'] },
+];
+const fills = { 1: 'url(#fill-solid)', 2: 'url(#fill-hatch)', 3: 'url(#fill-dots)' } as const;
+const used = (ps: Piece[], b: number) => ps.some((p) => p.board === b);
+---
+<section id="modos" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="modos-title">
+  <div class="shell">
+    <SectionHead id="modos-title" index="04" label="Modos de distribución" lines={['Cuatro formas de', 'dominar el espacio.']} outlineLast />
+
+    <div class="mt-16 grid gap-10 lg:grid-cols-12" data-modes>
+      <div role="tablist" aria-label="Modos de distribución" aria-orientation="vertical" class="flex flex-col border-t border-line lg:col-span-5">
+        {modes.map((m, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`tab-${m.id}`}
+            aria-controls={`panel-${m.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'}
+            tabindex={i === 0 ? 0 : -1}
+            class="mode-tab group relative flex items-start gap-6 border-b border-line py-6 text-left transition-colors"
+          >
+            <span class="mode-bar absolute left-0 top-0 h-full w-px origin-top bg-ember" aria-hidden="true"></span>
+            <span class="tag pt-2 pl-4">{m.n}</span>
+            <span class="flex flex-col gap-2">
+              <span class="display text-[clamp(1.75rem,3vw,2.75rem)] text-ash transition-colors group-hover:text-bone group-aria-selected:text-bone">{m.name}</span>
+              <span class="mode-desc text-sm leading-relaxed text-ash">{m.desc}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div class="lg:col-span-7">
+        <div class="frame bg-ink p-4 md:p-6">
+          <div class="mb-4 flex items-center justify-between">
+            <span class="tag text-bone">Esquema · Mesas de trabajo</span>
+            <span class="tag hidden sm:inline">3 jugadores · 12 piezas</span>
+          </div>
+
+          <svg width="0" height="0" class="absolute" aria-hidden="true">
+            <defs>
+              <pattern id="fill-solid" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#f5f5f5" opacity="0.22" /></pattern>
+              <pattern id="fill-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#f5f5f5" stroke-width="1.2" opacity="0.55" /></pattern>
+              <pattern id="fill-dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.9" fill="#f5f5f5" opacity="0.7" /></pattern>
+            </defs>
+          </svg>
+
+          {modes.map((m, i) => (
+            <div role="tabpanel" id={`panel-${m.id}`} aria-labelledby={`tab-${m.id}`} class:list={['mode-panel', i === 0 && 'is-active']} hidden={i !== 0}>
+              <svg viewBox="0 0 600 270" class="block w-full" role="img" aria-label={`Ilustración conceptual del modo ${m.name}`}>
+                {BOARD.xs.map((bx, b) => (
+                  <g class:list={['board', !used(m.pieces, b) && 'is-empty']}>
+                    <rect x={bx} y={BOARD.y} width={BOARD.w} height={BOARD.h} fill="none" stroke="#3a3b3e" stroke-dasharray={used(m.pieces, b) ? undefined : '3 4'} />
+                    <text x={bx} y={BOARD.y - 9} class="svg-label">{m.boardLabels[b]}</text>
+                    <text x={bx + BOARD.w} y={BOARD.y - 9} text-anchor="end" class="svg-label">{String(b + 1).padStart(2, '0')}</text>
+                  </g>
+                ))}
+                {m.pieces.map((p, k) => (
+                  <g transform={`translate(${p.x} ${p.y})`}>
+                    <path class="piece" style={`--i:${k}`} d={PATHS[p.kind]} fill={fills[p.player]} stroke="#f5f5f5" stroke-width="0.9" />
+                  </g>
+                ))}
+              </svg>
+            </div>
+          ))}
+
+          <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-4">
+            <span class="tag flex items-center gap-2"><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" fill="url(#fill-solid)" stroke="#f5f5f5" stroke-width="0.8" /></svg>Jugador 01</span>
+            <span class="tag flex items-center gap-2"><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" fill="url(#fill-hatch)" stroke="#f5f5f5" stroke-width="0.8" /></svg>Jugador 02</span>
+            <span class="tag flex items-center gap-2"><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" fill="url(#fill-dots)" stroke="#f5f5f5" stroke-width="0.8" /></svg>Jugador 03</span>
+            <span class="tag ml-auto">Frente · Espalda · Mangas</span>
+          </div>
+        </div>
+        <p class="tag mt-4 normal-case tracking-normal">
+          Ilustración conceptual con fines explicativos. No representa el resultado exacto del algoritmo de distribución.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .svg-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    fill: #999;
+  }
+  .board.is-empty rect { opacity: 0.45; }
+  .mode-bar { transform: scaleY(0); transition: transform 0.5s cubic-bezier(0.7, 0, 0.2, 1); }
+  .mode-tab[aria-selected='true'] .mode-bar { transform: scaleY(1); }
+  .mode-desc { display: block; max-height: 0; opacity: 0; overflow: hidden; transition: max-height 0.5s ease, opacity 0.4s ease; }
+  .mode-tab[aria-selected='true'] .mode-desc { max-height: 6rem; opacity: 1; }
+  .piece { transform-box: fill-box; transform-origin: center; }
+  .mode-panel.is-active .piece { animation: piece-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i) * 45ms); }
+  @keyframes piece-in {
+    from { opacity: 0; transform: translateY(-14px) scale(0.92); }
+    to { opacity: 1; transform: none; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-modes]');
+  if (root) {
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const select = (tab: HTMLButtonElement, focus = false) => {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute('aria-controls')!);
+        if (!panel) return;
+        panel.hidden = !on;
+        panel.classList.toggle('is-active', false);
+        if (on) requestAnimationFrame(() => panel.classList.add('is-active'));
+      });
+      if (focus) tab.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t));
+      t.addEventListener('keydown', (e) => {
+        const keys: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+        if (e.key in keys) {
+          e.preventDefault();
+          select(tabs[(i + keys[e.key] + tabs.length) % tabs.length], true);
+        } else if (e.key === 'Home') { e.preventDefault(); select(tabs[0], true); }
+        else if (e.key === 'End') { e.preventDefault(); select(tabs[tabs.length - 1], true); }
+      });
+    });
+  }
+</script>

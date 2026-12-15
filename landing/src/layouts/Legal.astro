@@ -1,0 +1,58 @@
+---
+import Base from './Base.astro';
+import Footer from '../components/Footer.astro';
+import logoSvg from '../assets/logo.svg?raw';
+import { site } from '../config/site';
+
+interface Props { title: string; description: string; }
+const { title, description } = Astro.props;
+const pages = [
+  { href: '/terminos', label: 'Términos' },
+  { href: '/licencia', label: 'Licencia' },
+  { href: '/privacidad', label: 'Privacidad' },
+  { href: '/reembolsos', label: 'Reembolsos' },
+];
+const path = Astro.url.pathname.replace(/\/$/, '');
+const d = new Date(site.legal.lastUpdated + 'T12:00:00');
+const updated = d.toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' });
+---
+<Base title={`${title} — ${site.name}`} description={description}>
+  <div class="page-frame">
+    <header class="border-b border-line">
+      <div class="shell flex h-14 items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-3" aria-label={`${site.name}, inicio`}>
+          <span class="brand-mark h-7 text-bone" aria-hidden="true" set:html={logoSvg} />
+          <span class="display text-xl tracking-wide">{site.name}</span>
+        </a>
+        <a href="/" class="tag hover:text-bone">← Volver al sitio</a>
+      </div>
+    </header>
+    <main id="contenido" class="shell py-12 md:py-16">
+      <div class="legal">
+        <nav aria-label="Documentos legales" class="legal-nav">
+          {pages.map((p) => <a href={p.href} aria-current={path === p.href ? 'page' : undefined}>{p.label}</a>)}
+        </nav>
+        <h1 class="display">{title}</h1>
+        <p class="meta">Última actualización: {updated}</p>
+        <slot />
+      </div>
+    </main>
+    <Footer />
+  </div>
+</Base>
+
+<style is:global>
+  .legal { max-width: 70ch; margin-inline: auto; line-height: 1.7; color: #d6d6d6; overflow-wrap: anywhere; }
+  .legal h1 { font-size: clamp(2.2rem, 7vw, 3.5rem); line-height: 1.05; color: var(--color-bone); margin: 1.5rem 0 0.5rem; }
+  .legal .meta { color: var(--color-ash); font-family: var(--font-mono); font-size: 0.8rem; margin-bottom: 2rem; }
+  .legal h2 { font-family: var(--font-sans); font-weight: 600; font-size: 1.3rem; color: var(--color-bone); margin: 2.4rem 0 0.6rem; padding-top: 1.2rem; border-top: 1px solid var(--color-line); }
+  .legal p, .legal ul { margin: 0 0 1rem; }
+  .legal ul { padding-left: 1.3rem; list-style: disc; }
+  .legal li { margin-bottom: 0.4rem; }
+  .legal a { color: var(--color-bone); text-decoration: underline; text-decoration-color: var(--color-ember); text-underline-offset: 3px; }
+  .legal a:hover { color: var(--color-ember); }
+  .legal strong { color: var(--color-bone); font-weight: 600; }
+  .legal-nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  .legal-nav a { text-decoration: none; color: var(--color-ash); }
+  .legal-nav a[aria-current='page'] { color: var(--color-ember); }
+</style>

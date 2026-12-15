@@ -1,0 +1,22 @@
+---
+import { site } from '../config/site';
+
+interface Props {
+  variant?: 'primary' | 'ghost';
+  /** Where to send the user while the purchase link is pending. */
+  fallbackHref?: string;
+  class?: string;
+}
+const { variant = 'primary', fallbackHref = '#obtener', class: cls = '' } = Astro.props;
+const href = site.links.getPlugin;
+const external = !!href && /^https?:/.test(href);
+---
+{href ? (
+  <a href={href} class:list={['btn', `btn-${variant}`, cls]} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined}>
+    <span>{site.ctaLabel}</span><span class="arrow" aria-hidden="true">→</span>
+  </a>
+) : (
+  <a href={fallbackHref} class:list={['btn', `btn-${variant}`, cls]} data-cta-pending>
+    <span>{site.ctaLabel}</span><span class="arrow" aria-hidden="true">→</span>
+  </a>
+)}
