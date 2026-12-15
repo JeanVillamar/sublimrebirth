@@ -31,7 +31,10 @@ services:
   admin:
     image: subliflow-license:prod
     env_file: [/etc/subliflow-license/api.env]
-    environment: *srv01-env
+    environment:
+      <<: *srv01-env
+      # api.env sets POLAR_ENABLED=true for the API; the CLI never handles webhooks and gets no Polar secrets.
+      POLAR_ENABLED: "false"
     secrets: [license_key_pepper]
     volumes:
       - license_data:/data

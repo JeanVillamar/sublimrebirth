@@ -123,6 +123,14 @@ def test_api_mounts_downloads_read_only_and_srv01_wires_secrets_by_path_only():
     assert "polar_webhook_secret" not in service_block(t, "admin-web") and "whsec_" not in t
 
 
+def test_srv01_admin_cli_disables_polar_it_has_no_secrets_for():
+    # admin shares api.env (POLAR_ENABLED=true) but gets no Polar secrets; without the override every admin
+    # command (backup, anonymize, ...) dies with "POLAR_ENABLED=true requires POLAR_WEBHOOK_SECRET_FILE".
+    admin = service_block(read("docker-compose.srv01.yml"), "admin")
+    assert "env_file: [/etc/subliflow-license/api.env]" in admin
+    assert re.search(r'^\s+POLAR_ENABLED: "false"$', admin, re.M)
+    assert "polar_webhook_secret" not in admin
+
 def test_pagos_guide_is_spanish_complete_and_has_no_secrets():
     d = read("docs", "PAGOS.md")
     for needle in ("sandbox.polar.sh", "https://licencias.sublimrebirth.com/v1/webhooks/polar",
