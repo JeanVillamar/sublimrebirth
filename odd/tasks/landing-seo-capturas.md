@@ -46,3 +46,12 @@ Out of scope: prices, legal text, Polar mode, pushing, PR, and uploading `landin
 - In Cloudflare: redirect http to https and www to the apex (still 200 without redirect on 2026-12-15).
 - Point the Polar success URL at `/gracias/` with the trailing slash.
 - Decide whether to build a 2017-2026 installer from the current main; the published one is 2026 only.
+
+## Follow-up: copy rewrite and plan differentiation (2026-12-15)
+
+- [x] T4 (inline): Spanish, plainer copy across the landing; English display phrases removed.
+- [x] T5 (inline): plans differentiated with a pitch, a "Próximamente" block and a comparison table.
+- Planned, not built yet: Vectorizador (Individual and up), Extractor and Mockup 3D (Taller and up), larger AI quota (Fábrica). They live in `plans[].soon` and in `comparison` rows with `soon: true` in `landing/src/config/site.ts`; move them to `features` only once shipped.
+- Check: `npm run build` in Docker, 0 errors and 0 warnings, 8 pages; visual review at 1440x900 and 390x844, no horizontal overflow.
+- Redirects http to https and www to apex verified (301). The www rule still dropped the query string when checked.
+- Pending (owner): confirm the plan split and AI quotas, upload the new zip to Cloudflare.

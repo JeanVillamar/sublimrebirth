@@ -25,16 +25,20 @@ const items = [
     a: `Sí. Pide a soporte que libere la computadora anterior y activa la nueva. El plan Individual cubre ${pricing.plans[0].seats} y el plan Taller ${taller?.seats}${taller?.features.some((f) => f.startsWith('Cambio de computadora')) ? ', con cambio de computadora desde soporte sin costo' : ''}.`,
   },
   {
+    q: '¿Qué significa «Próximamente» en los planes?',
+    a: 'Que esa función todavía no está en el plugin. Cuando salga, se suma a los planes que la muestran. Las funciones con IA tendrán un cupo de uso al mes, que publicaremos antes de activarlas.',
+  },
+  {
     q: '¿Cómo puedo pagar?',
     a: `${pricing.paymentMethods.methods.join('; ')}. ${pricing.paymentMethods.note} Si pagas desde Ecuador por transferencia, escríbenos por WhatsApp.`,
   },
   {
     q: '¿Puedo cargar mi lista de jugadores desde un CSV?',
-    a: 'Sí. En la pestaña Pedidos puedes añadir jugadores con nombre, dorsal, talla y cantidad, o cargar la lista desde un CSV.',
+    a: 'Sí. También puedes escribir los jugadores a mano en la pestaña Pedidos, con nombre, número, talla y cantidad.',
   },
   {
     q: '¿Por qué Windows avisa de un «editor desconocido»?',
-    a: 'Porque el instalador del piloto aún no está firmado digitalmente. Pulsa «Más información» y luego «Ejecutar de todas formas». Cierra Illustrator antes de instalar.',
+    a: 'Porque el instalador todavía no tiene firma digital. Pulsa «Más información» y luego «Ejecutar de todas formas». Cierra Illustrator antes de instalar.',
   },
 ];
 ---

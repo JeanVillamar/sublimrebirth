@@ -3,9 +3,9 @@ import { site } from '../config/site';
 import SectionHead from './SectionHead.astro';
 const b = site.benchmark;
 const stats = [
-  { value: b.seconds, unit: 'seg', label: 'Tiempo de generación' },
-  { value: b.uniforms, unit: '', label: 'Uniformes personalizados' },
-  { value: b.pieces, unit: '', label: 'Piezas generadas' },
+  { value: b.seconds, unit: 'seg', label: 'Lo que tardó' },
+  { value: b.uniforms, unit: '', label: 'Uniformes' },
+  { value: b.pieces, unit: '', label: 'Piezas' },
   { value: b.artboards, unit: '', label: 'Mesas de trabajo' },
 ];
 ---
@@ -14,8 +14,7 @@ const stats = [
     <div class="grid gap-10 md:grid-cols-12">
       <SectionHead id="rendimiento-title" class="md:col-span-8" lines={['30 segundos.', '40 piezas.']} outlineLast />
       <p class="self-end text-lg leading-relaxed text-ash md:col-span-4" data-reveal>
-        {b.uniforms} uniformes personalizados, distribuidos automáticamente en {b.artboards} mesas de trabajo mediante el modo de
-        <span class="text-bone">{b.mode.toLowerCase()}</span>.
+        {b.uniforms} uniformes con nombre y número, acomodados en {b.artboards} mesas de trabajo. Lo medimos con el modo <span class="text-bone">{b.mode.toLowerCase()}</span>.
       </p>
     </div>
 
@@ -32,7 +31,7 @@ const stats = [
     </dl>
 
     <p class="tag mt-10 max-w-2xl normal-case tracking-normal leading-relaxed" data-reveal>
-      <span class="text-bone">* Prueba de generación</span> con modo «{b.mode}». El rendimiento puede variar según el equipo y la complejidad del proyecto.
+      <span class="text-bone">* Prueba nuestra</span>. En tu equipo puede variar según la computadora y el diseño.
     </p>
   </div>
 </section>
