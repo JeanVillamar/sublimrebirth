@@ -193,9 +193,11 @@ def dispatch(args, conn, settings, now, out):
                 _w(out, p["code"], p["name"], "max_devices=" + str(p["max_devices"]), p["features_json"])
         else:
             try:
-                json.loads(args.features)
+                parsed = json.loads(args.features)
             except ValueError:
                 raise AdminError("--features must be JSON") from None
+            if not isinstance(parsed, dict):
+                raise AdminError("--features must be a JSON object")
             licenses.upsert_plan(conn, args.code, args.name, args.max_devices, args.features, now, ACTOR)
             _w(out, "plan saved:", args.code)
     elif g == "audit":

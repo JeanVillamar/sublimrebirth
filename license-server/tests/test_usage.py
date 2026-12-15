@@ -376,3 +376,41 @@ def test_admin_cli_issue_free_without_expires(settings, clock, conn):
     rc = admin.main(["licenses", "issue", "--customer", "1", "--plan", "individual", "--period", "monthly"],
                     settings=settings, now=clock(), out=out, err=err)
     assert rc == 2 and "--expires" in err.getvalue()
+
+
+# ---- CodeRabbit PR #4: remaining reflects the attempt cap, replay uses today, odd plan features -----------------
+def _churn_to_cap(client, d, act, clock):
+    for _ in range(20):  # limit 2 * ATTEMPT_FACTOR 10
+        r = rid()
+        assert consume(client, d, act, clock, request_id=r).status_code == 200
+        last = refund(client, d, act, clock, r)
+    return last
+
+
+def test_remaining_is_zero_once_the_attempt_cap_is_reached(client, issue, clock):
+    _, d, act, _ = activated(client, issue, clock)
+    last = _churn_to_cap(client, d, act, clock)
+    assert last.json()["remaining"] == 0
+    st = d.request(client, "GET", "/v1/status", None, clock(), params={"activation_id": act})
+    assert st.json()["usage"]["remaining"] == 0
+    assert code(consume(client, d, act, clock)) == "daily_limit_reached"
+
+
+def test_replay_on_a_later_day_reports_the_current_day(client, issue, clock):
+    _, d, act, _ = activated(client, issue, clock)
+    first = rid()
+    consume(client, d, act, clock, request_id=first)
+    consume(client, d, act, clock)
+    clock.advance(SECONDS_TO_LOCAL_MIDNIGHT)  # next local day
+    replay = consume(client, d, act, clock, request_id=first)
+    st = d.request(client, "GET", "/v1/status", None, clock(), params={"activation_id": act})
+    assert replay.status_code == 200
+    assert replay.json()["remaining"] == st.json()["usage"]["remaining"] == 2
+
+
+def test_non_object_plan_features_mean_no_quota(client, issue, clock, conn):
+    licenses.upsert_plan(conn, "weird", "Weird", 1, "[]", clock())
+    _, d, act, _ = activated(client, issue, clock, plan="weird", days=30)
+    st = d.request(client, "GET", "/v1/status", None, clock(), params={"activation_id": act})
+    assert st.status_code == 200 and st.json()["usage"]["limit"] is None
+    assert consume(client, d, act, clock).json()["unlimited"] is True

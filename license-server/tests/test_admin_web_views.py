@@ -128,3 +128,11 @@ def test_plans_list(logged):
 def test_plans_page_shows_features(logged):
     t = logged.get("/plans").text
     assert "Gratis" in t and "2 por día" in t and "Ilimitadas" in t
+
+
+def test_plans_page_survives_a_plan_with_missing_feature_keys(logged, web_app):
+    conn = web_app.state.connect()
+    licenses.upsert_plan(conn, "custom", "Custom", 1, '{"panel":true}', T0)
+    conn.close()
+    r = logged.get("/plans")
+    assert r.status_code == 200 and "custom" in r.text and "Ilimitadas" in r.text

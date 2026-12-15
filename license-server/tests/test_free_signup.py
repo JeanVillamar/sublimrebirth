@@ -81,3 +81,21 @@ def test_webhook_has_no_cors(pay_client, clock):
     from payments_helpers import order_event, post_event
     body = pay_client.options("/v1/webhooks/polar", headers={"Origin": ORIGIN, "Access-Control-Request-Method": "POST"})
     assert body.status_code in (403, 404, 405) and "access-control-allow-origin" not in body.headers
+
+
+def test_zero_signup_limits_answer_429_not_500(pay_settings, clock):
+    for field in ("free_signup_ip_per_hour", "free_signup_email_per_hour"):
+        s = dataclasses.replace(pay_settings, database_path=pay_settings.database_path + field, **{field: 0})
+        with TestClient(build_app(s, clock)) as c:
+            r = signup(c)
+            assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited", field
+
+
+def test_duplicate_customer_rows_still_find_the_existing_free_license(pay_client, pay_conn, clock):
+    from app import licenses
+    first = licenses.add_customer(pay_conn, "Dup A", "dup@example.com", clock())
+    second = licenses.add_customer(pay_conn, "Dup B", "dup@example.com", clock())
+    licenses.issue_license(pay_conn, pay_client.app.state.settings, second, licenses.FREE_PLAN_CODE, "annual",
+                           clock() + 86400, clock())
+    assert first != second
+    assert signup(pay_client, "dup@example.com").status_code == 409

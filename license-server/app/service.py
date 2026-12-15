@@ -229,7 +229,8 @@ def _local_day(now):
 
 def _daily_limit(lic):
     """Plan daily generation limit, or None when the plan is unlimited (or has no quota feature)."""
-    limit = json.loads(lic["features_json"] or "{}").get("daily_generations")
+    features = json.loads(lic["features_json"] or "{}")
+    limit = features.get("daily_generations") if isinstance(features, dict) else None
     return limit if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0 else None
 
 
@@ -238,9 +239,16 @@ def _used_today(conn, license_id, day):
                         (license_id, day)).fetchone()[0]
 
 
-def _usage_view(limit, used, now):
+def _attempts_today(conn, license_id, day):
+    return conn.execute("SELECT COUNT(*) FROM generation_usage WHERE license_id=? AND usage_day=?",
+                        (license_id, day)).fetchone()[0]
+
+
+def _usage_view(limit, used, attempts, now):
+    """remaining = what the user can still consume: bounded by both unused generations and unused attempts."""
     _, iso, ts = _local_day(now)
-    return {"limit": limit, "remaining": max(limit - used, 0), "resets_at": iso, "resets_at_ts": ts}
+    remaining = min(limit - used, max(limit, 1) * ATTEMPT_FACTOR - attempts)
+    return {"limit": limit, "remaining": max(remaining, 0), "resets_at": iso, "resets_at_ts": ts}
 
 
 def consume_usage(conn, now, device_id, activation_id, request_id, action) -> dict:
@@ -258,18 +266,17 @@ def consume_usage(conn, now, device_id, activation_id, request_id, action) -> di
         if row is not None:
             if row["status"] == "refunded":
                 raise ApiError("request_refunded", "this request was refunded; use a new request_id")
-            view = _usage_view(limit, _used_today(conn, lic["id"], row["usage_day"]), now)
+            view = _usage_view(limit, _used_today(conn, lic["id"], day), _attempts_today(conn, lic["id"], day), now)
             return {"allowed": True, "unlimited": False, **view, "server_time": now}
         used = _used_today(conn, lic["id"], day)
-        attempts = conn.execute("SELECT COUNT(*) FROM generation_usage WHERE license_id=? AND usage_day=?",
-                                (lic["id"], day)).fetchone()[0]
+        attempts = _attempts_today(conn, lic["id"], day)
         if used >= limit or attempts >= max(limit, 1) * ATTEMPT_FACTOR:
             raise ApiError("daily_limit_reached", "daily generation limit reached",
                            extra={"limit": limit, "remaining": 0, "resets_at": iso, "resets_at_ts": ts})
         conn.execute("INSERT INTO generation_usage(license_id, activation_id, request_id, usage_day, action, status,"
                      " created_at) VALUES(?,?,?,?,?, 'consumed', ?)",
                      (lic["id"], activation_id, request_id, day, action, now))
-        return {"allowed": True, "unlimited": False, **_usage_view(limit, used + 1, now), "server_time": now}
+        return {"allowed": True, "unlimited": False, **_usage_view(limit, used + 1, attempts + 1, now), "server_time": now}
 
 
 def refund_usage(conn, now, device_id, activation_id, request_id) -> dict:
@@ -288,7 +295,8 @@ def refund_usage(conn, now, device_id, activation_id, request_id) -> dict:
             if now - row["created_at"] > REFUND_WINDOW_SECONDS:
                 raise ApiError("refund_window_expired", "refund window has passed")
             conn.execute("UPDATE generation_usage SET status='refunded', refunded_at=? WHERE id=?", (now, row["id"]))
-        view = _usage_view(limit, _used_today(conn, lic["id"], _local_day(now)[0]), now)
+        view = _usage_view(limit, _used_today(conn, lic["id"], _local_day(now)[0]),
+                           _attempts_today(conn, lic["id"], _local_day(now)[0]), now)
         return {"refunded": True, "unlimited": False, **view, "server_time": now}
 
 
@@ -296,7 +304,8 @@ def usage_summary(conn, lic, now):
     limit = _daily_limit(lic)
     if limit is None:
         return {"limit": None, "remaining": None, "resets_at": None, "resets_at_ts": None}
-    return _usage_view(limit, _used_today(conn, lic["id"], _local_day(now)[0]), now)
+    day = _local_day(now)[0]
+    return _usage_view(limit, _used_today(conn, lic["id"], day), _attempts_today(conn, lic["id"], day), now)
 
 
 def status(conn, now, device_id, activation_id) -> dict:

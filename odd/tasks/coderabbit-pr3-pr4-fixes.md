@@ -31,7 +31,7 @@ before merge.
 - [x] T2 Downloads (`app/downloads.py`, docs):
   - An installer read error must not block startup (4924258348).
   - Keep outstanding signed links valid when `latest` changes (4924258343). Recommended approach: keep the previous entry in the manifest, as already done on srv01.
-- [ ] T3 Free quota and plans (`service.py`, `ratelimit.py`, `signup.py`, `plans.html`):
+- [x] T3 Free quota and plans (`service.py`, `ratelimit.py`, `signup.py`, `plans.html`):
   - Remaining count includes the attempt cap (4924258379).
   - Replay view uses the current day (4924258384).
   - Non-object plan features (4924258373).
@@ -60,6 +60,7 @@ Strict TDD enabled (global session config). Runners are listed above.
 ## Progress / evidence
 - T1 (route: delegated direct): RED = 4 new tests failed in test_polar_webhook.py; GREEN = full suite 334 passed. 4924258355 fixed (new `polar_orders.source_ts`, stale paid order extends expiry but keeps newer plan/period); 4924258360 fixed (new `polar_reversals` table, migration 005, applied at fulfillment for order refunds and subscription revocations). Commit: see git log (feat(license-server): handle out-of-order Polar events).
 - T2 (delegated direct): RED = unreadable-installer startup test failed (PermissionError escaped); GREEN = full suite passes. 4924258348 fixed (OSError on open/read -> downloads_unavailable). 4924258343 fixed by behavior+docs: server already resolves every manifest entry via `_entries` (characterization test added for a `previous` entry); PAGOS.md now documents keeping the previous entry and file for at least the 24 h link TTL.
+- T3 (delegated direct): RED = 7 new tests failed (usage x3, signup x2, plans page, admin CLI); GREEN = full suite 343 passed. Fixed: 4924258379 (remaining bounded by attempt cap in consume/refund/status), 4924258384 (replay uses current day), 4924258373 (non-object features = no quota, CLI rejects non-object), 4924258368 (zero signup limit -> 429), 4924258388 (free-license check across all customers with the email), 4924258327 (plans.html uses .get()).
 
 ## Next step
 Launch the T1–T5 writer.

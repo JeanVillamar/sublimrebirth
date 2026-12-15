@@ -60,7 +60,7 @@ class RateLimiter:
             if len(hits) >= max_events:
                 self._events[k] = hits
                 raise ApiError("rate_limited", "too many requests",
-                               headers={"Retry-After": str(max(1, window - (now - hits[0])))})
+                               headers={"Retry-After": str(max(1, window - (now - hits[0])) if hits else window)})
             self._events[k] = hits + [now]
             if len(self._events) > 20000:
                 self._events = {a: v for a, v in self._events.items() if v and now - v[-1] < window}

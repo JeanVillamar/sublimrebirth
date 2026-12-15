@@ -180,3 +180,7 @@ def test_regenerate_key_refuses_revoked_and_unknown(run, adb):
     assert "revoked" in err
     assert adb.execute("SELECT COUNT(*) FROM audit_log WHERE action='license.key_regenerated'").fetchone()[0] == 0
     run("licenses", "regenerate-key", "lic_nope", expect=2)
+
+
+def test_plans_set_rejects_non_object_features(run):
+    run("plans", "set", "--code", "bad", "--name", "Bad", "--max-devices", "1", "--features", "[]", expect=2)

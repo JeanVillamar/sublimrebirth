@@ -18,9 +18,9 @@ def free_signup(conn, settings, limiter, now: int, ip: str, email_raw: str, hone
     limiter.hit("signup-email", hashlib.sha256(email.encode()).hexdigest(), now, settings.free_signup_email_per_hour, 3600)
     with db.tx(conn):
         cust = conn.execute("SELECT id FROM customers WHERE lower(email)=? ORDER BY id LIMIT 1", (email,)).fetchone()
-        if cust is not None and conn.execute(
-                "SELECT 1 FROM licenses WHERE customer_id=? AND plan_code=?",
-                (cust["id"], licenses.FREE_PLAN_CODE)).fetchone():
+        if conn.execute("SELECT 1 FROM licenses l JOIN customers c ON c.id=l.customer_id "
+                        "WHERE lower(c.email)=? AND l.plan_code=? LIMIT 1",
+                        (email, licenses.FREE_PLAN_CODE)).fetchone():
             raise ApiError("already_registered",
                            "este correo ya tiene una licencia gratuita; escribe a soporte si necesitas recuperarla")
         if cust is None:
