@@ -1,6 +1,6 @@
 /* Puente ES3 para Illustrator CC 2017. Los vínculos se guardan en tags de objetos. */
 var SFPanel=(function(){
- var panelHome=new File($.fileName).parent,templateSource=null;
+ var panelHome=new File($.fileName).parent,templateSource=null,generatedOutput=null;
  var csvMemory=null,reviewMemory=null,modelDraft=null,modelDraftId=null,modelDraftFingerprint=null;
  var bindingDocument=null,bindingIndex=null,bindingItems=null;
  var pngKey='SUBLIFLOW_IMPORTED_PNG_V1',pngLayer='SUBLIFLOW - LOGO PNG - NO IMPRIMIR';
@@ -448,8 +448,8 @@ var SFPanel=(function(){
      var parsed=$.global.SFCsv.readOrder(restored.job.csvText,available);if(!parsed.valid)throw new Error('La lista guardada contiene datos inválidos.');
      var previousCsv=csvMemory;try{csvMemory={text:restored.job.csvText,order:parsed,file:restored.job.csvName};orderPlan(restored.document,restored.job.settings,lib);}finally{csvMemory=previousCsv;}
     }catch(e){restored.document.close(SaveOptions.DONOTSAVECHANGES);saved.activate();throw e;}
-    csvMemory={text:restored.job.csvText,order:parsed,file:restored.job.csvName};reviewMemory=null;templateSource=restored.document;
-    parsed.editableRows=$.global.SFCsv.tableRows(restored.job.csvText);return encode({ok:true,state:snapshot(),order:parsed,orderSizes:available,csvName:restored.job.csvName,settings:restored.job.settings,message:'Pedido recuperado. Se abrió una copia del maestro y se restauraron la lista y los ajustes. Revisa antes de generar. El AI original se conserva.'});
+    csvMemory={text:restored.job.csvText,order:parsed,file:restored.job.csvName};reviewMemory=null;templateSource=restored.document;generatedOutput=null;
+    parsed.editableRows=$.global.SFCsv.tableRows(restored.job.csvText);return encode({ok:true,state:snapshot(),order:parsed,orderSizes:available,csvName:restored.job.csvName,settings:restored.job.settings,message:(restored.job.batch?'Lote '+(restored.job.batch.index+1)+' de '+restored.job.batch.count+' en el archivo abierto. Verifica por separado los demás archivos. ':'')+'Pedido recuperado. Se abrió una copia del maestro y se restauraron la lista y los ajustes. Revisa antes de generar. El AI original se conserva.'});
    }
    if(action==='loadCsv'){
     var lib=libraries();csvMemory=null;reviewMemory=null;var file=role?new File(role):File.openDialog('Selecciona la lista de jugadores','*.csv');if(!file)return encode({ok:false,message:'Carga de CSV cancelada.'});
@@ -501,15 +501,25 @@ var SFPanel=(function(){
     plan=available[batchIndex];
     reviewMemory=null;templateSource=d;
     var result=lib.batch.render(d,lib.registry,plan,matches,$.global.SFPreviewLayout,{previewRenderer:lib.preview});
-    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:1,registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack,parkImportedLogo);copyLabelDesign(result.document,design);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
+    try{lib.jobs.attach(result.document,d,{format:'SUBLIFLOW_JOB',schemaVersion:2,batch:{index:batchIndex,count:available.length},registry:'hombre-cuello-redondo-v1',registryData:lib.registry.name?lib.registry:null,registryFingerprint:$.global.SFJob.fingerprint(encode(lib.registry)),csvText:csvMemory.text,csvName:csvMemory.file,settings:plan.layout.config},matches,encode,copyRectangularBack,parkImportedLogo);copyLabelDesign(result.document,design);result.report.recoverable=true;}catch(e){result.document.activate();result.document.close(SaveOptions.DONOTSAVECHANGES);d.activate();throw e;}
+    generatedOutput={source:d,document:result.document,index:batchIndex,count:available.length};
     return encode({ok:true,generated:true,report:result.report,batchIndex:batchIndex,batchCount:available.length,message:(available.length>1?'Lote '+(batchIndex+1)+' de '+available.length+': ':plan.layout.config.replacement?'Reposición generada: ':'Pedido generado: ')+result.report.uniforms+' uniformes, '+result.report.pieces.length+' piezas y '+result.report.pageCount+(available.length>1?' mesas. Guarda el archivo desde Illustrator.':' mesas en un solo documento. Revisa la salida y guárdala desde Archivo > Guardar como en Illustrator.')});
    }
-   if(action==='return'){if(!templateSource)throw new Error('Todavía no se ha creado una vista previa.');templateSource.activate();return encode({ok:true,state:snapshot(),message:'Plantilla de origen activa.'});}
+   if(action==='return'){
+    if(!templateSource)throw new Error('Todavía no se ha creado una vista previa.');
+    var output=generatedOutput&&generatedOutput.source===templateSource?generatedOutput:null;
+    var saveConfirmed=false;
+    if(output)try{saveConfirmed=output.document.saved&&output.document.fullName.exists;}catch(ignored){}
+    templateSource.activate();generatedOutput=null;
+    var message='Plantilla de origen activa.';
+    if(output)message='Lote '+(output.index+1)+' de '+output.count+(saveConfirmed?' guardado en Illustrator. ':' generado, guardado sin confirmar. Comprueba el archivo antes de continuar. ')+message;
+    return encode({ok:true,state:snapshot(),saveConfirmed:output?saveConfirmed:null,message:message});
+   }
    if(action==='preview'){
     
     var check=validate(d);if(check.errors.length)throw new Error(check.errors.join('\n'));
     var previewLib=libraries();checkPants(d,previewLib.registry);var inspection=previewLib.preflight.inspect(d,matches);if(inspection.errors.length)throw new Error(inspection.errors.join('\n'));
-    var previewSizes=new Array();if(role==='all'){for(var si=0;si<previewLib.registry.sizes.length;si++)previewSizes.push(previewLib.registry.sizes[si].size);}else previewSizes=String(role).split(',');templateSource=d;
+    var previewSizes=new Array();if(role==='all'){for(var si=0;si<previewLib.registry.sizes.length;si++)previewSizes.push(previewLib.registry.sizes[si].size);}else previewSizes=String(role).split(',');templateSource=d;generatedOutput=null;
     var preview=previewLib.preview.render(d,previewLib.registry,$.global.SFArtboards,previewSizes,matches,{layoutPlanner:$.global.SFPreviewLayout});
     return encode({ok:true,previewReport:preview.report,message:'Vista previa creada: '+preview.report.pieces.length+' piezas en '+previewSizes.length+' mesas.\nGuarda el documento nuevo si deseas conservarlo.\nRevisa el recorte, la cobertura, logos y textos.\nUsa Volver a plantilla para continuar.'});
    }

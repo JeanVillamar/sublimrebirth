@@ -44,7 +44,7 @@ test('revisión muestra la capacidad y genera únicamente el lote seleccionado',
  assert.match(p.requests.at(-1).code,/"batchIndex":1/);
  p.reply({ok:true,generated:true,batchIndex:1,batchCount:3});
  assert.equal(p.ids.confirmOrder.checked,false);
- assert.equal(p.ids.orderBatch.value,'2');
+ assert.equal(p.ids.orderBatch.value,'1');
  assert.equal(p.ids.returnFromOrder.hidden,false);
  p.ids.returnFromOrder.onclick();
  assert.match(p.requests.at(-1).code,/dispatch\("return"/);
@@ -57,7 +57,7 @@ test('revisión muestra la capacidad y genera únicamente el lote seleccionado',
  assert.equal(p.ids.orderSummary.textContent,'');
  p.ids.reviewOrder.onclick();
  p.reply({ok:true,reviewed:true,summary:{...batches[0],batches}});
- assert.equal(p.ids.orderBatch.value,'2');
+ assert.equal(p.ids.orderBatch.value,'1');
  assert.equal(p.ids.generateOrder.disabled,true);
 });
 

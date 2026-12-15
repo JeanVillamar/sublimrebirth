@@ -14,3 +14,9 @@ test('pedido rechaza esquemas, tamaños y selección incompatibles',()=>{
 test('lector de pedidos funciona sin JSON ni métodos modernos en ES3',()=>{
  const c=vm.createContext({text:JSON.stringify(job())});vm.runInContext('JSON=undefined;Array.prototype.indexOf=undefined;Array.prototype.map=undefined;',c);vm.runInContext(fs.readFileSync('src/core/job.js','utf8'),c);assert.equal(vm.runInContext('SFJob.decode(text).settings.replacement.role',c),'back');
 });
+
+test('el esquema 2 conserva el lote del archivo y rechaza índices inválidos',()=>{
+ const data={...job(),schemaVersion:2,batch:{index:1,count:3}};
+ assert.deepEqual(J.decode(JSON.stringify(data)),data);
+ for(const batch of [null,{index:3,count:3},{index:0,count:31},{index:0.5,count:3}])assert.throws(()=>J.validate({...data,batch}));
+});

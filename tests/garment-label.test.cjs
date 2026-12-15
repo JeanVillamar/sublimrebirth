@@ -266,7 +266,7 @@ test('el diseño se guarda aparte en plantilla y pedido, se recupera sin la fuen
  f.source.activate();assert.equal(f.assign().ok,true);f.ok('reviewOrder');f.ok('generateOrder');
  const job=f.app.activeDocument;f.saved.set('job.ai',job);
  const jobData=JSON.parse(job.textFrames.find(t=>t.name==='SUBLIFLOW_JOB_V1').contents.replace(/\r/g,''));
- assert.equal(jobData.schemaVersion,1);assert.equal(Object.hasOwn(jobData.settings,'labelDesign'),false);
+ assert.equal(jobData.schemaVersion,2);assert.deepEqual(jobData.batch,{index:0,count:1});assert.equal(Object.hasOwn(jobData.settings,'labelDesign'),false);
  const missing='Instala o activa la fuente Brand-Medium en Illustrator, o elige otra fuente para la etiqueta.';
  f.app.textFonts.pop();f.ok('restoreJob','job.ai');const restored=f.app.activeDocument;
  const status=f.ok('labelDesignStatus');assert.equal(status.labelDesignEditable,true);assert.deepEqual(status.labelDesign,customDesign);
@@ -539,4 +539,14 @@ test('una plantilla etiquetada sin el archivo informa cómo actualizar; una sin 
  const plain=fixture({missingLabel:true});assert.equal(plain.ok('preview','08').previewReport.sizes[0],'08');assert.equal(plain.outputLabels().length,0);
  plain.source.activate();plain.ok('reviewOrder');assert.equal(plain.ok('generateOrder').generated,true);assert.equal(plain.outputLabels().length,0);
  assert.equal(plain.labelFileChecks,0);
+});
+
+test('volver a la plantilla distingue un pedido generado de uno guardado',()=>{
+ const f=fixture();f.ok('reviewOrder');f.ok('generateOrder');
+ assert.match(f.ok('return').message,/guardado sin confirmar/);
+ f.ok('reviewOrder');f.ok('generateOrder');
+ const output=f.app.activeDocument;output.saved=true;output.fullName={exists:true,name:'lote.ai'};
+ assert.match(f.ok('return').message,/guardado en Illustrator/);
+ f.saved.set('lote.ai',output);
+ assert.match(f.ok('restoreJob','lote.ai').message,/Lote 1 de 1/);
 });
