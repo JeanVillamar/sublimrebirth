@@ -20,7 +20,7 @@ function mkLease(over){
 function memStorage(){const m={};return {getItem:k=>(k in m?m[k]:null),setItem:(k,v)=>{m[k]=String(v);},removeItem:k=>{delete m[k];},_m:m};}
 function mkEnv(){
   const env={now:T0,storage:memStorage(),reqs:[],queue:[]};
-  env.transport={send(req,cb){env.reqs.push(req);const r=env.queue.shift();if(!r)return cb({kind:'network'});if(r.err)return cb(r.err);cb(null,r);}};
+  env.transport={send(req,cb){env.reqs.push(req);const r=env.queue.shift();if(!r)return cb({kind:'network'});if(r.hold)return r.hold(cb);if(r.err)return cb(r.err);cb(null,r);}};
   env.client=L.createClient({storage:env.storage,transport:env.transport,clock:()=>env.now,pinnedKeys:pinned,appVersion:'0.9.3'});
   env.json=(status,obj)=>({status,body:JSON.stringify(obj)});
   env.call=(fn,...a)=>{let out;fn.apply(env.client,a.concat([r=>{out=r;}]));return out;};
@@ -183,4 +183,55 @@ test('the xhr transport appends the query to the URL',()=>{
   try{L.createXhrTransport('https://example.invalid',1000).send({method:'GET',path:'/v1/status',query:'?activation_id=act_1',headers:{},body:''},()=>{});}
   finally{if(original===undefined)delete global.XMLHttpRequest;else global.XMLHttpRequest=original;}
   assert.equal(url,'https://example.invalid/v1/status?activation_id=act_1');
+});
+
+/* ---- CodeRabbit PR #4: uncertain consume, late refund, stale status snapshot ---- */
+const OK2=(remaining)=>({allowed:true,unlimited:false,limit:2,remaining,resets_at_ts:T0+3600,server_time:T0});
+test('a consume whose answer was lost is retried with the same request id instead of consuming again',()=>{
+  const e=freeEnv();
+  e.queue.push({err:{kind:'timeout'}});
+  const lost=e.call(e.client.consumeGeneration);
+  assert.equal(lost.ok,false);assert.equal(lost.code,'service_unavailable');
+  e.queue.push(e.json(200,OK2(1)));
+  const again=e.call(e.client.consumeGeneration);
+  assert.equal(again.ok,true);
+  assert.equal(JSON.parse(e.reqs[1].body).request_id,JSON.parse(e.reqs[0].body).request_id);
+  assert.equal(again.requestId,JSON.parse(e.reqs[0].body).request_id);
+  /* resolved: the next consume gets a fresh id */
+  e.queue.push(e.json(200,OK2(0)));
+  e.call(e.client.consumeGeneration);
+  assert.notEqual(JSON.parse(e.reqs[2].body).request_id,JSON.parse(e.reqs[0].body).request_id);
+});
+test('a definitive quota rejection clears the pending id; a stale pending id is not reused',()=>{
+  const e=freeEnv();
+  e.queue.push({err:{kind:'network'}});e.call(e.client.consumeGeneration);
+  e.queue.push(e.json(429,{error:{code:'daily_limit_reached',message:'x',limit:2,remaining:0,resets_at_ts:T0+3600}}));
+  assert.equal(e.call(e.client.consumeGeneration).code,'daily_limit_reached');
+  e.queue.push(e.json(200,OK2(1)));e.call(e.client.consumeGeneration);
+  assert.notEqual(JSON.parse(e.reqs[2].body).request_id,JSON.parse(e.reqs[0].body).request_id);
+  const f=freeEnv();
+  f.queue.push({err:{kind:'network'}});f.call(f.client.consumeGeneration);
+  f.now=T0+601;f.queue.push(f.json(200,OK2(1)));f.call(f.client.consumeGeneration);
+  assert.notEqual(JSON.parse(f.reqs[1].body).request_id,JSON.parse(f.reqs[0].body).request_id);
+});
+test('refund is still sent after the cached lease expired',()=>{
+  const e=freeEnv();
+  e.queue.push(e.json(200,OK2(1)));const c=e.call(e.client.consumeGeneration);
+  e.now=T0+8*86400;/* lease (7 days) expired */
+  assert.equal(e.client.isLimited(),false);
+  e.queue.push(e.json(200,{refunded:true,unlimited:false,limit:2,remaining:2,resets_at_ts:T0+9*86400,server_time:e.now}));
+  const r=e.call(e.client.refundGeneration,c.requestId);
+  assert.equal(e.reqs.length,2);assert.deepEqual([e.reqs[1].method,e.reqs[1].path],['POST','/v1/usage/refund']);
+  assert.equal(r.ok,true);
+});
+test('a status snapshot that started before a consume is discarded when it answers late',()=>{
+  const e=freeEnv();
+  let release;
+  e.queue.push({hold:cb=>{release=()=>cb(null,e.json(200,{usage:{limit:2,remaining:2,resets_at_ts:T0+3600},server_time:T0}));}});
+  let refreshed;e.client.refreshUsage(r=>{refreshed=r;});
+  e.queue.push(e.json(200,OK2(1)));
+  e.call(e.client.consumeGeneration);
+  release();
+  assert.equal(JSON.parse(e.storage._m['subliflow.license.v1']).usage.remaining,1);
+  assert.equal(refreshed.ok,true);assert.equal(refreshed.remaining,1);
 });

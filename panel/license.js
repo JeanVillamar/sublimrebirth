@@ -242,11 +242,14 @@
    return res;
   }
   function storeUsage(d){
+   usageVersion++;
    var r=rec();
    if(!d||typeof d.remaining!=='number')return;
    r.usage={limit:typeof d.limit==='number'?d.limit:undefined,remaining:d.remaining,resets_at_ts:typeof d.resets_at_ts==='number'?d.resets_at_ts:0};
    save(r);
   }
+  var usageVersion=0;/* bumped by every stored usage change so a status snapshot that started earlier can be dropped */
+  var PENDING_CONSUME_TTL=600;/* matches the server's refund window: an unanswered consume is reconciled for this long */
   function limitedNow(){
    var r=rec(),st=evaluateState(r,now(),pinned);
    return !!(r.activation_id&&r.lease&&(st.state==='valid'||st.state==='valid_offline')&&st.features.dailyGenerations!==null);
@@ -305,11 +308,15 @@
    isLimited:function(){return limitedNow();},
    /* Quota for plans with a daily generation limit. Unlimited plans never reach the network. */
    consumeGeneration:function(cb){
-    var r=rec(),id,limit;
+    var r=rec(),id,limit,pend;
     if(!limitedNow()){cb({ok:true,unlimited:true});return;}
-    id=makeRequestId(random);limit=evaluateState(r,now(),pinned).features.dailyGenerations;
+    limit=evaluateState(r,now(),pinned).features.dailyGenerations;
+    pend=r.pending_consume;
+    if(pend&&pend.activation_id===r.activation_id&&now()-pend.at>=0&&now()-pend.at<=PENDING_CONSUME_TTL)id=pend.request_id;/* the earlier answer was lost: replay it, never consume twice */
+    else{id=makeRequestId(random);r.pending_consume={activation_id:r.activation_id,request_id:id,at:now()};save(r);}
     send('POST','/v1/usage/consume',{activation_id:r.activation_id,request_id:id,action:GENERATE_ACTION},function(out){
-     var d,res;
+     var d,res,r2;
+     if(out.kind!=='unavailable'){r2=rec();if(r2.pending_consume){delete r2.pending_consume;save(r2);}}/* definitive answer: nothing left to reconcile */
      if(out.kind==='ok'){
       d=out.data;
       if(d.unlimited===true){cb({ok:true,unlimited:true,requestId:id});return;}
@@ -325,8 +332,9 @@
     });
    },
    refundGeneration:function(requestId,cb){
-    var r=rec();
-    if(!limitedNow()){cb({ok:true,unlimited:true});return;}
+    var r=rec(),st=evaluateState(r,now(),pinned);
+    /* A refund undoes an earlier reservation, so it does not need a currently valid lease: only skip it when there is nothing to refund. */
+    if(!r.activation_id||((st.state==='valid'||st.state==='valid_offline')&&st.features.dailyGenerations===null)){cb({ok:true,unlimited:true});return;}
     send('POST','/v1/usage/refund',{activation_id:r.activation_id,request_id:requestId},function(out){
      if(out.kind==='ok'){
       if(out.data.unlimited===true){cb({ok:true,unlimited:true});return;}
@@ -336,11 +344,14 @@
     });
    },
    refreshUsage:function(cb){
-    var r=rec();
+    var r=rec(),version=usageVersion;
     if(!limitedNow()){cb({ok:true,unlimited:true});return;}
     send('GET','/v1/status',null,function(out){
-     var u=out.kind==='ok'?out.data.usage:null;
-     if(out.kind==='ok'&&u&&typeof u.remaining==='number'){storeUsage(u);cb(usageResult(u,{}));return;}
+     var u=out.kind==='ok'?out.data.usage:null,cur;
+     if(out.kind==='ok'&&u&&typeof u.remaining==='number'){
+      if(version!==usageVersion){cur=rec().usage;if(cur){cb(usageResult(cur,{}));return;}}/* a consume/refund finished meanwhile: this snapshot is older */
+      storeUsage(u);cb(usageResult(u,{}));return;
+     }
      cb(out.kind==='ok'?{ok:false,code:'bad_request',message:messageFor('bad_request')}:failResult(out));
     },false,'?activation_id='+encodeURIComponent(r.activation_id));
    },
