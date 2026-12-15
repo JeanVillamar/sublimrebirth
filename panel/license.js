@@ -108,6 +108,7 @@
   lease_rejected:'La respuesta del servidor no es de confianza (firma o equipo no coinciden). No se activó nada.',
   not_activated:'Este equipo no está activado.',
   server_error:'El servicio de licencias tuvo un problema. Inténtalo más tarde.',
+  consume_in_progress:'Ya hay una generación en curso. Espera a que termine e inténtalo de nuevo.',
   free_needs_internet:'El plan gratis necesita internet para generar. Conéctate e inténtalo de nuevo.'
  };
  function dailyLimitMessage(limit){
@@ -249,6 +250,7 @@
    save(r);
   }
   var usageVersion=0;/* bumped by every stored usage change so a status snapshot that started earlier can be dropped */
+  var consumeInFlight=false;/* in memory only: two overlapping consumes must never share a request id */
   var PENDING_CONSUME_TTL=600;/* matches the server's refund window: an unanswered consume is reconciled for this long */
   function limitedNow(){
    var r=rec(),st=evaluateState(r,now(),pinned);
@@ -310,12 +312,15 @@
    consumeGeneration:function(cb){
     var r=rec(),id,limit,pend;
     if(!limitedNow()){cb({ok:true,unlimited:true});return;}
+    if(consumeInFlight){cb({ok:false,code:'consume_in_progress',message:MESSAGES.consume_in_progress});return;}
     limit=evaluateState(r,now(),pinned).features.dailyGenerations;
-    pend=r.pending_consume;
+    consumeInFlight=true;
+    pend=r.pending_consume;/* a stored id only survives an uncertain outcome (lost answer or reload): replay it */
     if(pend&&pend.activation_id===r.activation_id&&now()-pend.at>=0&&now()-pend.at<=PENDING_CONSUME_TTL)id=pend.request_id;/* the earlier answer was lost: replay it, never consume twice */
     else{id=makeRequestId(random);r.pending_consume={activation_id:r.activation_id,request_id:id,at:now()};save(r);}
     send('POST','/v1/usage/consume',{activation_id:r.activation_id,request_id:id,action:GENERATE_ACTION},function(out){
      var d,res,r2;
+     consumeInFlight=false;
      if(out.kind!=='unavailable'){r2=rec();if(r2.pending_consume){delete r2.pending_consume;save(r2);}}/* definitive answer: nothing left to reconcile */
      if(out.kind==='ok'){
       d=out.data;

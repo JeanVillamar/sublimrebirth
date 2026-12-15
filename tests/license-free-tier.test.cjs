@@ -202,6 +202,29 @@ test('a consume whose answer was lost is retried with the same request id instea
   e.call(e.client.consumeGeneration);
   assert.notEqual(JSON.parse(e.reqs[2].body).request_id,JSON.parse(e.reqs[0].body).request_id);
 });
+test('overlapping consumes never share a request id: the second is rejected while the first is in flight',()=>{
+  const e=freeEnv();
+  let release;
+  e.queue.push({hold:cb=>{release=()=>cb(null,e.json(200,OK2(1)));}});
+  let first;e.client.consumeGeneration(r=>{first=r;});
+  const second=e.call(e.client.consumeGeneration);
+  assert.equal(second.ok,false);assert.equal(second.code,'consume_in_progress');
+  assert.equal(e.reqs.length,1);/* the rejected call sent nothing */
+  release();
+  assert.equal(first.ok,true);
+  /* the guard is released after the answer: the next consume is allowed and gets a fresh id */
+  e.queue.push(e.json(200,OK2(0)));
+  assert.equal(e.call(e.client.consumeGeneration).ok,true);
+  assert.notEqual(JSON.parse(e.reqs[1].body).request_id,JSON.parse(e.reqs[0].body).request_id);
+});
+test('the in-flight guard is released after an unavailable answer, which keeps the id for the replay',()=>{
+  const e=freeEnv();
+  e.queue.push({err:{kind:'timeout'}});
+  assert.equal(e.call(e.client.consumeGeneration).code,'service_unavailable');
+  e.queue.push(e.json(200,OK2(1)));
+  assert.equal(e.call(e.client.consumeGeneration).ok,true);
+  assert.equal(JSON.parse(e.reqs[1].body).request_id,JSON.parse(e.reqs[0].body).request_id);
+});
 test('a definitive quota rejection clears the pending id; a stale pending id is not reused',()=>{
   const e=freeEnv();
   e.queue.push({err:{kind:'network'}});e.call(e.client.consumeGeneration);
