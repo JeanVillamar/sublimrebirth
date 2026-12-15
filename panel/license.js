@@ -242,14 +242,14 @@
    if(out.code==='device_limit_reached'){res.devices=out.error.devices||[];res.maxDevices=out.error.max_devices;}
    return res;
   }
-  function storeUsage(d){
-   usageVersion++;
+  function storeUsage(d,mutation){
+   if(mutation)usageVersion++;
    var r=rec();
    if(!d||typeof d.remaining!=='number')return;
    r.usage={limit:typeof d.limit==='number'?d.limit:undefined,remaining:d.remaining,resets_at_ts:typeof d.resets_at_ts==='number'?d.resets_at_ts:0};
    save(r);
   }
-  var usageVersion=0;/* bumped by every stored usage change so a status snapshot that started earlier can be dropped */
+  var usageVersion=0;/* bumped only by a completed consume/refund (not by status writes) so a status snapshot that started earlier can be dropped */
   var consumeInFlight=false;/* in memory only: two overlapping consumes must never share a request id */
   var PENDING_CONSUME_TTL=600;/* matches the server's refund window: an unanswered consume is reconciled for this long */
   function limitedNow(){
@@ -326,11 +326,11 @@
       d=out.data;
       if(d.unlimited===true){cb({ok:true,unlimited:true,requestId:id});return;}
       if(d.allowed===false||typeof d.remaining!=='number'){cb({ok:false,code:'service_unavailable',message:MESSAGES.free_needs_internet});return;}
-      storeUsage(d);cb(usageResult(d,{requestId:id}));return;
+      storeUsage(d,true);cb(usageResult(d,{requestId:id}));return;
      }
      if(out.kind==='unavailable'){cb({ok:false,code:'service_unavailable',message:MESSAGES.free_needs_internet});return;}
      if(out.code==='daily_limit_reached'){
-      storeUsage({limit:out.error.limit,remaining:0,resets_at_ts:out.error.resets_at_ts});
+      storeUsage({limit:out.error.limit,remaining:0,resets_at_ts:out.error.resets_at_ts},true);
       cb({ok:false,code:out.code,limit:out.error.limit||limit,remaining:0,message:dailyLimitMessage(out.error.limit||limit)});return;
      }
      res=failResult(out);cb(res);/* no lease or state change: renew owns license state */
@@ -343,7 +343,7 @@
     send('POST','/v1/usage/refund',{activation_id:r.activation_id,request_id:requestId},function(out){
      if(out.kind==='ok'){
       if(out.data.unlimited===true){cb({ok:true,unlimited:true});return;}
-      storeUsage(out.data);cb(usageResult(out.data,{refunded:out.data.refunded===true}));return;
+      storeUsage(out.data,true);cb(usageResult(out.data,{refunded:out.data.refunded===true}));return;
      }
      cb(failResult(out));
     });

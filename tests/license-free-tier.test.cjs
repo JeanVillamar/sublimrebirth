@@ -258,3 +258,14 @@ test('a status snapshot that started before a consume is discarded when it answe
   assert.equal(JSON.parse(e.storage._m['subliflow.license.v1']).usage.remaining,1);
   assert.equal(refreshed.ok,true);assert.equal(refreshed.remaining,1);
 });
+test('overlapping status refreshes each store their answer (a status write is not a quota mutation)',()=>{
+  const e=freeEnv();
+  const rel=[];
+  const usage=n=>e.json(200,{usage:{limit:2,remaining:n,resets_at_ts:T0+3600},server_time:T0});
+  e.queue.push({hold:cb=>{rel.push(()=>cb(null,usage(2)));}});
+  e.queue.push({hold:cb=>{rel.push(()=>cb(null,usage(1)));}});
+  let a,b;e.client.refreshUsage(r=>{a=r;});e.client.refreshUsage(r=>{b=r;});
+  rel[0]();rel[1]();
+  assert.equal(JSON.parse(e.storage._m['subliflow.license.v1']).usage.remaining,1);
+  assert.equal(b.remaining,1);
+});
