@@ -41,8 +41,8 @@ $.global.SFGarmentLabel=(function(){
   else{color=new RGBColor();color.red=color.green=color.blue=white?255:0;}
   return color;
  }
- function center(item,left,top,right,bottom){
-  var b=item.visibleBounds;item.translate((left+right-b[0]-b[2])/2,(top+bottom-b[1]-b[3])/2);
+ function center(item,left,top,right,bottom,b){
+  b=b||item.visibleBounds;item.translate((left+right-b[0]-b[2])/2,(top+bottom-b[1]-b[3])/2);
  }
  function background(label,b,color){
   var bg=label.pathItems.add();bg.setEntirePath([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]);bg.closed=true;bg.stroked=false;bg.filled=true;bg.fillOverprint=false;bg.fillColor=color;
@@ -62,7 +62,7 @@ $.global.SFGarmentLabel=(function(){
  var FIT_TOLERANCE=.1;
  function fits(bounds,slot){return dimensions(bounds)&&bounds[0]>=slot[0]-FIT_TOLERANCE&&bounds[1]<=slot[1]+FIT_TOLERANCE&&bounds[2]<=slot[2]+FIT_TOLERANCE&&bounds[3]>=slot[3]-FIT_TOLERANCE;}
  function slotScale(bounds,slot){return dimensions(bounds)?Math.min((slot[2]-slot[0])/(bounds[2]-bounds[0]),(slot[1]-slot[3])/(bounds[1]-bounds[3])):0;}
- function drawCustom(doc,layer,label,mask,logo,size,stripTags,custom){
+ function drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds){
   // The etiqueta.ai artboard and its outer background measure 50 × 20 mm.
   var design=custom.design,w=50*PT,h=20*PT,padding=1*PT,split=17*PT,textLeft=split+padding;
   var text=label.textFrames.add();text.contents=(design.layout==='talla'?'TALLA ':'')+size;
@@ -80,17 +80,17 @@ $.global.SFGarmentLabel=(function(){
   var logoSlot=[b[0]+padding,b[1]-padding,b[0]+split-padding,b[3]+padding];
   var textSlot=[b[0]+textLeft,b[1]-padding,b[2]-padding,b[3]+padding];
   if(design.background==='solid')background(label,b,color(doc,design.backgroundColor));
-  var copy=copyLogo(logo,layer,label,stripTags),scale=100*slotScale(copy.visibleBounds,logoSlot);
+  var copy=copyLogo(logo,layer,label,stripTags),scale=100*slotScale(logoBounds(copy),logoSlot);
   if(!scale)throw fitError(size);
   copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);app.redraw();
-  center(copy,logoSlot[0],logoSlot[1],logoSlot[2],logoSlot[3]);
+  center(copy,logoSlot[0],logoSlot[1],logoSlot[2],logoSlot[3],logoBounds(copy));
   center(text,textSlot[0],textSlot[1],textSlot[2],textSlot[3]);app.redraw();
-  if(!fits(copy.visibleBounds,logoSlot)||!fits(text.visibleBounds,textSlot))throw fitError(size);
+  if(!fits(logoBounds(copy),logoSlot)||!fits(text.visibleBounds,textSlot))throw fitError(size);
   text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
  }
- function draw(doc,layer,piece,mask,logo,size,stripTags,custom){
+ function draw(doc,layer,piece,mask,logo,size,stripTags,custom,logoBounds){
   var label=piece.groupItems.add();label.name='Etiqueta integrada';
-  if(custom)return drawCustom(doc,layer,label,mask,logo,size,stripTags,custom);
+  if(custom)return drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds);
   var text=label.textFrames.add();text.contents=size;
   var attrs=text.textRange.characterAttributes;
   try{attrs.textFont=app.textFonts.getByName('Arial-BoldMT');}catch(e){throw new Error('Instala o activa Arial Bold para crear la etiqueta integrada.');}
@@ -100,13 +100,13 @@ $.global.SFGarmentLabel=(function(){
   if(!b)throw contourError(size);
   background(label,b,neutral(doc,true));
   var copy=copyLogo(logo,layer,label,stripTags);
-  var cb=copy.visibleBounds,logoTop=b[1]-padding,logoBottom=b[3]+8*PT;
+  var cb=logoBounds(copy),logoTop=b[1]-padding,logoBottom=b[3]+8*PT;
   if(!dimensions(cb)||!dimensions(tb)||tb[1]-tb[3]>5.5*PT)throw fitError(size);
   var scale=100*Math.min((w-2*padding)/(cb[2]-cb[0]),(logoTop-logoBottom)/(cb[1]-cb[3]));
   copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);app.redraw();
-  center(copy,b[0],logoTop,b[2],logoBottom);center(text,b[0],b[3]+7*PT,b[2],b[3]+padding);app.redraw();
+  center(copy,b[0],logoTop,b[2],logoBottom,logoBounds(copy));center(text,b[0],b[3]+7*PT,b[2],b[3]+padding);app.redraw();
   for(var i=0;i<2;i++){
-   var finalBounds=(i?text:copy).visibleBounds;
+   var finalBounds=i?text.visibleBounds:logoBounds(copy);
    if(!dimensions(finalBounds)||finalBounds[0]<b[0]+padding-0.1||finalBounds[2]>b[2]-padding+0.1||
       finalBounds[1]>(i?b[3]+7.5*PT:logoTop)+0.1||finalBounds[3]<(i?b[3]+1.5*PT:logoBottom)-0.1)throw fitError(size);
   }

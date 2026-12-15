@@ -1,10 +1,10 @@
 /* Vista previa experimental: ajuste proporcional del arte y recorte con molde real. */
 var SFPreview=(function(){
  var PT=72/25.4;
- function bounds(p){var b=p.geometricBounds;return [b[0],b[1],b[2],b[3]];}
+ function bounds(p,useVisible){var b=useVisible?p.visibleBounds:p.geometricBounds;return [b[0],b[1],b[2],b[3]];}
  // Los límites geométricos de un grupo incluyen arte oculto fuera de su máscara.
- function artBounds(p){
-  if(p.typename!=='GroupItem')return bounds(p);
+ function artBounds(p,useVisible){
+  if(p.typename!=='GroupItem')return useVisible?bounds(p,true):bounds(p);
   var children=p.pageItems,i,child;
   if(p.clipped){
    for(i=0;i<children.length;i++){child=children[i];if(child.parent!==p)continue;
@@ -13,9 +13,10 @@ var SFPreview=(function(){
    }
    throw new Error('El grupo de diseño tiene una máscara de recorte que no se pudo identificar. Revisa su estructura en Capas.');
   }
-  var combined=null;for(i=0;i<children.length;i++){child=children[i];if(child.parent!==p||child.hidden||child.guides)continue;var b=artBounds(child);if(!combined)combined=b;else{combined[0]=Math.min(combined[0],b[0]);combined[1]=Math.max(combined[1],b[1]);combined[2]=Math.max(combined[2],b[2]);combined[3]=Math.min(combined[3],b[3]);}}
+  var combined=null;for(i=0;i<children.length;i++){child=children[i];if(child.parent!==p||child.hidden||child.guides)continue;var b=artBounds(child,useVisible);if(!combined)combined=b;else{combined[0]=Math.min(combined[0],b[0]);combined[1]=Math.max(combined[1],b[1]);combined[2]=Math.max(combined[2],b[2]);combined[3]=Math.min(combined[3],b[3]);}}
   if(!combined)throw new Error('El grupo de diseño no contiene arte visible.');return combined;
  }
+ function logoBounds(p){return artBounds(p,true);}
  function stripTags(p){try{p.tags.getByName('SUBLIFLOW_BINDING_V1').remove();}catch(e){}if(p.typename==='GroupItem')for(var i=0;i<p.pageItems.length;i++)stripTags(p.pageItems[i]);}
  function fixed(p){try{return p.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed';}catch(e){return false;}}
  function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
@@ -100,7 +101,7 @@ var SFPreview=(function(){
       var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
      }
      stripTags(art);for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
-     if(role==='front'&&garmentLabel)garmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags,customLabel);
+     if(role==='front'&&garmentLabel)garmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags,customLabel,logoBounds);
      mask.zOrder(ZOrderMethod.BRINGTOFRONT);mask.clipping=true;group.clipped=true;
      group.translate(ab[0]+x,y);app.redraw();
      var actual=bounds(mask),expectedW=(template.boundsPt[2]-template.boundsPt[0]),expectedH=(template.boundsPt[1]-template.boundsPt[3]);

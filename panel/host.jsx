@@ -195,18 +195,12 @@ var SFPanel=(function(){
  }
  function imported(item){return tagValue(item,pngKey)==='1';}
  function ownedPng(item){return item.typename==='RasterItem'&&imported(item)&&roleOf(item)==='garmentLogo';}
- function keepRecoveryRaster(d,item){
-  // Generated jobs store the logo directly in the verified master group.
-  if(!item.parent||item.parent.typename!=='GroupItem')return false;
-  loadCore('model');loadCore('job');
-  return loadJobs().isRecoveryLogo(d,item);
- }
- function setGarmentBinding(d,item,keepArtwork){
+ function setGarmentBinding(d,item){
   var role='garmentLogo',old=matches(d,role),added=item&&roleOf(item)!==role,detached=[];
   if(added)writeTag(item,key,role);
   try{
    for(var i=0;i<old.length;i++)if(old[i]!==item){
-    var owned=ownedPng(old[i])&&!(keepArtwork&&keepArtwork(d,old[i]));
+    var owned=ownedPng(old[i]);
     old[i].tags.getByName(key).remove();detached.push({item:old[i],owned:owned});
    }
    for(i=0;i<detached.length;i++)if(detached[i].owned){
@@ -519,13 +513,15 @@ var SFPanel=(function(){
     var preview=previewLib.preview.render(d,previewLib.registry,$.global.SFArtboards,previewSizes,matches,{layoutPlanner:$.global.SFPreviewLayout});
     return encode({ok:true,previewReport:preview.report,message:'Vista previa creada: '+preview.report.pieces.length+' piezas en '+previewSizes.length+' mesas.\nGuarda el documento nuevo si deseas conservarlo.\nRevisa el recorte, la cobertura, logos y textos.\nUsa Volver a plantilla para continuar.'});
    }
+   if((action==='importLogo'||((action==='assign'||action==='clear')&&role==='garmentLogo'))&&loadJobs().isGenerated(d))
+    throw new Error('Vuelve a la plantilla de origen o recupera el pedido antes de cambiar el logo.');
    if(action==='assign'){reviewMemory=null;assign(d,role);message='Selección asignada. Guarda tu AI o una copia de plantilla para conservar el vínculo.';}
    else if(action==='importLogo'){
     if(role&&role!=='garmentLogo')throw new Error('Tipo de vínculo no permitido.');
     if(!importLogo(d))return encode({ok:false,state:snapshot(),message:'Carga de PNG cancelada.'});
     reviewMemory=null;message='PNG incrustado y vinculado. Guarda tu plantilla para conservarlo.';
    }
-   else if(action==='clear'){reviewMemory=null;validRole(role);if(role==='garmentLogo')setGarmentBinding(d,null,keepRecoveryRaster);else{var old=matches(d,role);for(var i=0;i<old.length;i++)remove(old[i]);resetBindings();}message='Vínculo retirado. El diseño se conserva.';}
+   else if(action==='clear'){reviewMemory=null;validRole(role);if(role==='garmentLogo')setGarmentBinding(d,null);else{var old=matches(d,role);for(var i=0;i<old.length;i++)remove(old[i]);resetBindings();}message='Vínculo retirado. El diseño se conserva.';}
    else if(action==='select'){validRole(role);var a=matches(d,role);if(a.length!==1)throw new Error('Asigna de nuevo esta sección; falta el objeto o el vínculo está duplicado.');d.selection=null;a[0].selected=true;app.redraw();message='Objeto seleccionado en Illustrator.';}
    else if(action==='validate'){var check=validate(d);return encode({ok:!check.errors.length,state:snapshot(),validation:check,message:check.errors.length?check.errors.join('\n'):'Plantilla vinculada correctamente.\n'+check.warnings.join('\n')+'\nYa puedes crear una vista previa por talla.'});}
    else if(action==='save')message=save(d);

@@ -361,9 +361,11 @@ test('Pedidos muestra un estado neutro en la salida, no valida el logo de recupe
  const review=f.run('reviewOrder');assert.equal(review.ok,false);
  assert.deepEqual(review.state.garmentLabel,invalid);
 });
-test('quitar vínculo en el pedido generado desvincula el PNG guardado sin borrar el ráster ni cambiar la salida',()=>{
+test('un pedido generado protege el logo de recuperación al asignar, importar o quitar vínculo',()=>{
  const f=fixture();f.ok('importLogo');f.ok('reviewOrder');f.ok('generateOrder');
- const output=f.app.activeDocument,items=output.pageItems,stored=items.find(p=>p.typename==='RasterItem'&&p.tags.length);
+ const output=f.app.activeDocument,candidateLayer=output.layers.add();
+ const candidate=f.item('RasterItem',candidateLayer);candidate.embedded=true;output.selection=[candidate];
+ const items=output.pageItems,stored=items.find(p=>p.typename==='RasterItem'&&p.tags.length);
  const master=stored.parent,layer=master.parent,storedBounds=stored.visibleBounds;
  assert.notEqual(output,f.source);assert.equal(layer.visible,false);assert.equal(layer.printable,false);
  const outputArt=()=>f.outputLabels().map(g=>g.pageItems.map(p=>[p.typename,p.contents,p.visibleBounds]));
@@ -371,15 +373,39 @@ test('quitar vínculo en el pedido generado desvincula el PNG guardado sin borra
  const sizes=()=>f.outputLabels().map(g=>g.textFrames[0].contents);
  assert.deepEqual(sizes(),['08','12']);
  const state=f.ok('status').state,sourceItems=f.source.pageItems,sourceLogo=sourceItems.find(p=>p.typename==='RasterItem'&&p!==f.logo);
- const result=f.ok('clear',role);
- assert.deepEqual(result,{ok:true,state:{...state,bindings:{...state.bindings,[role]:{count:0}},garmentLabel:{kind:'missing',message:'Sin logo vinculado: no se imprimirá etiqueta integrada'}},message:'Vínculo retirado. El diseño se conserva.'});
+ const dialogs=f.dialogs;
+ for(const action of ['assign','importLogo','clear']){
+  const result=f.run(action,role);
+  assert.equal(result.ok,false);
+  assert.match(result.message,/plantilla de origen/);
+  assert.deepEqual(result.state,state);
+ }
+ assert.equal(f.dialogs,dialogs);
  assert.equal(f.app.activeDocument,output);assert.deepEqual(sizes(),['08','12']);
  assert.deepEqual(outputArt(),printed);assert.deepEqual(output.artboards.map(a=>Array.from(a.artboardRect)),boards);
  assert.equal(output.pageItems.includes(stored),true,'el maestro debe retener el ráster incrustado');
  assert.deepEqual(output.pageItems,items);assert.equal(stored.parent,master);assert.equal(master.parent,layer);
  assert.equal(layer.visible,false);assert.equal(layer.printable,false);assert.equal(stored.embedded,true);assert.deepEqual(stored.visibleBounds,storedBounds);
- assert.equal(stored.tags.some(t=>t.name===binding),false);
+ assert.equal(stored.tags.getByName(binding).value,role);
  assert.deepEqual(f.source.pageItems,sourceItems);assert.equal(sourceLogo.tags.getByName(binding).value,role);
+});
+test('la etiqueta escala y centra logos recortados usando solo el contorno visible',()=>{
+ const f=fixture();
+ const group=f.item('GroupItem',f.layer);group.clipped=true;group.box=[0,100,1000,0];
+ const mask=f.item('PathItem',group);mask.setEntirePath([[0,100],[100,100],[100,0],[0,0]]);mask.clipping=true;mask.closed=true;
+ const art=f.item('PathItem',group);art.setEntirePath([[0,100],[1000,100],[1000,0],[0,0]]);art.closed=true;
+ assert.equal(f.assign(group).ok,true);
+ for(const custom of [false,true]){
+  f.source.activate();
+  if(custom)assert.equal(apply(f,customDesign).ok,true);
+  f.ok('preview','08');
+  const label=f.outputLabels()[0],b=label.pathItems.find(p=>p.parent===label).geometricBounds;
+  const visible=label.groupItems[0].pathItems.find(p=>p.clipping).geometricBounds;
+  const width=(custom?15:10)*pt;
+  assert.ok(Math.abs(visible[2]-visible[0]-width)<.01);
+  const centerX=custom?b[0]+8.5*pt:(b[0]+b[2])/2;
+  assert.ok(Math.abs((visible[0]+visible[2])/2-centerX)<.01);
+ }
 });
 test('cancelar, rechazar PNG o fallar al incrustar conserva logo, selección, capa y aprobación',()=>{
  for(const [picker,message] of [
