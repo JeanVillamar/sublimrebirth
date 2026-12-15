@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content -Raw -LiteralPath (Join-Path $root 'package.json') | ConvertFrom-Json).version
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('installer-pilot-test-' + [guid]::NewGuid().ToString('N'))
