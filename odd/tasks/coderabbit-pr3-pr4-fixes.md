@@ -50,6 +50,12 @@ before merge.
   - (d) The PAGOS.md log check must only count lines since the restart and match the specific error messages (R2-002/R4-003).
 - [x] T6 Landing (PR #3): footer links, build-script path, README contact, `/gracias` pending-checkout recovery, `device_pub` wording, privacy IP logging, focus after success, fetch timeout (4924218689…4924218754). Reply on 4924218721: the routes ship in PR #4, so merge #4 first.
 
+- [ ] T8 CodeRabbit second round on bd490c9 / b42f4fc:
+  - 4929123810 (Major): a late paid order of a refunded or revoked subscription must not create a second active license. Look up the subscription lineage including revoked licenses, or record a subscription-level terminal marker.
+  - 4929123791: compare `source_ts` without truncation, and handle a missing `created_at` or a NULL `source_ts` on pre-005 rows.
+  - 4929123827: `panel/license.js` must not treat another status response as a quota mutation.
+  - 4929089047: landing `privacidad.astro` must disclose the device label.
+
 ## Acceptance criteria
 - Each valid finding is fixed with a test where it is behavior (server and panel), or with a build check (landing).
 - Each invalid or already-fixed finding has a reply.
