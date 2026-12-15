@@ -86,7 +86,7 @@ El panel incluye una pestaña **Licencia** que activa el equipo contra `license-
 - Acomodo rectangular; sin nesting por contornos.
 - Adaptación proporcional del arte, con revisión visual de cobertura y logos.
 - Una talla por fila para todo el conjunto; sin tallas independientes entre camiseta y pantalón.
-- Nombre y dorsal variables en espalda; no se sustituyen automáticamente en pantalones.
+- Nombre y número de espalda variables. El número de pantalón se rellena cuando se vincula un texto editable en una de sus piezas.
 - OCR, instalador comercial y nuevas plataformas pendientes. El licenciamiento está implementado pero sin verificar en Illustrator.
 
 ## Archivos locales e historial

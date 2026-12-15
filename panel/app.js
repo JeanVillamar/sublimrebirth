@@ -1,8 +1,8 @@
 (function(){
  'use strict';
  var sections=[['front','Frente'],['back','Espalda'],['sleeveLeft','Manga izquierda'],['sleeveRight','Manga derecha'],['strip','Tira · opcional'],['pantsLeft','Pantalón izquierdo · opcional'],['pantsRight','Pantalón derecho · opcional']];
- var garmentLabel=[['garmentLogo','Logo de etiqueta integrada · opcional']];
- var fields=[['name','Nombre del jugador'],['number','Dorsal']];
+ var garmentLabel=[['garmentLogo','Logo de etiqueta integrada · opcional'],['garmentSize','Texto de talla desde la mesa · opcional']];
+ var fields=[['name','Nombre del jugador'],['number','Número de espalda'],['pantsNumber','Número de pantalón · opcional']];
  var busy=false,reviewed=false,revision=0,requestId=0,activeRole=null,activeAction=null;
  var orderRows=[],orderSizes=[],orderName='Pedido manual',pendingAdd=false,hasModelDraft=false;
  var pieceNames={FRENTE:'Frente',ESPALDA:'Espalda',MANGA_IZQ:'Manga izquierda',MANGA_DER:'Manga derecha',TIRA:'Tira',PANTALON_IZQ:'Pantalón izquierdo',PANTALON_DER:'Pantalón derecho'};
@@ -44,17 +44,79 @@
  }
  var labelDesignTarget=null,labelFonts=[],labelMissingFont='',labelLayoutOriginal=false,labelLoading=true,labelStatusQueued=false;
  var labelInputs=['labelLayout','labelBackground','labelBackgroundColor','labelTextColor','labelFontFamily','labelFontStyle'];
+ var labelPalettes=[];
  var license=window.SFLicenseUI&&window.SFLicense&&window.SFLicenseConfig?window.SFLicenseUI.create({document:document,window:window,license:window.SFLicense,config:window.SFLicenseConfig,showModule:function(){showModule('license');},onStatus:updateLicenseNavigation}):null;
  function notice(id,message,kind,title){var node=el(id);if(!message){node.textContent='';node.className='';return;}kind=kind||'info';node.className='notice '+kind;node.textContent=(title||{info:'Información',success:'Correcto',warning:'Atención',error:'Error'}[kind])+'\n'+message;}
  function feedback(message,kind,upsell){el('feedbackPlans').hidden=!upsell;kind=typeof kind==='boolean'?(kind?'error':'info'):kind;
   if(labelAction(activeAction)){notice('labelDesignMessage',message,kind);el('feedback').hidden=activeModule==='label';if(activeModule!=='label')notice('feedback',message,kind);return;}
   var shortSuccess={useModel:'Modelo aplicado. Guarda tu AI para conservarlo.',saveModel:'Modelo guardado y aplicado.',captureModel:'Contorno registrado.'};if(kind==='success'&&shortSuccess[activeAction])message=shortSuccess[activeAction];notice('feedback',message,kind);
-  var inlineVisible=activeRole&&activeModule===(activeRole==='garmentLogo'?'label':'template');
+  var inlineVisible=activeRole&&activeModule===(activeRole==='garmentLogo'||activeRole==='garmentSize'?'label':'template');
   el('feedback').hidden=kind==='success'&&(inlineVisible||['status','modelStatus','orderStatus'].indexOf(activeAction)>=0);
   if(activeRole){var inline=kind==='success'&&activeAction==='assign'?'Vinculado correctamente.':kind==='success'&&activeAction==='clear'?'Vínculo retirado.':message;notice('message-'+activeRole,inline,kind);var node=el('message-'+activeRole);if(inlineVisible&&node.getBoundingClientRect&&node.scrollIntoView){var box=node.getBoundingClientRect();if(box.bottom>window.innerHeight||box.top<0)node.scrollIntoView(false);}}}
  function resultKind(result){if(!result.ok)return 'error';var checks=[result.preflight,result.validation,result.order,result.previewReport];for(var i=0;i<checks.length;i++)if(checks[i]&&checks[i].warnings&&checks[i].warnings.length)return 'warning';return 'success';}
  function quantity(n,one,many){return n+' '+(n===1?one:many);}
  function validHex(value){return /^#[0-9A-F]{6}$/i.test(value);}
+ function colorByte(value){return ('0'+Math.round(value).toString(16)).slice(-2).toUpperCase();}
+ function hsvToHex(hue,saturation,brightness){
+  var sector=hue/60,index=Math.floor(sector)%6,fraction=sector%1;
+  var low=brightness*(1-saturation),fall=brightness*(1-fraction*saturation),rise=brightness*(1-(1-fraction)*saturation);
+  var rgb=[[brightness,rise,low],[fall,brightness,low],[low,brightness,rise],[low,fall,brightness],[rise,low,brightness],[brightness,low,fall]][index];
+  return '#'+colorByte(rgb[0]*255)+colorByte(rgb[1]*255)+colorByte(rgb[2]*255);
+ }
+ function hexToHsv(value,previousHue){
+  var r=parseInt(value.substr(1,2),16),g=parseInt(value.substr(3,2),16),b=parseInt(value.substr(5,2),16);
+  var max=Math.max(r,g,b),delta=max-Math.min(r,g,b),hue=previousHue;
+  if(delta){
+   var sector=max===r?(g-b)/delta:max===g?2+(b-r)/delta:4+(r-g)/delta;
+   hue=(sector*60+360)%360;
+  }
+  return {hue:hue,saturation:max?delta/max:0,brightness:max/255};
+ }
+ function updateLabelDraft(){notice('labelDesignMessage','');labelControls();}
+ function renderLabelPalette(id){
+  var input=el(id),presets=el(id+'-presets'),channels=el(id+'-channels');
+  var palette={input:input,sample:el(id+'-sample'),plane:el(id+'-plane'),marker:el(id+'-marker'),hue:el(id+'-hue'),buttons:[],sliders:[]};
+  var colors=[['Negro','#000000'],['Blanco','#FFFFFF'],['Gris','#808080'],['Rojo','#E53935'],['Naranja','#F38017'],['Amarillo','#F9C627'],['Verde','#209759'],['Azul','#275FC0']];
+  colors.forEach(function(color,index){
+   var button=document.createElement('button');button.id=id+'-preset-'+index;button.type='button';
+   button.className='label-color-swatch';button.style.backgroundColor=color[1];
+   button.title=color[0]+' '+color[1];button.setAttribute('aria-label',button.title);
+   button.onclick=function(){if(!button.disabled){input.value=color[1];updateLabelDraft();}};
+   presets.appendChild(button);palette.buttons.push({node:button,value:color[1]});
+  });
+  [['R','Rojo'],['V','Verde'],['A','Azul']].forEach(function(channel,index){
+   var label=document.createElement('label'),slider=document.createElement('input');
+   label.textContent=channel[0];slider.id=id+'-channel-'+index;slider.type='range';
+   slider.min='0';slider.max='255';slider.step='1';slider.value='0';
+   slider.setAttribute('aria-label',channel[1]);label.appendChild(slider);channels.appendChild(label);
+   palette.sliders.push(slider);
+  });
+  function applyChannels(){
+   if(input.disabled)return;
+   input.value='#'+palette.sliders.map(function(slider){return colorByte(Number(slider.value));}).join('');
+   updateLabelDraft();
+  }
+  function pickPlane(event){
+   if(input.disabled)return;
+   var bounds=palette.plane.getBoundingClientRect();
+   if(!bounds.width||!bounds.height)return;
+   var saturation=Math.max(0,Math.min(1,(event.clientX-bounds.left)/bounds.width));
+   var brightness=1-Math.max(0,Math.min(1,(event.clientY-bounds.top)/bounds.height));
+   input.value=hsvToHex(Number(palette.hue.value),saturation,brightness);
+   updateLabelDraft();
+  }
+  function pickHue(){
+   if(input.disabled)return;
+   var current=validHex(input.value)?hexToHsv(input.value,0):{saturation:0,brightness:1};
+   input.value=hsvToHex(Number(palette.hue.value),current.saturation,current.brightness);
+   updateLabelDraft();
+  }
+  palette.plane.addEventListener('mousedown',function(event){if(event.button===0)pickPlane(event);});
+  palette.plane.addEventListener('mousemove',function(event){if(event.buttons===1)pickPlane(event);});
+  palette.hue.addEventListener('input',pickHue);palette.hue.addEventListener('change',pickHue);
+  palette.sliders.forEach(function(slider){slider.addEventListener('input',applyChannels);slider.addEventListener('change',applyChannels);});
+  labelPalettes.push(palette);
+ }
  function labelOption(select,value,title){var option=document.createElement('option');option.value=value;option.textContent=title;select.appendChild(option);}
  function labelSelect(id,placeholder){var select=el(id);while(select.firstChild)select.removeChild(select.firstChild);labelOption(select,'',placeholder);return select;}
  function showLabelStyles(name){
@@ -83,6 +145,24 @@
   el('labelFontFamily').disabled=locked||!labelFonts.length;
   el('labelFontStyle').disabled=locked||!el('labelFontFamily').value;
   el('labelBackgroundColor').disabled=locked||design.background==='transparent';
+  labelPalettes.forEach(function(palette){
+   var value=palette.input.value.toUpperCase(),valid=validHex(value),disabled=palette.input.disabled;
+   if(valid){
+    var hsv=hexToHsv(value,Number(palette.hue.value));
+    palette.sample.style.backgroundColor=value;
+    palette.hue.value=String(Math.round(hsv.hue)%360);
+    palette.plane.style.backgroundColor='hsl('+hsv.hue+', 100%, 50%)';
+    palette.marker.style.left=(hsv.saturation*100)+'%';
+    palette.marker.style.top=((1-hsv.brightness)*100)+'%';
+   }
+   palette.hue.disabled=disabled;
+   palette.plane.className='label-color-plane'+(disabled?' label-color-plane-disabled':'');
+   palette.buttons.forEach(function(button){button.node.disabled=disabled;button.node.setAttribute('aria-pressed',String(value===button.value));});
+   palette.sliders.forEach(function(slider,index){
+    slider.disabled=disabled;
+    if(valid)slider.value=String(parseInt(value.substr(1+index*2,2),16));
+   });
+  });
   el('applyLabelDesign').disabled=locked||!!issue;
   el('labelLivePreview').disabled=licenseLocked;
   el('labelDesignStatus').textContent=issue||'Los cambios del editor solo se guardan al aplicar.';
@@ -195,7 +275,7 @@
  function rowKeyboard(input){input.addEventListener('focus',function(){keyboardInterest(true);if(input.select)input.select();});input.addEventListener('blur',function(){keyboardInterest(false);});input.addEventListener('keydown',function(e){e.stopPropagation();});input.addEventListener('keyup',function(e){e.stopPropagation();});}
  function renderPlayers(){
   var body=el('orderTable').getElementsByTagName('tbody')[0];while(body.firstChild)body.removeChild(body.firstChild);
-  orderRows.forEach(function(row,index){var tr=document.createElement('tr');['nombre','numero','talla','cantidad'].forEach(function(key){var td=document.createElement('td'),input=document.createElement(key==='talla'?'select':'input');input.className='player-field';input.id='player-'+key+'-'+index;input.setAttribute('aria-label',({nombre:'Nombre',numero:'Dorsal',talla:'Talla',cantidad:'Cantidad'}[key])+' · jugador '+(index+1));
+  orderRows.forEach(function(row,index){var tr=document.createElement('tr');['nombre','numero','talla','cantidad'].forEach(function(key){var td=document.createElement('td'),input=document.createElement(key==='talla'?'select':'input');input.className='player-field';input.id='player-'+key+'-'+index;input.setAttribute('aria-label',({nombre:'Nombre',numero:'Número de espalda',talla:'Talla',cantidad:'Cantidad'}[key])+' · jugador '+(index+1));
    if(key==='talla'){var placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Talla';input.appendChild(placeholder);var choices=orderSizes.slice();if(row.talla&&choices.indexOf(String(row.talla))<0)choices.push(String(row.talla));choices.forEach(function(size){var option=document.createElement('option');option.value=size;option.textContent=size+(orderSizes.indexOf(size)<0?' · sin molde':'');input.appendChild(option);});}else{input.type='text';input.autocomplete='off';if(key==='cantidad')input.inputMode='numeric';rowKeyboard(input);}
    input.value=String(row[key]===undefined?'':row[key]);input.addEventListener(key==='talla'?'change':'input',function(){row[key]=input.value;draftChanged();});td.appendChild(input);tr.appendChild(td);
   });var td=document.createElement('td'),remove=document.createElement('button');remove.id='remove-player-'+index;remove.className='remove-player';remove.textContent='×';remove.setAttribute('aria-label','Eliminar jugador '+(index+1));remove.title='Eliminar jugador';remove.onclick=function(){if(busy)return;orderRows.splice(index,1);renderPlayers();draftChanged();};td.appendChild(remove);tr.appendChild(td);body.appendChild(tr);});rebuildUnits();controls();
@@ -302,14 +382,14 @@
  el('refresh').onclick=function(){if(!busy&&activeModule==='label'){labelLoading=true;labelDesignTarget=null;labelStatusQueued=true;}call('status');};
  el('labelLivePreview').onclick=function(){el('nav-preview').onclick();};
  el('applyLabelDesign').onclick=function(){call('applyLabelDesign');};
+ ['labelBackgroundColor','labelTextColor'].forEach(renderLabelPalette);
  labelInputs.forEach(function(id){
   var input=el(id);
-  function changed(){notice('labelDesignMessage','');labelControls();}
-  input.addEventListener('input',changed);
+  input.addEventListener('input',updateLabelDraft);
   input.addEventListener('change',function(){
    if(id==='labelFontFamily')showLabelStyles('');
    if(id==='labelBackground'&&input.value==='transparent'&&!validHex(el('labelBackgroundColor').value))el('labelBackgroundColor').value='#FFFFFF';
-   changed();
+   updateLabelDraft();
   });
  });
  el('importLogo').onclick=function(){call('importLogo','garmentLogo');};

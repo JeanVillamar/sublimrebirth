@@ -3,12 +3,15 @@ var SFPreflight=(function(){
  function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
  function policy(item){try{return item.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value;}catch(e){return '';}}
  function inspect(d,matches){
-  var errors=[],warnings=[],stamp=[],sections=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','name','number','garmentLogo'],roots=[],i,j;
+  var errors=[],warnings=[],stamp=[],sections=['front','back','sleeveLeft','sleeveRight','strip','pantsLeft','pantsRight','name','number','garmentLogo','garmentSize','pantsNumber'],roots=[],i,j;
   var logos=matches(d,'garmentLogo');
+  var sizes=matches(d,'garmentSize'),numbers=matches(d,'pantsNumber');
   for(i=0;i<sections.length;i++){var a=matches(d,sections[i]);if(a.length===1)roots.push(a[0]);else if(i<4)errors.push('Falta una pieza única: '+sections[i]+'.');}
   for(i=0;i<d.pageItems.length;i++){
    var item=d.pageItems[i],included=false;for(j=0;j<roots.length;j++)if(inside(item,roots[j]))included=true;if(!included)continue;
    if(logos.length===1&&item===logos[0])stamp.push('garmentLogo|'+i);
+   if(sizes.length===1&&item===sizes[0])stamp.push('garmentSize|'+i);
+   if(numbers.length===1&&item===numbers[0])stamp.push('pantsNumber|'+i);
    var label=item.name||item.typename,b=item.geometricBounds;
    stamp.push([label,item.typename,b[0],b[1],b[2],b[3],policy(item),item.hidden,item.locked].join('|'));
    if(item.hidden)errors.push('Hay un objeto oculto en una pieza: '+label+'. Muéstralo o retíralo de la pieza.');

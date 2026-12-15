@@ -2,7 +2,7 @@
 var SFBatch=(function(){
  var PT=72/25.4;
  function maskOf(group){for(var i=0;i<group.pathItems.length;i++)if(group.pathItems[i].clipping&&group.pathItems[i].parent===group)return group.pathItems[i];throw new Error('No se encontró el recorte del molde.');}
- function fieldOf(group,role){for(var i=0;i<group.textFrames.length;i++){var t=group.textFrames[i];try{if(t.tags.getByName('SUBLIFLOW_VARIABLE_V1').value===role)return t;}catch(e){}}throw new Error('No se encontró el campo '+role);}
+ function fieldOf(group,role,optional){for(var i=0;i<group.textFrames.length;i++){var t=group.textFrames[i];try{if(t.tags.getByName('SUBLIFLOW_VARIABLE_V1').value===role)return t;}catch(e){}}if(optional)return null;throw new Error('No se encontró el campo '+role);}
  function roleFor(piece){if(String(piece.key)==='FRENTE')return 'front';if(String(piece.key)==='ESPALDA')return 'back';if(String(piece.key)==='TIRA')return 'strip';if(String(piece.key)==='PANTALON_IZQ')return 'pantsLeft';if(String(piece.key)==='PANTALON_DER')return 'pantsRight';return String(piece.key)==='MANGA_IZQ'||(String(piece.key)==='MANGA'&&piece.copy===1)?'sleeveLeft':'sleeveRight';}
  function replace(field,contents,maxWidth){
   if(field.kind!==TextType.POINTTEXT)throw new Error('El campo variable debe ser texto de punto.');
@@ -38,6 +38,13 @@ var SFBatch=(function(){
     if(role==='back'){
      name=fieldOf(group,'name');number=fieldOf(group,'number');replace(name,p.nombre,w*0.70);replace(number,p.numero,w*0.65);
      var fields=[name,number];for(j=0;j<fields.length;j++){var fb=fields[j].geometricBounds;if(fb[0]<mb[0]||fb[2]>mb[2]||fb[1]>mb[1]||fb[3]<mb[3])throw new Error('Texto fuera de la espalda de '+p.nombre);}
+    }else if(role==='pantsLeft'||role==='pantsRight'){
+     number=fieldOf(group,'pantsNumber',true);
+     if(number){
+      replace(number,p.numero,w*0.65);
+      var nb=number.geometricBounds;
+      if(nb[0]<mb[0]||nb[2]>mb[2]||nb[1]>mb[1]||nb[3]<mb[3])throw new Error('Número fuera del pantalón de '+p.nombre+'.');
+     }
     }
     var rect=output.artboards[pos.page].artboardRect,targetX=rect[0]+pos.xMm*PT+2,targetY=rect[1]-pos.yMm*PT-2;
     group.translate(targetX-mb[0],targetY-mb[1]);app.redraw();mb=mask.geometricBounds;

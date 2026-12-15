@@ -44,11 +44,13 @@ Se intercambian archivos JSON con geometría, sin arte ni fuentes. Los modelos d
 
 Con la flecha negra, selecciona el grupo completo de cada diseño o un rectángulo que sea por sí solo la pieza completa. Pulsa **Asignar selección** en su fila. El rectángulo puede estar girado: debe ser un trazado cerrado de cuatro lados rectos y ángulos rectos, sin ser una guía ni una máscara. Si el diseño incluye más objetos, agrúpalos y selecciona el grupo. La tira también admite un trazado simple o compuesto. Tira y pantalones deben coincidir con los moldes del modelo.
 
-Vincula nombre y dorsal como textos editables, dentro o fuera del grupo de espalda. Si la espalda es un rectángulo, vincula los textos por separado; se guardan en la misma capa que la espalda, sin agruparlos con el trazado. Se acepta texto completo, letras en edición o un grupo con un único texto. Las imágenes y letras convertidas en trazados no son texto editable. Para generar se requieren textos de punto.
+Vincula el nombre y el número de espalda como textos editables, dentro o fuera del grupo de espalda. Si la espalda es un rectángulo, vincula los textos por separado; se guardan en la misma capa que la espalda, sin agruparlos con el trazado. Se acepta texto completo, letras en edición o un grupo con un único texto. Las imágenes y letras convertidas en trazados no son texto editable. Para generar se requieren textos de punto.
 
 **Mostrar** selecciona el objeto vinculado. **Quitar vínculo** conserva el arte. **Revisar plantilla** comprueba asignaciones. **Guardar copia de plantilla…** crea otro AI; también puedes guardar desde Illustrator.
 
 Selecciona un logo o texto y pulsa **Conservar tamaño** para mantener sus medidas al adaptar. **Escalar con la talla** retira la regla. No protejas a la vez un objeto y su grupo contenedor. Guarda la plantilla para conservar los vínculos y reglas.
+
+Para adaptar el escudo a cada talla, colócalo dentro del grupo de la pieza vinculada. Si el escudo o su grupo tienen una regla de tamaño fijo, selecciónalos y pulsa **Escalar con la talla**. Comprueba tamaño y posición en dos tallas antes de generar el pedido.
 
 ## Etiqueta
 
@@ -60,7 +62,9 @@ Etiqueta y la revisión del pedido muestran si el logo está vinculado, no es v�
 
 La etiqueta integrada, distinta de las etiquetas de identificación para el corte, aparece solo en el frente, incluida una reposición de frente. Sin personalizar, se conserva el diseño original: base blanca de 45 × 20 mm, logo y talla apilados, y talla negra en Arial Bold de 12 pt. La base puede ensancharse para imprimir la talla exacta. Se coloca tras orientar el molde, abajo a la derecha tal como se ve en pantalla, con un margen inicial de 5 mm. Si el borde es curvo o inclinado, se busca hasta 30 mm hacia dentro, con al menos 0,5 mm de separación del contorno. Si no cabe, la vista previa o generación avisa y el maestro queda intacto.
 
-En **Diseño de la etiqueta**, elige **Logo + TALLA S** o **Logo + S**. Ambos sitúan el logo a la izquierda; Illustrator imprime la talla real, incluidos ceros iniciales. Selecciona fondo transparente o sólido. Indica los colores del fondo sólido y del texto como HEX de seis dígitos, por ejemplo `#FFFFFF`. Elige una familia y un estilo de las fuentes instaladas que reconoce Illustrator. Si falta una fuente guardada, instálala y pulsa **Actualizar**, o elige una instalada.
+En **Diseño de la etiqueta**, elige **Logo + TALLA S** o **Logo + S**. Ambos sitúan el logo a la izquierda e imprimen la talla real, incluidos los ceros iniciales. Elige una familia y un estilo según las fuentes instaladas en Illustrator. El selector de colores está debajo de las muestras. Abre **Color del fondo** o **Color del texto** para usar la barra de tono, el recuadro de color o una muestra. **Ajuste preciso** incluye controles RGB y HEX. El color de fondo se aplica al modo sólido.
+
+Si usas **Texto de talla desde la mesa**, el panel reemplaza todo el contenido de ese texto por la talla y conserva el estilo y la posición relativa al logo. Para imprimir la palabra fija «TALLA» con otro estilo, conviértela en contornos y agrúpala con el logo. Vincula como talla solo el texto editable del valor.
 
 Las dos muestras son esquemas: no muestran el arte del logo ni reproducen la tipografía nativa. Pulsa **Aplicar a la plantilla** para guardar los ajustes en el documento maestro y guarda el AI (o usa **Guardar copia de plantilla…** en **Plantilla**) para conservarlos en disco. Consultar o editar el borrador no cambia el AI; volver a abrir **Etiqueta** o pulsar **Actualizar** vuelve a consultar los ajustes aplicados. Si aplicas un cambio, vuelve a revisar el pedido antes de generar. Para ver la etiqueta real, usa **Ir a Vista previa** y luego **Aplicar diseño y previsualizar**.
 
@@ -74,7 +78,7 @@ Esta revisión es de preparación del diseño, no por jugador. Si parece vacío 
 
 ## 4. Pedidos
 
-**Añadir jugador** crea una fila con nombre, dorsal, talla y cantidad. **Cargar lista CSV…** importa a esa misma tabla; puedes editar y eliminar filas con **×**. Los dorsales conservan ceros como `07`.
+**Añadir jugador** crea una fila con nombre, número de espalda, talla y cantidad. **Cargar lista CSV…** importa a esa misma tabla; puedes editar y eliminar filas con **×**. Los números de espalda conservan ceros como `07`.
 
 CSV: UTF-8 y separador coma:
 
@@ -96,7 +100,7 @@ Configura ancho útil, largo por tramo, margen y separación en **milímetros**.
 
 Cada categoría continúa en más mesas si hace falta. No se escalan moldes para hacerlos entrar. La optimización es rectangular, no nesting por contornos.
 
-Las **etiquetas** incluyen jugador, dorsal, talla, pieza e identificador. Se imprimen debajo del molde en una capa separada, reservan espacio y pueden aumentar las mesas. Mantén cada etiqueta junto a su pieza durante el corte.
+Las **etiquetas** incluyen jugador, número de espalda, talla, pieza e identificador. Se imprimen debajo del molde en una capa separada, reservan espacio y pueden aumentar las mesas. Mantén cada etiqueta junto a su pieza durante el corte.
 
 Pulsa **Revisar datos y distribución**, comprueba las advertencias, marca la confirmación y genera. La revisión no crea uniformes temporales. Al generar se adapta el arte y se comprueban textos y etiquetas. Cualquier cambio invalida la aprobación. Los resultados anteriores no se actualizan automáticamente.
 
@@ -117,7 +121,7 @@ Guarda desde **Archivo → Guardar como** en Illustrator. El pedido incluye dato
 - 30 uniformes por pedido; tabla de 100 filas y lista de 50 000 caracteres.
 - Hasta 20 mesas por pedido; áreas de hasta 5000 mm por lado, sujetas a cabida en el lienzo admitido.
 - Una talla por fila para todo el conjunto; sin tallas independientes entre prendas ni modelos autónomos de solo pantalón.
-- Nombre y dorsal variables en espalda; no se reemplazan automáticamente en pantalones.
+- Nombre y número de espalda variables. El número de pantalón se rellena cuando se vincula un texto editable dentro del grupo de una de sus piezas.
 - Instalación actual de desarrollo. Licencias, instalador comercial, OCR y otras plataformas pendientes.
 
 Comprueba el resultado físico con moldes e impresora reales antes de producir un lote. Las pruebas de código no certifican confección, sangrado ni configuración del RIP.

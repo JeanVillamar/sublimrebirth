@@ -20,8 +20,8 @@
   <div id="hint-design" class="help-copy" hidden>Con la flecha negra, selecciona el grupo completo de la pieza o un rectángulo cerrado que sea el diseño completo. Pulsa Asignar selección en la fila de la pieza.</div>
  </div><div id="sections"></div><details id="optionalPieces" class="replacement"><summary>Opcionales: tira y pantalones</summary><div id="optionalSections"></div></details></section>
  <section><div class="help-anchor help-heading"><h2>Vincula los textos</h2>
-  <button id="help-text" class="help-button" type="button" aria-label="Ayuda: vincular nombre y dorsal" aria-describedby="hint-text" aria-controls="hint-text" aria-expanded="false">?</button>
-  <div id="hint-text" class="help-copy" hidden>Selecciona cada texto editable en Illustrator y pulsa Asignar selección en su fila. Las letras convertidas en trazados no son texto editable.</div>
+  <button id="help-text" class="help-button" type="button" aria-label="Ayuda: vincular nombre y número de espalda" aria-describedby="hint-text" aria-controls="hint-text" aria-expanded="false">?</button>
+  <div id="hint-text" class="help-copy" hidden>Selecciona cada texto editable en Illustrator y pulsa Asignar selección en su fila. Para añadir el número al pantalón, selecciona un texto de punto dentro del grupo de la pieza asignada. El número del pantalón es opcional.</div>
  </div><div id="fields"></div></section>
  <section class="actions"><button id="validate" class="primary">Revisar plantilla</button><button id="save">Guardar copia de plantilla…</button><button id="open" class="link">Abrir una plantilla…</button></section>
  <details class="replacement"><summary>Conservar tamaño de logos y textos</summary><p class="hint">Selecciona un logo o texto de la pieza para mantener su tamaño entre tallas.</p><p id="adaptationState" class="hint">Sin objetos con tamaño protegido.</p><div class="adaptation-actions"><button id="protect">Conservar tamaño</button><button id="unprotect" class="link">Escalar con la talla</button></div></details>
@@ -29,27 +29,43 @@
  <div id="module-label" class="module" hidden>
  <section><div class="help-anchor help-heading"><h2>Etiqueta integrada en el frente · opcional</h2>
   <button id="help-logo" class="help-button" type="button" aria-label="Ayuda: elegir el logo de la etiqueta integrada" aria-describedby="hint-logo" aria-controls="hint-logo" aria-expanded="false">?</button>
-  <div id="hint-logo" class="help-copy" hidden>Cargar PNG… incrusta un PNG local; mejor si tiene fondo transparente. Para usar arte de Illustrator, selecciona un logo independiente con imágenes incrustadas y textos trazados, y pulsa Asignar selección.</div>
+  <div id="hint-logo" class="help-copy" hidden>Cargar PNG… incrusta un PNG local. También puedes vincular un logo independiente de Illustrator. Para usar un texto de talla propio, coloca un texto de punto editable junto al logo, selecciónalo y pulsa Asignar selección en su fila. Cada camiseta toma su talla y mantiene el estilo y la posición del texto respecto del logo.</div>
  </div><div id="garmentLabel"></div><button id="importLogo" type="button">Cargar PNG…</button></section>
  <section class="label-editor"><div class="help-anchor help-heading"><h2>Diseño de la etiqueta</h2>
   <button id="help-labelDesign" class="help-button" type="button" aria-label="Ayuda: configurar la etiqueta integrada" aria-describedby="hint-labelDesign" aria-controls="hint-labelDesign" aria-expanded="false">?</button>
-  <div id="hint-labelDesign" class="help-copy" hidden>Sin personalizar se conserva la apariencia original. Aplica el diseño a la plantilla maestra y guarda el archivo AI para conservarlo. Sin logo vinculado no se imprime la etiqueta integrada.</div>
+  <div id="hint-labelDesign" class="help-copy" hidden>El texto vinculado desde la mesa tiene prioridad sobre la fuente, el color de texto y la distribución de este editor. Guarda la plantilla AI para conservar los vínculos y el diseño aplicado. Sin logo vinculado no se imprime la etiqueta integrada.</div>
  </div>
  <p id="labelDesignStatus" class="hint" role="status">Consultando la plantilla…</p>
  <div class="label-fields">
   <label for="labelLayout">Distribución<select id="labelLayout" aria-describedby="labelDesignStatus"><option value="">Elige una distribución</option><option value="talla">Logo + TALLA S</option><option value="size">Logo + S</option></select></label>
   <label for="labelBackground">Fondo<select id="labelBackground"><option value="solid">Sólido</option><option value="transparent">Transparente</option></select></label>
-  <label for="labelBackgroundColor">Color del fondo<input id="labelBackgroundColor" type="text" value="#FFFFFF" autocomplete="off" spellcheck="false" maxlength="7" aria-describedby="labelColorHint"></label>
-  <label for="labelTextColor">Color del texto<input id="labelTextColor" type="text" value="#000000" autocomplete="off" spellcheck="false" maxlength="7" aria-describedby="labelColorHint"></label>
   <label for="labelFontFamily">Familia instalada<select id="labelFontFamily"></select></label>
   <label for="labelFontStyle">Estilo de fuente<select id="labelFontStyle" aria-describedby="labelDesignStatus"></select></label>
  </div>
- <p id="labelColorHint" class="hint">Colores en HEX, por ejemplo #FFFFFF. El color del fondo solo se usa con fondo sólido.</p>
  <p class="hint">Esquemas con talla S. No muestran el logo real ni la tipografía de Illustrator.</p>
  <div class="label-samples">
   <div class="label-sample" aria-hidden="true"><div id="labelSampleTalla" class="label-sample-content"><span>Logo</span><strong>TALLA S</strong></div></div>
   <div class="label-sample" aria-hidden="true"><div id="labelSampleSize" class="label-sample-content"><span>Logo</span><strong>S</strong></div></div>
  </div>
+ <p id="labelColorHint" class="hint">Elige el tono en la barra y ajusta el color en el recuadro. Los cambios se ven en las muestras de arriba.</p>
+ <details class="label-color"><summary><span id="labelBackgroundColor-sample" class="label-color-sample" aria-hidden="true"></span>Color del fondo</summary>
+  <div id="labelBackgroundColor-plane" class="label-color-plane" aria-hidden="true"><span id="labelBackgroundColor-marker" class="label-color-marker"></span></div>
+  <input id="labelBackgroundColor-hue" class="label-color-hue" type="range" min="0" max="359" value="0" aria-label="Tono del fondo" aria-describedby="labelColorHint">
+  <div id="labelBackgroundColor-presets" class="label-color-palette" role="group" aria-label="Paleta del fondo"></div>
+  <details class="label-color-advanced"><summary>Ajuste preciso</summary>
+   <div id="labelBackgroundColor-channels" class="label-color-channels" role="group" aria-label="Ajuste RGB del fondo"></div>
+   <label class="label-color-hex" for="labelBackgroundColor">HEX opcional<input id="labelBackgroundColor" type="text" value="#FFFFFF" autocomplete="off" spellcheck="false" maxlength="7"></label>
+  </details>
+ </details>
+ <details class="label-color"><summary><span id="labelTextColor-sample" class="label-color-sample" aria-hidden="true"></span>Color del texto</summary>
+  <div id="labelTextColor-plane" class="label-color-plane" aria-hidden="true"><span id="labelTextColor-marker" class="label-color-marker"></span></div>
+  <input id="labelTextColor-hue" class="label-color-hue" type="range" min="0" max="359" value="0" aria-label="Tono del texto" aria-describedby="labelColorHint">
+  <div id="labelTextColor-presets" class="label-color-palette" role="group" aria-label="Paleta del texto"></div>
+  <details class="label-color-advanced"><summary>Ajuste preciso</summary>
+   <div id="labelTextColor-channels" class="label-color-channels" role="group" aria-label="Ajuste RGB del texto"></div>
+   <label class="label-color-hex" for="labelTextColor">HEX opcional<input id="labelTextColor" type="text" value="#000000" autocomplete="off" spellcheck="false" maxlength="7"></label>
+  </details>
+ </details>
  <div class="actions"><button id="applyLabelDesign" type="button" class="primary" disabled>Aplicar a la plantilla</button><button id="labelLivePreview" type="button" class="link">Ir a Vista previa</button></div>
  <div id="labelDesignMessage" role="status"></div>
  </section>
@@ -64,7 +80,7 @@
  <section><div class="help-anchor help-heading"><h2>Jugadores del pedido</h2>
   <button id="help-csv" class="help-button" type="button" aria-label="Ayuda: importar y editar un CSV" aria-describedby="hint-csv" aria-controls="hint-csv" aria-expanded="false">?</button>
   <div id="hint-csv" class="help-copy" hidden>Usa UTF-8 y coma como separador. Encabezados: nombre,numero,talla,cantidad. Puedes corregir filas en la tabla sin cambiar el CSV original.</div>
- </div><div class="order-source"><button id="addPlayer" class="primary">Añadir jugador</button><button id="loadCsv">Cargar lista CSV…</button><button id="restoreJob" class="link">Retomar pedido…</button></div><p id="csvName" class="hint">Añade jugadores o carga un CSV.</p><div id="csvErrors" role="status"></div><div class="table-wrap"><table id="orderTable"><thead><tr><th>Nombre</th><th>Dorsal</th><th>Talla</th><th>Cant.</th><th><span class="sr-only">Eliminar</span></th></tr></thead><tbody></tbody></table></div><div id="orderWarnings" class="hint"></div>
+ </div><div class="order-source"><button id="addPlayer" class="primary">Añadir jugador</button><button id="loadCsv">Cargar lista CSV…</button><button id="restoreJob" class="link">Retomar pedido…</button></div><p id="csvName" class="hint">Añade jugadores o carga un CSV.</p><div id="csvErrors" role="status"></div><div class="table-wrap"><table id="orderTable"><thead><tr><th>Nombre</th><th>Número de espalda</th><th>Talla</th><th>Cant.</th><th><span class="sr-only">Eliminar</span></th></tr></thead><tbody></tbody></table></div><div id="orderWarnings" class="hint"></div>
  <details id="replacementPanel" class="replacement"><summary>Reponer piezas</summary><label class="check"><input id="replaceEnabled" type="checkbox">Generar solo una reposición</label><div class="replacement-fields"><label for="replaceUnit">Uniforme<select id="replaceUnit"><option value="">Elige un uniforme de la lista</option></select></label><label for="replaceRole">Piezas<select id="replaceRole"><option value="all">Uniforme completo</option><option value="front">Frente</option><option value="back">Espalda</option><option value="sleeves">Ambas mangas</option><option value="sleeveLeft">Manga izquierda</option><option value="sleeveRight">Manga derecha</option><option value="strip">Tira</option><option value="pants">Ambos pantalones</option><option value="pantsLeft">Pantalón izquierdo</option><option value="pantsRight">Pantalón derecho</option></select></label></div><p class="hint">Elige un uniforme y las piezas que necesitas reponer.</p></details>
  <div class="settings"><label>Ancho útil (mm)<input id="widthMm" type="text" inputmode="decimal" autocomplete="off" value="1200"></label><label>Largo por tramo (mm)<input id="heightMm" type="text" inputmode="decimal" autocomplete="off" value="1200"></label><label>Margen (mm)<input id="marginMm" type="text" inputmode="decimal" autocomplete="off" value="10"></label><label>Separación (mm)<input id="gapMm" type="text" inputmode="decimal" autocomplete="off" value="8"></label><div class="help-anchor distribution"><label for="mode">Distribución</label><select id="mode"><option value="fast">Rápido</option><option id="modeMaterial" value="material" selected>Ahorro de material</option><option value="player">Ordenado por jugador</option><option value="section">Por tipo de pieza</option></select>
   <button id="help-distribution" class="help-button" type="button" aria-label="Ayuda: medidas y distribución" aria-describedby="hint-distribution" aria-controls="hint-distribution" aria-expanded="false">?</button>
@@ -73,7 +89,7 @@
  <div class="preferences"><p id="preferencesStatus" class="hint" role="status">Los ajustes se recordarán automáticamente en este equipo.</p><button id="resetSettings" type="button" class="link">Restablecer valores</button></div>
  <div class="label-options help-anchor"><label class="check"><input id="labelsEnabled" type="checkbox">Añadir etiquetas de identificación</label><label class="label-size" for="labelFontPt">Tamaño <select id="labelFontPt"><option value="8">8 pt · 2,8 mm</option><option value="10">10 pt · 3,5 mm</option><option value="12">12 pt · 4,2 mm</option></select></label>
   <button id="help-labels" class="help-button" type="button" aria-label="Ayuda: etiquetas de identificación para el corte" aria-describedby="hint-labels" aria-controls="hint-labels" aria-expanded="false">?</button>
-  <div id="hint-labels" class="help-copy" hidden>Son independientes de la etiqueta integrada. Identifican jugador, dorsal, talla y pieza con un código único. Se imprimen debajo del molde en una capa separada y pueden requerir más mesas. Mantén cada etiqueta junto a su pieza al cortar. Para comprobar la lectura (12 pt es más grande), imprime una prueba a escala 1:1.</div>
+  <div id="hint-labels" class="help-copy" hidden>Son independientes de la etiqueta integrada. Identifican al jugador, el número de espalda, la talla y la pieza con un código único. Se imprimen debajo del molde en una capa separada y pueden requerir más mesas. Mantén cada etiqueta junto a su pieza al cortar. Para comprobar la lectura (12 pt es más grande), imprime una prueba a escala 1:1.</div>
  </div>
  <p class="hint">Hasta 30 uniformes por pedido, según el espacio disponible.</p><div id="orderSummary" role="status"></div><div id="batchControls" class="settings" hidden><label>Lote para generar<select id="orderBatch"></select></label></div><p id="orderGarmentLabel" role="status" class="hint"></p><div id="preflight" role="status" class="hint">Revisa el pedido antes de generar.</div><label class="check"><input id="confirmOrder" type="checkbox">Confirmo los datos y las advertencias.</label><div class="actions"><button id="reviewOrder">Revisar datos y distribución</button><button id="generateOrder" class="primary" disabled>Generar uniformes con diseño</button><button id="returnFromOrder" hidden>Volver a plantilla</button></div></section>
  </div>
