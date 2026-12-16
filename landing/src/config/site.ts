@@ -203,7 +203,7 @@ export const pricing = {
       soon: ['Más cupo en las funciones con IA', 'Acceso anticipado a la versión para CorelDRAW'],
     },
   ] satisfies Plan[],
-  comparisonNote: 'En los planes de pago generas uniformes sin límite: pagas por computadora, no por pedido. Las funciones con IA que vienen en camino tendrán un cupo al mes.',
+  comparisonNote: 'En los planes de pago no hay límite diario de generaciones, con hasta 30 uniformes por pedido: pagas por computadora, no por pedido. Las funciones con IA que vienen en camino tendrán un cupo al mes.',
   /** Side-by-side table. Columns: free, then `plans` in order. `true` = included, `null` = not included. */
   comparison: [
     { label: 'Computadoras', values: ['1', '1', '3', '4 o más'] },

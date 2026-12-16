@@ -55,3 +55,19 @@ Out of scope: prices, legal text, Polar mode, pushing, PR, and uploading `landin
 - Check: `npm run build` in Docker, 0 errors and 0 warnings, 8 pages; visual review at 1440x900 and 390x844, no horizontal overflow.
 - Redirects http to https and www to apex verified (301). The www rule still dropped the query string when checked.
 - Pending (owner): confirm the plan split and AI quotas, upload the new zip to Cloudflare.
+
+## Follow-up: essential features and new captures (2026-12-16)
+
+Why: the panel gained features (merged to main in PR #10) and the landing did not mention size preview, scaling rules,
+piece replacement, pants or order recovery. Owner approved the proposal, including publishing the installer on srv01.
+TDD: not applicable to the landing (see Constraints). Check: `npm run build` in Docker plus visual review.
+Delivery: same branch and PR #9. The source `.rar` files stay out of Git.
+
+- [ ] T6 (inline, operations only): publish installer "Texto-y-Escala" on srv01, keeping previous entries.
+- [x] T7 (delegated: 2+ files): orders capture as main image, "Lo que hace por ti" section, shorter label section, FAQ on the 30-uniform limit.
+- [x] T8 (inline): visual review on desktop and mobile.
+- T7/T8 evidence: `npm run build` in Docker, 0 errors, 0 warnings, 8 pages. Reviewed in ego lite at 1440, 768 and 390 px:
+  no horizontal overflow, no broken images, the three lightboxes open. Fixed in review: overlapping two-line titles, empty
+  column in the label section, zoom badge covering the panel.
+- T6 pending: zip ready (sha256 bb56c0dd86e856d415e29e87e67e057b7f96a3a7a7461dc3740211e12d9f469e, exe sha256
+  3a08b81a0eea41fb3df77715541e84dbd4c7ce5f9276079fb814ce20cb9a6cd2); srv01 rejected the SSH key on 2026-12-16, nothing changed there.
