@@ -48,6 +48,7 @@
  var license=window.SFLicenseUI&&window.SFLicense&&window.SFLicenseConfig?window.SFLicenseUI.create({document:document,window:window,license:window.SFLicense,config:window.SFLicenseConfig,showModule:function(){showModule('license');},onStatus:updateLicenseNavigation}):null;
  function notice(id,message,kind,title){var node=el(id);if(!message){node.textContent='';node.className='';return;}kind=kind||'info';node.className='notice '+kind;node.textContent=(title||{info:'Información',success:'Correcto',warning:'Atención',error:'Error'}[kind])+'\n'+message;}
  function feedback(message,kind,upsell){el('feedbackPlans').hidden=!upsell;kind=typeof kind==='boolean'?(kind?'error':'info'):kind;
+  if(adaptationAction(activeAction)){notice('adaptationMessage',message,kind);el('feedback').hidden=activeModule==='template';if(activeModule!=='template')notice('feedback',message,kind);return;}
   if(labelAction(activeAction)){notice('labelDesignMessage',message,kind);el('feedback').hidden=activeModule==='label';if(activeModule!=='label')notice('feedback',message,kind);return;}
   var shortSuccess={useModel:'Modelo aplicado. Guarda tu AI para conservarlo.',saveModel:'Modelo guardado y aplicado.',captureModel:'Contorno registrado.'};if(kind==='success'&&shortSuccess[activeAction])message=shortSuccess[activeAction];notice('feedback',message,kind);
   var inlineVisible=activeRole&&activeModule===(activeRole==='garmentLogo'||activeRole==='garmentSize'?'label':'template');
@@ -190,6 +191,7 @@
   el('labelBackgroundColor').value=design.backgroundColor||'#FFFFFF';
   el('labelTextColor').value=design.textColor||'#000000';
  }
+ function adaptationAction(action){return action==='protect'||action==='unprotect'||action==='clearAdaptation'||action==='clearAllAdaptation';}
  function labelAction(action){return action==='labelDesignStatus'||action==='applyLabelDesign';}
  function requestLabelStatus(){
   if(activeModule!=='label'||licenseLocked)return;
@@ -304,7 +306,7 @@
  }
  function update(state){
   el('document').textContent=state.document||'Abre un archivo AI para comenzar';
-  el('adaptationState').textContent=state.fixedCount?state.fixedCount+' objetos conservan su tamaño original.':'Sin objetos con tamaño protegido.';
+  el('adaptationState').textContent=(state.fixedCount||0)+' con tamaño fijo · '+(state.scaledCount||0)+' registrados para escalar';
   sections.concat(fields,garmentLabel).forEach(function(item){el('message-'+item[0]).textContent='';el('message-'+item[0]).className='';var b=state.bindings&&state.bindings[item[0]],node=el('state-'+item[0]);node.className='state '+(!b||!b.count?'pending':b.count===1?'bound':'duplicate');node.textContent=!b||!b.count?'Sin asignar':(b.count>1?'Vínculo duplicado. Reasigna.':'Asignado · '+b.widthMm+' × '+b.heightMm+' mm');node.title=b&&b.count===1?b.label||'':'';});
   updateGarmentLabel(state.garmentLabel);
  }
@@ -326,10 +328,11 @@
   toHost('');
   function toHost(refundId){
   if(action==='saveModel'||action==='useModel'||action==='defaultModel'||action==='importModel')invalidate();
-  if(action==='loadCsv'||action==='restoreJob'||action==='open'||action==='assign'||action==='clear'||action==='preview'||action==='protect'||action==='unprotect')invalidate();
+  if(action==='loadCsv'||action==='restoreJob'||action==='open'||action==='assign'||action==='clear'||action==='preview'||adaptationAction(action))invalidate();
   if(action==='reviewOrder'){reviewed=false;el('batchControls').hidden=true;el('orderSummary').textContent='';notice('preflight','Comprobando datos, recursos y distribución…','info','Revisión en curso');feedback('Revisando datos y distribución, sin generar uniformes.',false);}
   if(action==='loadCsv'){el('replaceEnabled').checked=false;el('replaceUnit').value='';}
   if(action==='generateOrder'){reviewed=false;el('confirmOrder').checked=false;notice('preflight','Adaptando las piezas y comprobando textos y etiquetas. Espera a que Illustrator termine.','info','Generación en curso');feedback('Generando las piezas con el diseño. Espera a que Illustrator termine; el proceso puede tardar varios minutos.',false);}
+  if(adaptationAction(action))feedback(action==='clearAdaptation'||action==='clearAllAdaptation'?'Quitando reglas de tamaño de la plantilla…':'Registrando la regla de tamaño en la plantilla…','info');
   if(action==='applyLabelDesign')feedback('Aplicando el diseño a la plantilla…','info');
   busy=true;controls();var token=++requestId,startRevision=revision;
   var shortRequest=action==='status'||action==='validate'||action==='select'||action==='reviewOrder'||action==='orderStatus'||action==='labelDesignStatus';
@@ -395,7 +398,7 @@
  el('importLogo').onclick=function(){call('importLogo','garmentLogo');};
  el('feedbackPlans').onclick=function(){if(license)license.openPlans();};
  ['validate','save','open'].forEach(function(id){el(id).onclick=el('free-'+id).onclick=function(){call(id);};});
- ['protect','unprotect'].forEach(function(id){el(id).onclick=function(){call(id);};});
+ ['protect','unprotect','clearAdaptation','clearAllAdaptation'].forEach(function(id){el(id).onclick=function(){call(id);};});
  el('preview').onclick=function(){call('preview',el('size').value);};el('return').onclick=function(){call('return');};
  el('addPlayer').onclick=function(){if(busy)return;if(!orderSizes.length){pendingAdd=true;call('orderStatus');}else addPlayer();};
  el('loadCsv').onclick=function(){call('loadCsv');};el('reviewOrder').onclick=function(){call('reviewOrder');};

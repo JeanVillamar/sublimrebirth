@@ -2,25 +2,106 @@
 var SFPreview=(function(){
  var PT=72/25.4;
  function bounds(p,useVisible){var b=useVisible?p.visibleBounds:p.geometricBounds;return [b[0],b[1],b[2],b[3]];}
- // Los límites geométricos de un grupo incluyen arte oculto fuera de su máscara.
- function artBounds(p,useVisible){
-  if(p.typename!=='GroupItem')return useVisible?bounds(p,true):bounds(p);
-  var children=p.pageItems,i,child;
-  if(p.clipped){
-   for(i=0;i<children.length;i++){child=children[i];if(child.parent!==p)continue;
-    if(child.typename==='PathItem'&&child.clipping)return bounds(child);
-    if(child.typename==='CompoundPathItem')for(var ci=0;ci<child.pathItems.length;ci++)if(child.pathItems[ci].clipping)return bounds(child);
+ function clippingPath(group){
+  var children=group.pageItems;
+  for(var i=0;i<children.length;i++){
+   var child=children[i];if(child.parent!==group)continue;
+   if(child.typename==='PathItem'&&child.clipping)return {item:child,path:child};
+   if(child.typename==='CompoundPathItem'){
+    for(var j=0;j<child.pathItems.length;j++)if(child.pathItems[j].clipping)return {item:child,path:child.pathItems[j]};
    }
-   throw new Error('El grupo de diseño tiene una máscara de recorte que no se pudo identificar. Revisa su estructura en Capas.');
   }
-  var combined=null;for(i=0;i<children.length;i++){child=children[i];if(child.parent!==p||child.hidden||child.guides)continue;var b=artBounds(child,useVisible);if(!combined)combined=b;else{combined[0]=Math.min(combined[0],b[0]);combined[1]=Math.max(combined[1],b[1]);combined[2]=Math.max(combined[2],b[2]);combined[3]=Math.min(combined[3],b[3]);}}
-  if(!combined)throw new Error('El grupo de diseño no contiene arte visible.');return combined;
+  throw new Error('El grupo de diseño tiene una máscara de recorte que no se pudo identificar. Revisa su estructura en Capas.');
  }
+ function intersection(a,b){
+  var left=Math.max(a[0],b[0]),top=Math.min(a[1],b[1]),right=Math.min(a[2],b[2]),bottom=Math.max(a[3],b[3]);
+  return left<=right&&bottom<=top?[left,top,right,bottom]:null;
+ }
+ // Use the mask for piece coverage. For an adapted object, measure the artwork within it.
+ function artBounds(p,useVisible,measureArtwork,limit){
+  if(p.typename!=='GroupItem'){
+   var own=bounds(p,useVisible);
+   return limit?intersection(own,limit):own;
+  }
+  var clip=p.clipped?clippingPath(p):null;
+  if(clip){
+   var mask=bounds(clip.item);
+   if(limit)mask=intersection(mask,limit);
+   if(!mask||!measureArtwork||clip.path.filled||clip.path.stroked)return mask;
+   limit=mask;
+  }
+  var combined=null,children=p.pageItems;
+  for(var i=0;i<children.length;i++){
+   var child=children[i];
+   if(child.parent!==p||child.hidden||child.guides||(clip&&child===clip.item))continue;
+   var b=artBounds(child,useVisible,measureArtwork,limit);
+   if(!b)continue;
+   if(!combined)combined=b;
+   else combined=[Math.min(combined[0],b[0]),Math.max(combined[1],b[1]),Math.max(combined[2],b[2]),Math.min(combined[3],b[3])];
+  }
+  if(!combined&&!measureArtwork)throw new Error('El grupo de diseño no contiene arte visible.');
+  return combined;
+ }
+ function adaptationBounds(item){return artBounds(item,false,true)||bounds(item);}
  function logoBounds(p){return artBounds(p,true);}
  function stripTags(p){try{p.tags.getByName('SUBLIFLOW_BINDING_V1').remove();}catch(e){}if(p.typename==='GroupItem')for(var i=0;i<p.pageItems.length;i++)stripTags(p.pageItems[i]);}
- function fixed(p){try{return p.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed';}catch(e){return false;}}
+ function adaptation(p){try{return p.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value;}catch(e){return '';}}
  function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
- function protectedItems(group,result){if(group.typename!=='GroupItem')return;for(var q=0;q<group.pageItems.length;q++){var p=group.pageItems[q];if(p.parent!==group)continue;if(fixed(p))result.push(p);else if(p.typename==='GroupItem')protectedItems(p,result);}}
+ function adaptedItems(group,result){if(group.typename!=='GroupItem')return;for(var q=0;q<group.pageItems.length;q++){var p=group.pageItems[q];if(p.parent!==group)continue;var policy=adaptation(p);if(policy==='fixed'||policy==='scale')result.push(p);else if(p.typename==='GroupItem')adaptedItems(p,result);}}
+ function artworkDescription(item,root){
+  var names={TextFrame:'Texto',PathItem:'Trazado',CompoundPathItem:'Trazado compuesto',GroupItem:'Grupo',RasterItem:'Imagen',PlacedItem:'Archivo colocado'};
+  var description=names[item.typename]||'Objeto';
+  if(item.typename==='TextFrame'&&item.contents)
+   description+=' «'+item.contents.replace(/\s+/g,' ').slice(0,60)+'»';
+  if(item.name)description+=' ('+item.name+')';
+  var groups=[],parent=item.parent;
+  while(parent&&parent!==root&&parent.typename==='GroupItem'){
+   if(parent.name)groups.unshift(parent.name);
+   parent=parent.parent;
+  }
+  var siblings=item.parent&&item.parent.pageItems,position=0;
+  for(var i=0;siblings&&i<siblings.length;i++){
+   if(siblings[i].parent!==item.parent)continue;
+   position++;
+   if(siblings[i]===item){description+=' · objeto '+position+' del grupo';break;}
+  }
+  if(groups.length)description+=' en '+groups.join(' > ');
+  return description;
+ }
+ function resizeArtwork(item,scale){
+  var resizeScale=scale,extra=1;
+  if(item.typename==='TextFrame'&&scale>1){
+   // Illustrator silently leaves point text small if resize would exceed its font-size limit.
+   var attrs=item.textRange.characterAttributes,size=attrs.size,pointLimit=1295;
+   if(size*scale>pointLimit){resizeScale=pointLimit/size;extra=scale/resizeScale;}
+  }
+  item.resize(resizeScale*100,resizeScale*100,true,true,true,true,scale*100,Transformation.CENTER);
+  if(extra>1){
+   attrs=item.textRange.characterAttributes;
+   attrs.horizontalScale=(attrs.horizontalScale||100)*extra;
+   attrs.verticalScale=(attrs.verticalScale||100)*extra;
+  }
+ }
+ function extractArtwork(item,destination,root,sourceBounds,role,description){
+  var b=adaptationBounds(item),parent=item.parent,policy=adaptation(item);
+  if(role==='pantsNumber'){
+   for(var ancestor=parent;!policy&&ancestor;ancestor=ancestor.parent){
+    policy=adaptation(ancestor);
+    if(ancestor===root)break;
+   }
+   if(policy==='fixed'&&!adaptation(item)){
+    var tag=item.tags.add();tag.name='SUBLIFLOW_ADAPTATION_V1';tag.value='fixed';
+   }
+  }
+  var value={item:item,role:role,fixed:policy==='fixed',description:description||artworkDescription(item,root),
+   fx:((b[0]+b[2])/2-sourceBounds[0])/(sourceBounds[2]-sourceBounds[0]),
+   fy:(sourceBounds[1]-b[1])/(sourceBounds[1]-sourceBounds[3])};
+  item.move(destination,ElementPlacement.PLACEATEND);
+  while(parent&&parent!==root&&parent.typename==='GroupItem'&&!parent.pageItems.length){
+   var next=parent.parent;parent.remove();parent=next;
+  }
+  return value;
+ }
  function render(source,registry,boardEngine,sizeCodes,getBindings,options){
   options=options||{};var selected=[],i,j,k,doc=null,report={schemaVersion:1,source:source.name,previewOnly:true,pieces:[],warnings:['El diseño de origen puede contener recortes o raster: revisar cobertura y posición antes de producir.']};
   var roles=[['FRENTE','front'],['ESPALDA','back'],['MANGA','sleeveLeft'],['MANGA','sleeveRight'],['TIRA','strip']];
@@ -90,33 +171,29 @@ var SFPreview=(function(){
       candidates.push(name);candidates.push(number);
       variableRoles.push('name','number');
      }else if((role==='pantsLeft'||role==='pantsRight')&&pantsNumbers.length===1&&inside(pantsNumbers[0],original)){
-      candidates.push(fieldOf(art,'pantsNumber'));
-      variableRoles.push('pantsNumber');
+      // Extract the field before collecting tagged groups, which may become empty.
+      variable.push(extractArtwork(fieldOf(art,'pantsNumber'),group,art,sb,'pantsNumber'));
      }
-     var protectedList=[];protectedItems(art,protectedList);
+     var protectedList=[],protectedCount=0;adaptedItems(art,protectedList);
+     for(k=0;k<protectedList.length;k++)if(adaptation(protectedList[k])==='fixed')protectedCount++;
      for(k=0;k<protectedList.length;k++){var unique=true;for(var ci=0;ci<candidates.length;ci++)if(candidates[ci]===protectedList[k])unique=false;if(unique)candidates.push(protectedList[k]);}
      // Extraer antes de escalar el fondo conserva la escala de logos y textos protegidos.
-     for(k=0;k<candidates.length;k++){
-      var f=candidates[k],fb=bounds(f),former=f.parent;
-      variable.push({item:f,role:variableRoles[k]||null,fixed:fixed(f),fx:((fb[0]+fb[2])/2-sb[0])/sw,fy:(sb[1]-fb[1])/sh});
-      f.move(group,ElementPlacement.PLACEATEND);
-      if(variableRoles[k]==='pantsNumber')while(former!==art&&former.typename==='GroupItem'&&!former.pageItems.length){
-       var parent=former.parent;former.remove();former=parent;
-      }
-     }
+     var descriptions=[];
+     for(k=0;k<candidates.length;k++)descriptions.push(artworkDescription(candidates[k],art));
+     for(k=0;k<candidates.length;k++)variable.push(extractArtwork(candidates[k],group,art,sb,variableRoles[k]||null,descriptions[k]));
      var scale=Math.max(w/sw,h/sh)*1.08;
-     var numberOnly=variableRoles[0]==='pantsNumber'&&!art.pageItems.length;
-     if(numberOnly)art.remove();
+     var noBackground=variable.length>0&&art.typename==='GroupItem'&&!art.pageItems.length;
+     if(noBackground)art.remove();
      else{
       art.resize(scale*100,scale*100,true,true,true,true,scale*100,Transformation.CENTER);app.redraw();
       var scaled=artBounds(art);art.translate(w/2-(scaled[0]+scaled[2])/2,-h/2-(scaled[1]+scaled[3])/2);app.redraw();
      }
      for(k=0;k<variable.length;k++){
-      var v=variable[k],s=v.fixed?1:Math.min(w/sw,h/sh);v.item.resize(s*100,s*100,true,true,true,true,s*100,Transformation.CENTER);
-      var fb=bounds(v.item);v.item.translate(w*v.fx-(fb[0]+fb[2])/2,-h*v.fy-fb[1]);
-      var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
+      var v=variable[k],s=v.fixed?1:Math.min(w/sw,h/sh);resizeArtwork(v.item,s);
+      var fb=adaptationBounds(v.item);v.item.translate(w*v.fx-(fb[0]+fb[2])/2,-h*v.fy-fb[1]);
+      var vb=adaptationBounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error('Talla '+selected[i].size+' · '+({front:'Frente',back:'Espalda',sleeveLeft:'Manga izquierda',sleeveRight:'Manga derecha',strip:'Tira',pantsLeft:'Pantalón izquierdo',pantsRight:'Pantalón derecho'}[role]||role)+' · '+v.description+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
      }
-     if(!numberOnly)stripTags(art);
+     if(!noBackground)stripTags(art);
      for(k=0;k<variable.length;k++){stripTags(variable[k].item);if(variable[k].role){var fieldTag=variable[k].item.tags.add();fieldTag.name='SUBLIFLOW_VARIABLE_V1';fieldTag.value=variable[k].role;}variable[k].item.zOrder(ZOrderMethod.BRINGTOFRONT);}
      if(role==='front'&&garmentLabel)garmentLabel.draw(doc,layer,group,mask,garmentLogos[0],selected[i].size,stripTags,customLabel,logoBounds,garmentSizes[0]);
      mask.zOrder(ZOrderMethod.BRINGTOFRONT);mask.clipping=true;group.clipped=true;
@@ -125,7 +202,7 @@ var SFPreview=(function(){
      if(Math.abs(template.rotation)%180===90){var temp=expectedW;expectedW=expectedH;expectedH=temp;}
      if(Math.abs((actual[2]-actual[0])-expectedW)>0.04||Math.abs((actual[1]-actual[3])-expectedH)>0.04)throw new Error('Cambió el tamaño del molde '+role);
      if(actual[0]<ab[0]+29.9*PT||actual[2]>ab[2]-29.9*PT||actual[1]>ab[1]-89.9*PT||actual[3]<ab[3]+24.9*PT)throw new Error('La pieza '+role+' quedó fuera de la mesa.');
-     report.pieces.push({size:selected[i].size,role:role,widthPt:actual[2]-actual[0],heightPt:actual[1]-actual[3],artScale:scale,protectedCount:protectedList.length,name:role==='back'?variable[0].item.contents:null,number:role==='back'?variable[1].item.contents:null});
+     report.pieces.push({size:selected[i].size,role:role,widthPt:actual[2]-actual[0],heightPt:actual[1]-actual[3],artScale:scale,protectedCount:protectedCount,name:role==='back'?variable[0].item.contents:null,number:role==='back'?variable[1].item.contents:null});
     }
    }
    doc.artboards.setActiveArtboardIndex(0);doc.activate();app.redraw();

@@ -477,3 +477,20 @@ test('editar abre el modelo guardado y permite seleccionar, quitar y guardar pie
  const block=p.ids.modelDraft.children[0],pieceRow=block.children[1];pieceRow.children[0].onclick();assert.equal(p.ids.modelSize.value,'08');assert.equal(p.ids.modelKey.value,'PANTALON_IZQ');assert.equal(p.ids.modelRotation.value,'90');pieceRow.children[1].onclick();assert.match(p.requests.at(-1).code,/removeModelPiece/);assert.match(p.requests.at(-1).code,/08/);p.reply({ok:true,modelDraft:{name:draft.name,sizes:[{size:'08',pieces:[]}]},modelDraftUpdating:true});
  p.ids.modelName.value='Nombre actualizado';p.ids.saveModel.onclick();assert.match(p.requests.at(-1).code,/Nombre actualizado/);p.reply({ok:true,modelDraft:null,savedModelId:'modelo-1.json',models:[{id:'modelo-1.json',name:'Nombre actualizado',sizes:1}]});assert.equal(p.ids.modelLibrary.value,'modelo-1.json');assert.equal(p.ids.saveModel.disabled,true);
 });
+test('scaling registration displays pending and result messages beside the controls',()=>{
+ const p=panel(),ids=p.ids;p.reply({ok:true});
+ ids.unprotect.onclick();
+ assert.match(ids.adaptationMessage.textContent,/Registrando/);
+ p.reply({ok:true,state:{document:'Example.ai',bindings:{},fixedCount:1,scaledCount:3},message:'3 objetos registrados para escalar con la talla.'});
+ assert.match(ids.adaptationMessage.textContent,/3 objetos registrados/);
+ assert.match(ids.adaptationState.textContent,/1 con tamaño fijo · 3 registrados para escalar/);
+ ids.clearAdaptation.onclick();
+ assert.match(p.requests.at(-1).code,/"clearAdaptation"/);
+ assert.match(ids.adaptationMessage.textContent,/Quitando reglas/);
+ p.reply({ok:true,state:{document:'Example.ai',bindings:{},fixedCount:0,scaledCount:3},message:'Se quitó 1 regla de tamaño.'});
+ assert.match(ids.adaptationMessage.textContent,/Se quitó 1 regla/);
+ ids.clearAllAdaptation.onclick();
+ assert.match(p.requests.at(-1).code,/"clearAllAdaptation"/);
+ p.reply({ok:true,state:{document:'Example.ai',bindings:{},fixedCount:0,scaledCount:0},message:'Se quitaron 3 reglas de tamaño.'});
+ assert.match(ids.adaptationState.textContent,/0 con tamaño fijo · 0 registrados para escalar/);
+});
