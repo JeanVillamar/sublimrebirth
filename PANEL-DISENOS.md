@@ -48,9 +48,9 @@ Vincula el nombre y el número de espalda como textos editables, dentro o fuera 
 
 **Mostrar** selecciona el objeto vinculado. **Quitar vínculo** conserva el arte. **Revisar plantilla** comprueba asignaciones. **Guardar copia de plantilla…** crea otro AI; también puedes guardar desde Illustrator.
 
-Selecciona un logo o texto y pulsa **Conservar tamaño** para mantener sus medidas al adaptar. **Escalar con la talla** retira la regla. No protejas a la vez un objeto y su grupo contenedor. Guarda la plantilla para conservar los vínculos y reglas.
+Selecciona uno o más escudos, logos o textos y pulsa **Conservar tamaño** para mantener sus medidas al adaptar. **Escalar con la talla** registra el escalado proporcional del objeto y conserva su posición relativa dentro de la pieza. No protejas a la vez un objeto y su grupo contenedor. Usa **Quitar reglas de la selección** para retirar las reglas propias de los objetos seleccionados, o **Quitar todas las reglas** para retirar las reglas de tamaño de la plantilla activa. El arte vuelve a adaptarse junto a su pieza o según la regla de un grupo contenedor, si la tiene. Guarda la plantilla para conservar los vínculos y reglas.
 
-Para adaptar el escudo a cada talla, colócalo dentro del grupo de la pieza vinculada. Si el escudo o su grupo tienen una regla de tamaño fijo, selecciónalos y pulsa **Escalar con la talla**. Comprueba tamaño y posición en dos tallas antes de generar el pedido.
+Para adaptar el escudo a cada talla, colócalo dentro del grupo de la pieza vinculada. Si el escudo o su grupo tienen una regla de tamaño fijo, selecciónalos y pulsa **Escalar con la talla**. Comprueba tamaño y posición en dos tallas antes de generar el pedido. Si algún objeto excede los límites de una pieza, el aviso indica la talla, la pieza y el objeto que debes buscar en Capas.
 
 ## Etiqueta
 
@@ -64,7 +64,7 @@ La etiqueta integrada, distinta de las etiquetas de identificación para el cort
 
 En **Diseño de la etiqueta**, elige **Logo + TALLA S** o **Logo + S**. Ambos sitúan el logo a la izquierda e imprimen la talla real, incluidos los ceros iniciales. Elige una familia y un estilo según las fuentes instaladas en Illustrator. El selector de colores está debajo de las muestras. Abre **Color del fondo** o **Color del texto** para usar la barra de tono, el recuadro de color o una muestra. **Ajuste preciso** incluye controles RGB y HEX. El color de fondo se aplica al modo sólido.
 
-Si usas **Texto de talla desde la mesa**, el panel reemplaza todo el contenido de ese texto por la talla y conserva el estilo y la posición relativa al logo. Para imprimir la palabra fija «TALLA» con otro estilo, conviértela en contornos y agrúpala con el logo. Vincula como talla solo el texto editable del valor.
+Si usas **Texto de talla desde la mesa**, la etiqueta conserva la tipografía del objeto vinculado. Si aplicas un diseño en el editor, sus opciones definen el orden del logo y la talla, el prefijo **TALLA** y los colores. Si dejas el diseño original, se conserva el color del texto y su posición relativa al logo en la mesa.
 
 Las dos muestras son esquemas: no muestran el arte del logo ni reproducen la tipografía nativa. Pulsa **Aplicar a la plantilla** para guardar los ajustes en el documento maestro y guarda el AI (o usa **Guardar copia de plantilla…** en **Plantilla**) para conservarlos en disco. Consultar o editar el borrador no cambia el AI; volver a abrir **Etiqueta** o pulsar **Actualizar** vuelve a consultar los ajustes aplicados. Si aplicas un cambio, vuelve a revisar el pedido antes de generar. Para ver la etiqueta real, usa **Ir a Vista previa** y luego **Aplicar diseño y previsualizar**.
 
@@ -121,7 +121,7 @@ Guarda desde **Archivo → Guardar como** en Illustrator. El pedido incluye dato
 - 30 uniformes por pedido; tabla de 100 filas y lista de 50 000 caracteres.
 - Hasta 20 mesas por pedido; áreas de hasta 5000 mm por lado, sujetas a cabida en el lienzo admitido.
 - Una talla por fila para todo el conjunto; sin tallas independientes entre prendas ni modelos autónomos de solo pantalón.
-- Nombre y número de espalda variables. El número de pantalón se rellena cuando se vincula un texto editable dentro del grupo de una de sus piezas.
+- Nombre y número de espalda variables. El número de pantalón se rellena cuando se vincula un texto de punto dentro del grupo de una de sus piezas. Si el texto está en un subgrupo con regla de tamaño, hereda esa regla.
 - Instalación actual de desarrollo. Licencias, instalador comercial, OCR y otras plataformas pendientes.
 
 Comprueba el resultado físico con moldes e impresora reales antes de producir un lote. Las pruebas de código no certifican confección, sangrado ni configuración del RIP.

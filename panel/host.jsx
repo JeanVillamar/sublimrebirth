@@ -146,12 +146,7 @@ var SFPanel=(function(){
   if(role==='pantsNumber'){
    var left=matches(d,'pantsLeft'),right=matches(d,'pantsRight');
    var piece=left.length===1&&inside(item,left[0])?left[0]:right.length===1&&inside(item,right[0])?right[0]:null;
-   if(piece){
-    for(var group=item.parent;group!==piece;group=group.parent){
-     if(tagValue(group,'SUBLIFLOW_ADAPTATION_V1')==='fixed')return 'Quita la protección del grupo del número de pantalón y protege el texto directamente.';
-    }
-    return '';
-   }
+   if(piece)return '';
    return 'Selecciona el texto dentro de un grupo ya asignado al pantalón izquierdo o derecho.';
   }
   var artwork=roles.slice(0,7).concat('garmentLogo');
@@ -168,13 +163,94 @@ var SFPanel=(function(){
   var problem;try{problem=garmentLogoProblem(d,logos[0]);}catch(e){problem='Reasigna un logo válido.';}
   return problem?{kind:'invalid',message:'Logo vinculado no válido. '+problem}:{kind:'bound',message:'Logo vinculado: se imprimirá la etiqueta integrada en el frente'};
  }
+ function adaptationPolicy(item){return tagValue(item,'SUBLIFLOW_ADAPTATION_V1');}
+ function adaptationTarget(d,selection,item){
+  if(item.typename==='TextRange'||item.typename==='InsertionPoint')item=selectedText(item);
+  else if(!roleOf(item))try{
+   var field=selectedText(selection),role=roleOf(field);
+   if(role==='name'||role==='number'||(role==='pantsNumber'&&item.typename!=='GroupItem'))item=field;
+  }catch(ignored){}
+  var container=null;
+  for(var i=0;i<7;i++){
+   var bound=matches(d,roles[i]);
+   if(bound.length===1&&item!==bound[0]&&inside(item,bound[0]))container=bound[0];
+  }
+  if(!container&&(roleOf(item)==='name'||roleOf(item)==='number')){
+   var back=matches(d,'back');if(back.length===1)container=back[0];
+  }
+  if(!container)throw new Error('Selecciona objetos completos dentro de una pieza vinculada o textos ya vinculados. La pieza completa no admite esta regla.');
+  if(item.clipping)throw new Error('Selecciona el escudo, logo o texto. El contorno de recorte no admite esta regla.');
+  var fields=['name','number'];
+  for(i=0;i<fields.length;i++){
+   var text=matches(d,fields[i]);
+   if(text.length===1&&text[0]!==item&&inside(text[0],item))
+    throw new Error('Aplica la regla al nombre o número de espalda directamente.');
+  }
+  for(var parent=item.parent;parent&&parent!==container&&parent.typename!=='Document';parent=parent.parent)
+   if(adaptationPolicy(parent))throw new Error('El grupo contenedor ya tiene una regla de tamaño. Aplica el cambio al grupo.');
+  for(i=0;i<bindingItems.length;i++){
+   var child=bindingItems[i];
+   if(child!==item&&adaptationPolicy(child)&&inside(child,item))throw new Error('Hay un objeto con una regla de tamaño dentro del grupo. Selecciona ese objeto.');
+  }
+  return item;
+ }
+ function setAdaptation(d,policy){
+  var selection=d.selection,targets=[],i,j;
+  if(selection&&selection.typename)selection=[selection];
+  if(!selection||!selection.length)throw new Error('Selecciona uno o más escudos, logos o textos en la plantilla.');
+  for(i=0;i<selection.length;i++){
+   var item=adaptationTarget(d,[selection[i]],selection[i]);
+   for(j=0;j<targets.length;j++)
+    if(inside(item,targets[j])||inside(targets[j],item))throw new Error('Selecciona el grupo o sus objetos por separado.');
+   targets.push(item);
+  }
+  var updated=[];
+  try{
+   for(i=0;i<targets.length;i++){
+    var current=targets[i],previous=adaptationPolicy(current);
+    if(previous===policy)continue;
+    if(previous)current.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value=policy;
+    else writeTag(current,'SUBLIFLOW_ADAPTATION_V1',policy);
+    updated.push([current,previous]);
+   }
+  }catch(e){
+   for(j=updated.length-1;j>=0;j--){
+    var tag=updated[j][0].tags.getByName('SUBLIFLOW_ADAPTATION_V1');
+    if(updated[j][1])tag.value=updated[j][1];else tag.remove();
+   }
+   throw e;
+  }
+  return targets.length;
+ }
+ function clearAdaptation(d,all){
+  var items=all?d.pageItems:d.selection;
+  if(!all&&items&&items.typename)items=[items];
+  if(!all&&(!items||!items.length))throw new Error('Selecciona en Illustrator los objetos a los que quieres quitarles la regla de tamaño.');
+  var removed=[],tagName='SUBLIFLOW_ADAPTATION_V1';
+  try{
+   for(var i=0;i<items.length;i++){
+    var item=items[i];
+    if(item.typename==='TextRange'||item.typename==='InsertionPoint')item=selectedText(item);
+    var previous=adaptationPolicy(item);
+    if(previous!=='fixed'&&previous!=='scale')continue;
+    item.tags.getByName(tagName).remove();
+    removed.push([item,previous]);
+   }
+  }catch(e){
+   for(var j=removed.length-1;j>=0;j--)writeTag(removed[j][0],tagName,removed[j][1]);
+   throw e;
+  }
+  return removed.length;
+ }
  function snapshot(){
   if(!app.documents.length)return {document:null,bindings:{},garmentLabel:garmentLabelState(null)};
   var d=doc(),bindings={};for(var i=0;i<roles.length;i++){
    var items=matches(d,roles[i]),b={count:items.length};
    if(items.length===1){var p=items[0],r=p.geometricBounds;b.label=p.name||((p.typename==='TextFrame'?p.contents:p.typename==='PathItem'&&roles[i]!=='strip'?'Trazado sin nombre':'Grupo sin nombre').slice(0,50));b.widthMm=Math.round((r[2]-r[0])*25.4/72*10)/10;b.heightMm=Math.round((r[1]-r[3])*25.4/72*10)/10;}
    bindings[roles[i]]=b;
-  }var fixed=0;for(i=0;i<bindingItems.length;i++)if(tagValue(bindingItems[i],'SUBLIFLOW_ADAPTATION_V1')==='fixed')fixed++;return {document:d.name,bindings:bindings,fixedCount:fixed,garmentLabel:garmentLabelState(d)};
+  }var fixed=0,scaled=0;
+  for(i=0;i<bindingItems.length;i++){var policy=adaptationPolicy(bindingItems[i]);if(policy==='fixed')fixed++;else if(policy==='scale')scaled++;}
+  return {document:d.name,bindings:bindings,fixedCount:fixed,scaledCount:scaled,garmentLabel:garmentLabelState(d)};
  }
  function validate(d){
   var errors=[],warnings=[],bindings={};
@@ -500,22 +576,19 @@ var SFPanel=(function(){
     return encode({ok:parsed.valid,order:parsed,orderSizes:available,csvName:file.name,message:parsed.valid?'Lista cargada. Puedes editar los datos en la tabla.':'Corrige los datos señalados directamente en la tabla.'});
    }
    d=doc();
-   if(action==='protect'||action==='unprotect'){
-    var selection=d.selection;if(!selection||selection.length!==1)throw new Error('Selecciona un logo, escudo o texto completo dentro de una pieza vinculada.');
-    var item=selection[0],container=null;if(!roleOf(item))try{var fieldItem=selectedText(selection);if(roleOf(fieldItem)==='name'||roleOf(fieldItem)==='number')item=fieldItem;}catch(ignored){}for(var ri=0;ri<7;ri++){var bound=matches(d,roles[ri]);if(bound.length===1&&item!==bound[0]&&inside(item,bound[0]))container=bound[0];}
-    if(!container&&(roleOf(item)==='name'||roleOf(item)==='number')){var back=matches(d,'back');if(back.length===1)container=back[0];}
-    if(!container)throw new Error('Elige un objeto dentro de una pieza vinculada, o un nombre o número de espalda ya vinculado. No selecciones la pieza completa.');
-    if(item.clipping)throw new Error('No se puede proteger el contorno de recorte. Selecciona el logo o texto.');
-    if(action==='protect'){
-     var pantsText=matches(d,'pantsNumber');
-     if(pantsText.length===1&&item!==pantsText[0]&&inside(pantsText[0],item))throw new Error('Protege el texto del número de pantalón directamente.');
-     for(var vi=0;vi<2;vi++){var text=matches(d,vi===0?'name':'number');if(text.length===1&&text[0]!==item&&inside(text[0],item))throw new Error('Protege el nombre o el número de espalda directamente; su grupo contenedor también incluye campos variables.');}
-     var parent=item.parent;while(parent&&parent!==container&&parent.typename!=='Document'){try{if(parent.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed')throw new Error('El grupo contenedor ya conserva su tamaño.') ;}catch(e){if(e.message==='El grupo contenedor ya conserva su tamaño.')throw e;}parent=parent.parent;}
-     for(var pi=0;pi<d.pageItems.length;pi++)if(d.pageItems[pi]!==item&&inside(d.pageItems[pi],item))try{if(d.pageItems[pi].tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed')throw new Error('Hay un objeto protegido dentro del grupo. Quita esa protección primero.');}catch(e){if(e.message==='Hay un objeto protegido dentro del grupo. Quita esa protección primero.')throw e;}
+   if(action==='protect'||action==='unprotect'||action==='clearAdaptation'||action==='clearAllAdaptation'){
+    if(loadJobs().isGenerated(d))throw new Error('Vuelve a la plantilla para cambiar cómo escalan los objetos. Después revisa y genera otra vez.');
+    if(action==='clearAdaptation'||action==='clearAllAdaptation'){
+     var allRules=action==='clearAllAdaptation',removed=clearAdaptation(d,allRules);
+     if(removed)reviewMemory=null;
+     var message=removed?(removed===1?'Se quitó 1 regla de tamaño.':'Se quitaron '+removed+' reglas de tamaño.')+' Guarda la plantilla para conservar el cambio.':
+      (allRules?'La plantilla no tiene reglas de tamaño.':'Los objetos seleccionados no tienen una regla de tamaño propia.');
+     return encode({ok:true,state:snapshot(),message:message});
     }
-    try{item.tags.getByName('SUBLIFLOW_ADAPTATION_V1').remove();}catch(e){}
-    if(action==='protect'){var tag=item.tags.add();tag.name='SUBLIFLOW_ADAPTATION_V1';tag.value='fixed';}
-    reviewMemory=null;return encode({ok:true,state:snapshot(),message:action==='protect'?'El objeto conservará su tamaño original y su posición relativa al adaptar tallas. Guarda la plantilla para conservar esta regla.':'El objeto vuelve a escalar proporcionalmente. Guarda la plantilla para conservar el cambio.'});
+    var policy=action==='protect'?'fixed':'scale',registered=setAdaptation(d,policy);
+    reviewMemory=null;
+    var count=registered+(registered===1?' objeto registrado':' objetos registrados');
+    return encode({ok:true,state:snapshot(),message:count+(policy==='fixed'?' para conservar tamaño.':' para escalar con la talla y mantener la posición relativa en la pieza.')+' Guarda la plantilla para conservar el cambio.'});
    }
    if(action==='reviewOrder'||action==='generateOrder'){
     if(action==='reviewOrder'){reviewMemory=null;}

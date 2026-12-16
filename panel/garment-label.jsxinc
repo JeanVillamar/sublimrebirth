@@ -62,15 +62,18 @@ $.global.SFGarmentLabel=(function(){
  var FIT_TOLERANCE=.1;
  function fits(bounds,slot){return dimensions(bounds)&&bounds[0]>=slot[0]-FIT_TOLERANCE&&bounds[1]<=slot[1]+FIT_TOLERANCE&&bounds[2]<=slot[2]+FIT_TOLERANCE&&bounds[3]>=slot[3]-FIT_TOLERANCE;}
  function slotScale(bounds,slot){return dimensions(bounds)?Math.min((slot[2]-slot[0])/(bounds[2]-bounds[0]),(slot[1]-slot[3])/(bounds[1]-bounds[3])):0;}
- function drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds){
+ function drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds,reference){
   // The etiqueta.ai artboard and its outer background measure 50 × 20 mm.
   var design=custom.design,w=50*PT,h=20*PT,padding=1*PT,split=17*PT,textLeft=split+padding;
-  var text=label.textFrames.add();text.contents=(design.layout==='talla'?'TALLA ':'')+size;
+  var text=reference?reference.duplicate(layer,ElementPlacement.PLACEATEND):label.textFrames.add();
+  if(reference){text.move(label,ElementPlacement.PLACEATEND);stripTags(text);}
+  text.contents=(design.layout==='talla'?'TALLA ':'')+size;
   var attrs=text.textRange.characterAttributes;
-  attrs.textFont=custom.font;attrs.size=12;attrs.fillColor=color(doc,design.textColor);attrs.overprintFill=false;app.redraw();
+  if(!reference){attrs.textFont=custom.font;attrs.size=12;}
+  attrs.fillColor=color(doc,design.textColor);attrs.overprintFill=false;app.redraw();
   var factor=slotScale(text.visibleBounds,[textLeft,h-padding,w-padding,padding]);
   if(!factor)throw fitError(size);
-  if(factor<1){attrs.size=Math.max(8,12*factor);app.redraw();}
+  if(!reference&&factor<1){attrs.size=Math.max(8,12*factor);app.redraw();}
   var tb=text.visibleBounds,required=tb[2]-tb[0]+textLeft+padding;
   if(!dimensions(tb)||tb[1]-tb[3]>h-2*padding+2*FIT_TOLERANCE)throw fitError(size);
   // Keep the usual width when centered text fits; otherwise request only the measured
@@ -88,7 +91,7 @@ $.global.SFGarmentLabel=(function(){
   if(!fits(logoBounds(copy),logoSlot)||!fits(text.visibleBounds,textSlot))throw fitError(size);
   text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
  }
- function drawArtwork(doc,layer,label,mask,logo,reference,size,stripTags,design,logoBounds){
+ function drawArtwork(doc,layer,label,mask,logo,reference,size,stripTags,logoBounds){
   var sourceLogo=logoBounds(logo),sourceText=reference.visibleBounds;
   var copy=copyLogo(logo,layer,label,stripTags),targetLogo=logoBounds(copy);
   var text=reference.duplicate(layer,ElementPlacement.PLACEATEND);
@@ -101,17 +104,17 @@ $.global.SFGarmentLabel=(function(){
   if(!dimensions(tb)||!dimensions(targetLogo))throw fitError(size);
   var padding=PT,left=Math.min(tb[0],targetLogo[0])-padding,top=Math.max(tb[1],targetLogo[1])+padding;
   var right=Math.max(tb[2],targetLogo[2])+padding,bottom=Math.min(tb[3],targetLogo[3])-padding;
-  var bounds=placement(mask,right-left,top-bottom,!!design);
+  var bounds=placement(mask,right-left,top-bottom,false);
   if(!bounds)throw contourError(size);
   var dx=bounds[0]-left,dy=bounds[1]-top;
   copy.translate(dx,dy);text.translate(dx,dy);
-  if(!design||design.background==='solid')background(label,bounds,design?color(doc,design.backgroundColor):neutral(doc,true));
+  background(label,bounds,neutral(doc,true));
   copy.zOrder(ZOrderMethod.BRINGTOFRONT);text.zOrder(ZOrderMethod.BRINGTOFRONT);label.zOrder(ZOrderMethod.BRINGTOFRONT);
  }
  function draw(doc,layer,piece,mask,logo,size,stripTags,custom,logoBounds,reference){
   var label=piece.groupItems.add();label.name='Etiqueta integrada';
-  if(reference)return drawArtwork(doc,layer,label,mask,logo,reference,size,stripTags,custom?custom.design:null,logoBounds);
-  if(custom)return drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds);
+  if(custom)return drawCustom(doc,layer,label,mask,logo,size,stripTags,custom,logoBounds,reference);
+  if(reference)return drawArtwork(doc,layer,label,mask,logo,reference,size,stripTags,logoBounds);
   var text=label.textFrames.add();text.contents=size;
   var attrs=text.textRange.characterAttributes;
   try{attrs.textFont=app.textFonts.getByName('Arial-BoldMT');}catch(e){throw new Error('Instala o activa Arial Bold para crear la etiqueta integrada.');}

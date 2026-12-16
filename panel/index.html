@@ -21,10 +21,10 @@
  </div><div id="sections"></div><details id="optionalPieces" class="replacement"><summary>Opcionales: tira y pantalones</summary><div id="optionalSections"></div></details></section>
  <section><div class="help-anchor help-heading"><h2>Vincula los textos</h2>
   <button id="help-text" class="help-button" type="button" aria-label="Ayuda: vincular nombre y número de espalda" aria-describedby="hint-text" aria-controls="hint-text" aria-expanded="false">?</button>
-  <div id="hint-text" class="help-copy" hidden>Selecciona cada texto editable en Illustrator y pulsa Asignar selección en su fila. Para añadir el número al pantalón, selecciona un texto de punto dentro del grupo de la pieza asignada. El número del pantalón es opcional.</div>
+  <div id="hint-text" class="help-copy" hidden>Selecciona cada texto editable en Illustrator y pulsa Asignar selección en su fila. Para añadir el número al pantalón, selecciona un texto de punto dentro del grupo de la pieza asignada. El número del pantalón es opcional. Si el texto está dentro de un grupo con una regla de tamaño, hereda esa regla.</div>
  </div><div id="fields"></div></section>
  <section class="actions"><button id="validate" class="primary">Revisar plantilla</button><button id="save">Guardar copia de plantilla…</button><button id="open" class="link">Abrir una plantilla…</button></section>
- <details class="replacement"><summary>Conservar tamaño de logos y textos</summary><p class="hint">Selecciona un logo o texto de la pieza para mantener su tamaño entre tallas.</p><p id="adaptationState" class="hint">Sin objetos con tamaño protegido.</p><div class="adaptation-actions"><button id="protect">Conservar tamaño</button><button id="unprotect" class="link">Escalar con la talla</button></div></details>
+ <details class="replacement"><summary>Escala de escudos, logos y textos</summary><p class="hint">Selecciona los objetos dentro de una pieza vinculada y elige cómo se adaptan a cada talla.</p><p id="adaptationState" class="hint">0 con tamaño fijo · 0 registrados para escalar</p><div class="adaptation-actions"><button id="protect">Conservar tamaño</button><button id="unprotect" class="link">Escalar con la talla</button><button id="clearAdaptation" class="link">Quitar reglas de la selección</button><button id="clearAllAdaptation" class="link">Quitar todas las reglas</button></div><div id="adaptationMessage" role="status"></div></details>
  </div>
  <div id="module-label" class="module" hidden>
  <section><div class="help-anchor help-heading"><h2>Etiqueta integrada en el frente · opcional</h2>
@@ -33,7 +33,7 @@
  </div><div id="garmentLabel"></div><button id="importLogo" type="button">Cargar PNG…</button></section>
  <section class="label-editor"><div class="help-anchor help-heading"><h2>Diseño de la etiqueta</h2>
   <button id="help-labelDesign" class="help-button" type="button" aria-label="Ayuda: configurar la etiqueta integrada" aria-describedby="hint-labelDesign" aria-controls="hint-labelDesign" aria-expanded="false">?</button>
-  <div id="hint-labelDesign" class="help-copy" hidden>El texto vinculado desde la mesa tiene prioridad sobre la fuente, el color de texto y la distribución de este editor. Guarda la plantilla AI para conservar los vínculos y el diseño aplicado. Sin logo vinculado no se imprime la etiqueta integrada.</div>
+  <div id="hint-labelDesign" class="help-copy" hidden>El texto vinculado desde la mesa aporta su tipografía y estilo. Al aplicar un diseño, la distribución y los colores del editor controlan la etiqueta generada. Guarda la plantilla AI para conservar los vínculos y el diseño aplicado. Sin logo vinculado no se imprime la etiqueta integrada.</div>
  </div>
  <p id="labelDesignStatus" class="hint" role="status">Consultando la plantilla…</p>
  <div class="label-fields">

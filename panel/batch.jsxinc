@@ -4,9 +4,22 @@ var SFBatch=(function(){
  function maskOf(group){for(var i=0;i<group.pathItems.length;i++)if(group.pathItems[i].clipping&&group.pathItems[i].parent===group)return group.pathItems[i];throw new Error('No se encontró el recorte del molde.');}
  function fieldOf(group,role,optional){for(var i=0;i<group.textFrames.length;i++){var t=group.textFrames[i];try{if(t.tags.getByName('SUBLIFLOW_VARIABLE_V1').value===role)return t;}catch(e){}}if(optional)return null;throw new Error('No se encontró el campo '+role);}
  function roleFor(piece){if(String(piece.key)==='FRENTE')return 'front';if(String(piece.key)==='ESPALDA')return 'back';if(String(piece.key)==='TIRA')return 'strip';if(String(piece.key)==='PANTALON_IZQ')return 'pantsLeft';if(String(piece.key)==='PANTALON_DER')return 'pantsRight';return String(piece.key)==='MANGA_IZQ'||(String(piece.key)==='MANGA'&&piece.copy===1)?'sleeveLeft':'sleeveRight';}
- function replace(field,contents,maxWidth){
+ function useSupportedNameSpaces(field,contents){
+  // This font maps spaces to its visible missing-glyph outline.
+  var font=field.textRange.characterAttributes.textFont;
+  if(!font||font.name!=='ECUADORWC2026GOMBOFONTS'||!/[ \u00A0]/.test(contents))return;
+  var spaceFont;
+  try{spaceFont=app.textFonts.getByName('ArialMT');}
+  catch(e){throw new Error('Activa Arial para imprimir espacios con la fuente Ecuador WC 2026.');}
+  for(var i=0;i<contents.length;i++){
+   var character=contents.charAt(i);
+   if(character===' '||character==='\u00A0')field.characters[i].characterAttributes.textFont=spaceFont;
+  }
+ }
+ function replace(field,contents,maxWidth,replaceNameSpaces){
   if(field.kind!==TextType.POINTTEXT)throw new Error('El campo variable debe ser texto de punto.');
   var b=field.geometricBounds,cx=(b[0]+b[2])/2,top=b[1];field.contents=contents;
+  if(replaceNameSpaces)useSupportedNameSpaces(field,contents);
   var after=field.geometricBounds,w=after[2]-after[0];
   if(w>maxWidth){var fixed=false;try{fixed=field.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed';}catch(e){}if(fixed)throw new Error('El texto '+contents+' no cabe conservando su tamaño. Reduce su tamaño en la plantilla o permite escalarlo.');var factor=maxWidth/w;if(field.textRange.characterAttributes.size*factor<12)throw new Error('El texto no cabe con un tamaño mínimo de 12 pt: '+contents);field.resize(factor*100,factor*100,true,true,true,true,factor*100,Transformation.CENTER);}
   after=field.geometricBounds;field.translate(cx-(after[0]+after[2])/2,top-after[1]);
@@ -36,7 +49,7 @@ var SFBatch=(function(){
     app.redraw();var mask=maskOf(group),mb=mask.geometricBounds,w=mb[2]-mb[0],h=mb[1]-mb[3],name=null,number=null;
     if(Math.abs(w-(p.widthMm*PT-4))>0.05||Math.abs(h-((p.heightMm-(p.labelHeightMm||0))*PT-4))>0.05)throw new Error('Se duplicó un molde de medidas incorrectas: '+p.id+' / '+role);
     if(role==='back'){
-     name=fieldOf(group,'name');number=fieldOf(group,'number');replace(name,p.nombre,w*0.70);replace(number,p.numero,w*0.65);
+     name=fieldOf(group,'name');number=fieldOf(group,'number');replace(name,p.nombre,w*0.70,true);replace(number,p.numero,w*0.65);
      var fields=[name,number];for(j=0;j<fields.length;j++){var fb=fields[j].geometricBounds;if(fb[0]<mb[0]||fb[2]>mb[2]||fb[1]>mb[1]||fb[3]<mb[3])throw new Error('Texto fuera de la espalda de '+p.nombre);}
     }else if(role==='pantsLeft'||role==='pantsRight'){
      number=fieldOf(group,'pantsNumber',true);

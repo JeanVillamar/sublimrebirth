@@ -11,7 +11,7 @@ for(var i=0;i<2;i++){
  }
  SFSizeRegistry.sizes.push({size:['08','12'][i],pieces:pieces});
 }`;
-function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png',pantsModel=false}={}){
+function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png',pantsModel=false,nativeText=false}={}){
  const docs=[],saved=new Map(),fonts=[{name:'Arial-BoldMT',family:'Arial',style:'Bold'},{name:'ArialMT',family:'Arial',style:'Regular'}, {name:'Brand-Medium',family:'Brand',style:'Medium'}];
  fonts.getByName=name=>{const font=fonts.find(f=>f.name===name);if(!font)throw Error('Missing font');return font;};
  const app={documents:docs,redraw(){},textFonts:fonts,open(f){const d=saved.get(f.fsName);if(!docs.includes(d))docs.push(d);d.activate();return d;}};
@@ -31,20 +31,22 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker=
    if(picker==='embed-error')throw Error('Error leyendo '+p.file.fsName);
    // Illustrator consumes the placed handle and does not return the resulting raster.
   };
-  const collections={layers:'Layer',groupItems:'GroupItem',pathItems:'PathItem',textFrames:'TextFrame',placedItems:'PlacedItem'};
+  if(nativeText&&typename==='TextFrame')Object.defineProperty(p,'characters',{get(){const overrides=p.textRange.characterOverrides??=[];return Array.from(p.contents,(character,index)=>({contents:character,characterAttributes:overrides[index]??={...p.textRange.characterAttributes}}));}});
+ const collections={layers:'Layer',groupItems:'GroupItem',pathItems:'PathItem',textFrames:'TextFrame',placedItems:'PlacedItem'};
   Object.defineProperty(p,'pageItems',{get:()=>descendants(p).filter(x=>x.typename!=='Layer')});
   for(const [plural,type] of Object.entries(collections))Object.defineProperty(p,plural,{get:()=>collect(descendants(p).filter(x=>x.typename===type),()=>{const added=item(type,p,'begin');if(type==='Layer')(typename==='Document'?p:app.activeDocument).activeLayer=added;return added;})});
   Object.defineProperties(p,{geometricBounds:{get(){
    if(p.pathPoints.length){const pts=p.pathPoints.flatMap(n=>[n.anchor,n.leftDirection,n.rightDirection]);return [Math.min(...pts.map(a=>a[0])),Math.max(...pts.map(a=>a[1])),Math.max(...pts.map(a=>a[0])),Math.min(...pts.map(a=>a[1]))];}
    const size=p.textRange.characterAttributes.size||12;
-   return typename==='TextFrame'?[p.position[0],p.position[1],p.position[0]+p.contents.length*size*.6,p.position[1]-size]:p.box.slice();
+   const attrs=p.textRange.characterAttributes,glyphRatio=nativeText?.1:1;
+   return typename==='TextFrame'?[p.position[0],p.position[1],p.position[0]+p.contents.length*size*.6*glyphRatio*(attrs.horizontalScale||100)/100,p.position[1]-size*glyphRatio*(attrs.verticalScale||100)/100]:p.box.slice();
   }},visibleBounds:{get:()=>p.geometricBounds}});
   p.setEntirePath=coords=>{p.pathPoints=coords.map(a=>({anchor:[...a],leftDirection:[...a],rightDirection:[...a]}));};
   function transform(fn){
    const a=fn(p.box[0],p.box[1]),b=fn(p.box[2],p.box[3]);p.box=[Math.min(a[0],b[0]),Math.max(a[1],b[1]),Math.max(a[0],b[0]),Math.min(a[1],b[1])];
    p.position=fn(...p.position);for(const n of p.pathPoints)for(const k of ['anchor','leftDirection','rightDirection'])n[k]=fn(...n[k]);for(const child of p.children)child.transform(fn);
   }
-  p.transform=transform;p.translate=(x,y)=>transform((a,b)=>[a+x,b+y]);p.rotate=()=>transform((x,y)=>[-y,x]);p.resize=(x,y)=>transform((a,b)=>[a*x/100,b*y/100]);
+  p.transform=transform;p.translate=(x,y)=>transform((a,b)=>[a+x,b+y]);p.rotate=()=>transform((x,y)=>[-y,x]);p.resize=(x,y)=>{transform((a,b)=>[a*x/100,b*y/100]);if(nativeText&&typename==='TextFrame'){const attrs=p.textRange.characterAttributes,requested=attrs.size*x/100;if(requested<=1296)attrs.size=requested;}};
   function insert(target,placement){placement==='begin'?target.children.unshift(p):target.children.push(p);}
   p.move=(target,placement)=>{p.parent.children.splice(p.parent.children.indexOf(p),1);p.parent=target;insert(target,placement);};p.zOrder=()=>p.move(p.parent,'begin');
   p.duplicate=(target,placement)=>{
@@ -665,26 +667,32 @@ test('a linked size bypasses a missing editor font and rejects text nested in th
  const text=f.item('TextFrame',f.layer);text.contents='SIZE';text.position=[86,-12];text.textRange.characterAttributes.size=19;
  assert.equal(f.assign().ok,true);f.source.selection=[text];f.ok('assign','garmentSize');
  f.ok('preview','08');
- assert.equal(f.outputLabels()[0].textFrames[0].contents,'08');
+ assert.equal(f.outputLabels()[0].textFrames[0].contents,'TALLA 08');
  assert.equal(f.outputLabels()[0].textFrames[0].textRange.characterAttributes.size,19);
  f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');
- assert.deepEqual(f.outputLabels().map(label=>label.textFrames[0].contents).sort(),['08','12']);
+ assert.deepEqual(f.outputLabels().map(label=>label.textFrames[0].contents).sort(),['TALLA 08','TALLA 12']);
 });
-test('a pants design with only its linked point text can render, but inherited size protection is rejected',()=>{
- const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1';
- const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
- f.item('PathItem',right);
- const subgroup=f.item('GroupItem',left),number=f.item('TextFrame',subgroup);
- number.contents='99';number.position=[40,-12];
- const rule=subgroup.tags.add();rule.name='SUBLIFLOW_ADAPTATION_V1';rule.value='fixed';
- f.source.selection=[number];assert.match(f.run('assign','pantsNumber').message,/protege el texto directamente/);
- rule.remove();f.ok('assign','pantsNumber');
- f.source.selection=[subgroup];assert.match(f.run('protect').message,/directamente/);
- f.ok('reviewOrder','',{orderText});
- const result=f.ok('generateOrder','',{orderText});
- assert.equal(result.report.pieces.find(piece=>piece.role==='pantsLeft').numberText,'07');
- const record=f.app.activeDocument.textFrames.find(frame=>frame.name==='SUBLIFLOW_JOB_V1');
- assert.equal(JSON.parse(record.contents.replace(/\r/g,'')).schemaVersion,3);
+test('pants numbers inherit an existing group policy and render even if they are the only text',()=>{
+ for(const policy of ['fixed','scale']){
+  const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1\nLuis,09,M,1';
+  const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
+  if(policy==='scale')f.item('PathItem',left);
+  f.item('PathItem',right);
+  const subgroup=f.item('GroupItem',left),number=f.item('TextFrame',subgroup);
+  number.contents='99';number.position=[40,-12];
+  const rule=subgroup.tags.add();rule.name='SUBLIFLOW_ADAPTATION_V1';rule.value=policy;
+  if(policy==='scale')f.item('PathItem',subgroup);
+  f.source.selection=[number];f.ok('assign','pantsNumber');
+  f.ok('reviewOrder','',{orderText});
+  const result=f.ok('generateOrder','',{orderText});
+  assert.deepEqual(result.report.pieces.filter(piece=>piece.role==='pantsLeft').map(piece=>piece.numberText),['07','09']);
+  const output=f.app.activeDocument,record=output.textFrames.find(frame=>frame.name==='SUBLIFLOW_JOB_V1');
+  assert.equal(JSON.parse(record.contents.replace(/\r/g,'')).schemaVersion,3);
+  const printed=output.textFrames.filter(frame=>frame.parent.clipped&&/^(07|09)$/.test(frame.contents)&&frame.tags.some(tag=>tag.value==='pantsNumber'));
+  if(policy==='fixed')assert.equal(printed.filter(frame=>frame.tags.some(tag=>tag.name==='SUBLIFLOW_ADAPTATION_V1'&&tag.value==='fixed')).length,2);
+  assert.equal(number.parent,subgroup);
+  f.saved.set('job.ai',output);f.ok('restoreJob','job.ai');f.ok('reviewOrder','',{orderText});f.ok('generateOrder','',{orderText});
+ }
 });
 test('native size fill changes invalidate an approval and distant unparked text cannot make a recoverable order',()=>{
  const f=fixture(),text=f.item('TextFrame',f.layer);text.contents='SIZE';text.position=[94,-14];
@@ -699,4 +707,142 @@ test('native size fill changes invalidate an approval and distant unparked text 
  assert.match(f.run('generateOrder').message,/lienzo admitido para recuperar/);
  assert.equal(f.app.documents.length,before);
  assert.equal(f.app.activeDocument,f.source);
+});
+test('applied label layout and color override the placement and fill of linked size artwork',()=>{
+ const f=fixture(),text=f.item('TextFrame',f.layer);text.contents='MUESTRA';text.position=[-45,-11];
+ const attrs=text.textRange.characterAttributes;attrs.size=17;attrs.textFont={name:'ArialMT'};attrs.fillColor={red:1,green:2,blue:3};
+ assert.equal(f.assign().ok,true);f.source.selection=[text];f.ok('assign','garmentSize');
+ assert.equal(apply(f,customDesign).changed,true);
+ f.ok('reviewOrder');f.ok('generateOrder');
+ const labels=f.outputLabels();
+ assert.deepEqual(labels.map(g=>g.textFrames[0].contents).sort(),['TALLA 08','TALLA 12']);
+ for(const label of labels){
+  const result=label.textFrames[0],logo=label.children.find(child=>child.typename==='RasterItem');
+  assert.ok(logo.visibleBounds[2]<result.visibleBounds[0]);
+  assert.equal(result.textRange.characterAttributes.textFont.name,'ArialMT');
+  assert.equal(result.textRange.characterAttributes.size,17);
+  assert.deepEqual([result.textRange.characterAttributes.fillColor.red,result.textRange.characterAttributes.fillColor.green,result.textRange.characterAttributes.fillColor.blue],[254,220,186]);
+ }
+ assert.equal(text.contents,'MUESTRA');assert.deepEqual(text.position,[-45,-11]);
+ assert.equal(text.textRange.characterAttributes.fillColor.red,1);
+});
+
+test('scale with size registers multiple objects and anchors pants artwork to the piece across sizes',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1\nLuis,09,M,1';
+ const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
+ f.item('PathItem',left);f.item('PathItem',right);
+ const badge=f.item('PathItem',left),letter=f.item('TextFrame',left);
+ badge.name='crest';badge.setEntirePath([[48,-18],[56,-18],[56,-24],[48,-24]]);
+ letter.contents='07';letter.position=[21,-14];letter.textRange.characterAttributes.size=10;
+ f.source.selection=[badge,letter];const registered=f.ok('unprotect');
+ assert.equal(registered.state.scaledCount,2);assert.match(registered.message,/2 objetos/);
+ f.ok('reviewOrder','',{orderText});f.ok('generateOrder','',{orderText});
+ const output=f.app.activeDocument;
+ const crests=output.pathItems.filter(p=>p.name==='crest'&&p.parent.clipped);
+ assert.equal(crests.length,2);
+ const widths=[];
+ for(const crest of crests){
+  const mask=crest.parent.pathItems.find(p=>p.clipping).geometricBounds,b=crest.geometricBounds;
+  assert.ok(Math.abs(((b[0]+b[2])/2-mask[0])/(mask[2]-mask[0])-.65)<.001);
+  assert.ok(Math.abs((mask[1]-b[1])/(mask[1]-mask[3])-.45)<.001);
+  widths.push(b[2]-b[0]);
+ }
+ assert.notEqual(widths[0],widths[1]);
+ assert.match(f.run('unprotect').message,/Vuelve a la plantilla/);
+});
+
+test('front bounds errors identify unnamed text and its source group for size M',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,M,1';
+ for(const role of ['pantsLeft','pantsRight']){
+  const piece=f.bind(f.item('GroupItem',f.layer),role);f.item('PathItem',piece);
+ }
+ const front=replaceFrontGroup(f);
+ const subgroup=f.item('GroupItem',front);subgroup.name='Patrocinadores';
+ const text=f.item('TextFrame',subgroup);text.contents='PATROCINIO';text.position=[0,0];text.textRange.characterAttributes.size=50;
+ f.source.selection=[text];f.ok('protect');
+ // Simulate a smaller front mold while keeping the original art unchanged.
+ const load=f.context.$.evalFile;
+ f.context.$.evalFile=file=>{
+  load(file);
+  if(file.name==='models.jsxinc')vm.runInContext("var realRead=SFModels.fromDocument; SFModels.fromDocument=function(){var x=realRead(); var p=x.sizes[1].pieces[0];p.boundsPt=[0,0,150,-500]; for(var i=0;i<p.nodes.length;i++)p.nodes[i].anchor[0]=p.nodes[i].left[0]=p.nodes[i].right[0]=i===1||i===2?150:0; return x;};",f.context);
+ };
+ f.ok('reviewOrder','',{orderText});
+ const result=f.run('generateOrder','',{orderText});
+ assert.equal(result.ok,false);
+ assert.match(result.message,/Talla M.*Frente.*PATROCINIO.*Patrocinadores/);
+});
+function replaceFrontGroup(f){
+ const old=f.pieces.front;
+ old.tags.getByName(binding).remove();
+ const front=f.bind(f.item('GroupItem',f.layer),'front');old.move(front,'end');
+ return front;
+}
+
+test('preview and order scale the visible crest inside a larger clipping mask',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1\nLuis,09,M,1';
+ for(const role of ['pantsLeft','pantsRight']){
+  const piece=f.bind(f.item('GroupItem',f.layer),role);f.item('PathItem',piece);
+ }
+ const front=replaceFrontGroup(f);front.clipped=true;
+ const addPath=(parent,left,top,right,bottom)=>{
+  const path=f.item('PathItem',parent);
+  path.setEntirePath([[left,top],[right,top],[right,bottom],[left,bottom]]);
+  return path;
+ };
+ const outer=addPath(front,0,0,100,-100);outer.clipping=true;
+ const crest=f.item('GroupItem',front);crest.name='Recorte del escudo';crest.clipped=true;
+ const oversized=addPath(crest,-20,20,350,-320);oversized.clipping=true;
+ const mark=addPath(crest,60,-25,75,-40);mark.name='Escudo';
+ addPath(crest,375,-25,390,-40);
+ f.source.selection=[crest];f.ok('unprotect');
+ const verify=()=>{
+  const result=f.app.activeDocument.groupItems.filter(g=>g.name==='Recorte del escudo'&&!g.parent.tags.some(tag=>tag.value==='front'));
+  assert.equal(result.length,2);
+  for(const g of result){
+   const art=g.pathItems.find(p=>p.name==='Escudo'),piece=g.parent.pathItems.find(p=>p.clipping&&p.parent===g.parent);
+   const b=art.geometricBounds,m=piece.geometricBounds;
+   assert.ok(Math.abs(((b[0]+b[2])/2-m[0])/(m[2]-m[0])-.675)<.001);
+   assert.ok(Math.abs((m[1]-b[1])/(m[1]-m[3])-.25)<.001);
+   assert.ok(g.clipped&&g.pathItems.some(p=>p.clipping));
+  }
+ };
+ f.ok('preview','S,M');verify();
+ f.source.activate();f.ok('reviewOrder','',{orderText});f.ok('generateOrder','',{orderText});verify();
+ assert.deepEqual(oversized.geometricBounds,[-20,20,350,-320]);
+});
+
+test('large preview numbers stay editable and continue growing above the native point-size limit',()=>{
+ const f=fixture({nativeText:true});
+ const number=f.source.textFrames.find(p=>p.tags.some(tag=>tag.value==='number'));
+ number.contents='00';number.position=[27,-4];
+ number.textRange.characterAttributes.size=275;
+ f.ok('preview','08,12');
+ const numbers=f.app.activeDocument.textFrames.filter(p=>p.tags.some(tag=>tag.value==='number')).reverse();
+ assert.equal(numbers.length,2);
+ assert.ok(numbers[0].geometricBounds[1]-numbers[0].geometricBounds[3]>129.6);
+ for(const p of numbers){
+  const attrs=p.textRange.characterAttributes;
+  assert.ok(attrs.size<=1296);
+  assert.ok(attrs.horizontalScale>100&&attrs.verticalScale>100);
+ }
+ assert.ok(numbers[1].textRange.characterAttributes.verticalScale>numbers[0].textRange.characterAttributes.verticalScale);
+ assert.equal(number.textRange.characterAttributes.size,275);
+});
+
+test('order replaces only the unsupported space glyph in the Ecuador font without changing CSV contents',()=>{
+ const f=fixture({nativeText:true});
+ const name=f.source.textFrames.find(p=>p.tags.some(tag=>tag.value==='name'));
+ const font={name:'ECUADORWC2026GOMBOFONTS'};
+ name.textRange.characterAttributes.textFont=font;
+ name.textRange.characterAttributes.size=4;
+ const number=f.source.textFrames.find(p=>p.tags.some(tag=>tag.value==='number'));
+ number.textRange.characterAttributes.size=12;
+ const options={orderText:'nombre,numero,talla,cantidad\nANA MARÍA,07,08,1'};
+ f.ok('reviewOrder','',options);f.ok('generateOrder','',options);
+ const result=f.app.activeDocument.textFrames.find(p=>p.contents==='ANA MARÍA'&&p.tags.some(tag=>tag.value==='name'));
+ assert.equal(result.contents,'ANA MARÍA');
+ assert.equal(result.characters[2].characterAttributes.textFont.name,font.name);
+ assert.equal(result.characters[3].characterAttributes.textFont.name,'ArialMT');
+ assert.equal(result.characters[4].characterAttributes.textFont.name,font.name);
+ assert.equal(name.contents,'X');
 });
