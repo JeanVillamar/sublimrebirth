@@ -667,10 +667,10 @@ test('a linked size bypasses a missing editor font and rejects text nested in th
  const text=f.item('TextFrame',f.layer);text.contents='SIZE';text.position=[86,-12];text.textRange.characterAttributes.size=19;
  assert.equal(f.assign().ok,true);f.source.selection=[text];f.ok('assign','garmentSize');
  f.ok('preview','08');
- assert.equal(f.outputLabels()[0].textFrames[0].contents,'08');
+ assert.equal(f.outputLabels()[0].textFrames[0].contents,'TALLA 08');
  assert.equal(f.outputLabels()[0].textFrames[0].textRange.characterAttributes.size,19);
  f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');
- assert.deepEqual(f.outputLabels().map(label=>label.textFrames[0].contents).sort(),['08','12']);
+ assert.deepEqual(f.outputLabels().map(label=>label.textFrames[0].contents).sort(),['TALLA 08','TALLA 12']);
 });
 test('pants numbers inherit an existing group policy and render even if they are the only text',()=>{
  for(const policy of ['fixed','scale']){
@@ -707,6 +707,24 @@ test('native size fill changes invalidate an approval and distant unparked text 
  assert.match(f.run('generateOrder').message,/lienzo admitido para recuperar/);
  assert.equal(f.app.documents.length,before);
  assert.equal(f.app.activeDocument,f.source);
+});
+test('applied label layout and color override the placement and fill of linked size artwork',()=>{
+ const f=fixture(),text=f.item('TextFrame',f.layer);text.contents='MUESTRA';text.position=[-45,-11];
+ const attrs=text.textRange.characterAttributes;attrs.size=17;attrs.textFont={name:'ArialMT'};attrs.fillColor={red:1,green:2,blue:3};
+ assert.equal(f.assign().ok,true);f.source.selection=[text];f.ok('assign','garmentSize');
+ assert.equal(apply(f,customDesign).changed,true);
+ f.ok('reviewOrder');f.ok('generateOrder');
+ const labels=f.outputLabels();
+ assert.deepEqual(labels.map(g=>g.textFrames[0].contents).sort(),['TALLA 08','TALLA 12']);
+ for(const label of labels){
+  const result=label.textFrames[0],logo=label.children.find(child=>child.typename==='RasterItem');
+  assert.ok(logo.visibleBounds[2]<result.visibleBounds[0]);
+  assert.equal(result.textRange.characterAttributes.textFont.name,'ArialMT');
+  assert.equal(result.textRange.characterAttributes.size,17);
+  assert.deepEqual([result.textRange.characterAttributes.fillColor.red,result.textRange.characterAttributes.fillColor.green,result.textRange.characterAttributes.fillColor.blue],[254,220,186]);
+ }
+ assert.equal(text.contents,'MUESTRA');assert.deepEqual(text.position,[-45,-11]);
+ assert.equal(text.textRange.characterAttributes.fillColor.red,1);
 });
 
 test('scale with size registers multiple objects and anchors pants artwork to the piece across sizes',()=>{
