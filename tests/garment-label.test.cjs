@@ -672,21 +672,27 @@ test('a linked size bypasses a missing editor font and rejects text nested in th
  f.source.activate();f.ok('reviewOrder');f.ok('generateOrder');
  assert.deepEqual(f.outputLabels().map(label=>label.textFrames[0].contents).sort(),['08','12']);
 });
-test('a pants design with only its linked point text can render, but inherited size protection is rejected',()=>{
- const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1';
- const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
- f.item('PathItem',right);
- const subgroup=f.item('GroupItem',left),number=f.item('TextFrame',subgroup);
- number.contents='99';number.position=[40,-12];
- const rule=subgroup.tags.add();rule.name='SUBLIFLOW_ADAPTATION_V1';rule.value='fixed';
- f.source.selection=[number];assert.match(f.run('assign','pantsNumber').message,/protege el texto directamente/);
- rule.remove();f.ok('assign','pantsNumber');
- f.source.selection=[subgroup];assert.match(f.run('protect').message,/directamente/);
- f.ok('reviewOrder','',{orderText});
- const result=f.ok('generateOrder','',{orderText});
- assert.equal(result.report.pieces.find(piece=>piece.role==='pantsLeft').numberText,'07');
- const record=f.app.activeDocument.textFrames.find(frame=>frame.name==='SUBLIFLOW_JOB_V1');
- assert.equal(JSON.parse(record.contents.replace(/\r/g,'')).schemaVersion,3);
+test('pants numbers inherit an existing group policy and render even if they are the only text',()=>{
+ for(const policy of ['fixed','scale']){
+  const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1\nLuis,09,M,1';
+  const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
+  if(policy==='scale')f.item('PathItem',left);
+  f.item('PathItem',right);
+  const subgroup=f.item('GroupItem',left),number=f.item('TextFrame',subgroup);
+  number.contents='99';number.position=[40,-12];
+  const rule=subgroup.tags.add();rule.name='SUBLIFLOW_ADAPTATION_V1';rule.value=policy;
+  if(policy==='scale')f.item('PathItem',subgroup);
+  f.source.selection=[number];f.ok('assign','pantsNumber');
+  f.ok('reviewOrder','',{orderText});
+  const result=f.ok('generateOrder','',{orderText});
+  assert.deepEqual(result.report.pieces.filter(piece=>piece.role==='pantsLeft').map(piece=>piece.numberText),['07','09']);
+  const output=f.app.activeDocument,record=output.textFrames.find(frame=>frame.name==='SUBLIFLOW_JOB_V1');
+  assert.equal(JSON.parse(record.contents.replace(/\r/g,'')).schemaVersion,3);
+  const printed=output.textFrames.filter(frame=>frame.parent.clipped&&/^(07|09)$/.test(frame.contents)&&frame.tags.some(tag=>tag.value==='pantsNumber'));
+  if(policy==='fixed')assert.equal(printed.filter(frame=>frame.tags.some(tag=>tag.name==='SUBLIFLOW_ADAPTATION_V1'&&tag.value==='fixed')).length,2);
+  assert.equal(number.parent,subgroup);
+  f.saved.set('job.ai',output);f.ok('restoreJob','job.ai');f.ok('reviewOrder','',{orderText});f.ok('generateOrder','',{orderText});
+ }
 });
 test('native size fill changes invalidate an approval and distant unparked text cannot make a recoverable order',()=>{
  const f=fixture(),text=f.item('TextFrame',f.layer);text.contents='SIZE';text.position=[94,-14];
@@ -701,6 +707,90 @@ test('native size fill changes invalidate an approval and distant unparked text 
  assert.match(f.run('generateOrder').message,/lienzo admitido para recuperar/);
  assert.equal(f.app.documents.length,before);
  assert.equal(f.app.activeDocument,f.source);
+});
+
+test('scale with size registers multiple objects and anchors pants artwork to the piece across sizes',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1\nLuis,09,M,1';
+ const left=f.bind(f.item('GroupItem',f.layer),'pantsLeft'),right=f.bind(f.item('GroupItem',f.layer),'pantsRight');
+ f.item('PathItem',left);f.item('PathItem',right);
+ const badge=f.item('PathItem',left),letter=f.item('TextFrame',left);
+ badge.name='crest';badge.setEntirePath([[48,-18],[56,-18],[56,-24],[48,-24]]);
+ letter.contents='07';letter.position=[21,-14];letter.textRange.characterAttributes.size=10;
+ f.source.selection=[badge,letter];const registered=f.ok('unprotect');
+ assert.equal(registered.state.scaledCount,2);assert.match(registered.message,/2 objetos/);
+ f.ok('reviewOrder','',{orderText});f.ok('generateOrder','',{orderText});
+ const output=f.app.activeDocument;
+ const crests=output.pathItems.filter(p=>p.name==='crest'&&p.parent.clipped);
+ assert.equal(crests.length,2);
+ const widths=[];
+ for(const crest of crests){
+  const mask=crest.parent.pathItems.find(p=>p.clipping).geometricBounds,b=crest.geometricBounds;
+  assert.ok(Math.abs(((b[0]+b[2])/2-mask[0])/(mask[2]-mask[0])-.65)<.001);
+  assert.ok(Math.abs((mask[1]-b[1])/(mask[1]-mask[3])-.45)<.001);
+  widths.push(b[2]-b[0]);
+ }
+ assert.notEqual(widths[0],widths[1]);
+ assert.match(f.run('unprotect').message,/Vuelve a la plantilla/);
+});
+
+test('front bounds errors identify unnamed text and its source group for size M',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,M,1';
+ for(const role of ['pantsLeft','pantsRight']){
+  const piece=f.bind(f.item('GroupItem',f.layer),role);f.item('PathItem',piece);
+ }
+ const front=replaceFrontGroup(f);
+ const subgroup=f.item('GroupItem',front);subgroup.name='Patrocinadores';
+ const text=f.item('TextFrame',subgroup);text.contents='PATROCINIO';text.position=[0,0];text.textRange.characterAttributes.size=50;
+ f.source.selection=[text];f.ok('protect');
+ // Simulate a smaller front mold while keeping the original art unchanged.
+ const load=f.context.$.evalFile;
+ f.context.$.evalFile=file=>{
+  load(file);
+  if(file.name==='models.jsxinc')vm.runInContext("var realRead=SFModels.fromDocument; SFModels.fromDocument=function(){var x=realRead(); var p=x.sizes[1].pieces[0];p.boundsPt=[0,0,150,-500]; for(var i=0;i<p.nodes.length;i++)p.nodes[i].anchor[0]=p.nodes[i].left[0]=p.nodes[i].right[0]=i===1||i===2?150:0; return x;};",f.context);
+ };
+ f.ok('reviewOrder','',{orderText});
+ const result=f.run('generateOrder','',{orderText});
+ assert.equal(result.ok,false);
+ assert.match(result.message,/Talla M.*Frente.*PATROCINIO.*Patrocinadores/);
+});
+function replaceFrontGroup(f){
+ const old=f.pieces.front;
+ old.tags.getByName(binding).remove();
+ const front=f.bind(f.item('GroupItem',f.layer),'front');old.move(front,'end');
+ return front;
+}
+
+test('preview and order scale the visible crest inside a larger clipping mask',()=>{
+ const f=fixture({pantsModel:true}),orderText='nombre,numero,talla,cantidad\nAna,07,S,1\nLuis,09,M,1';
+ for(const role of ['pantsLeft','pantsRight']){
+  const piece=f.bind(f.item('GroupItem',f.layer),role);f.item('PathItem',piece);
+ }
+ const front=replaceFrontGroup(f);front.clipped=true;
+ const addPath=(parent,left,top,right,bottom)=>{
+  const path=f.item('PathItem',parent);
+  path.setEntirePath([[left,top],[right,top],[right,bottom],[left,bottom]]);
+  return path;
+ };
+ const outer=addPath(front,0,0,100,-100);outer.clipping=true;
+ const crest=f.item('GroupItem',front);crest.name='Recorte del escudo';crest.clipped=true;
+ const oversized=addPath(crest,-20,20,350,-320);oversized.clipping=true;
+ const mark=addPath(crest,60,-25,75,-40);mark.name='Escudo';
+ addPath(crest,375,-25,390,-40);
+ f.source.selection=[crest];f.ok('unprotect');
+ const verify=()=>{
+  const result=f.app.activeDocument.groupItems.filter(g=>g.name==='Recorte del escudo'&&!g.parent.tags.some(tag=>tag.value==='front'));
+  assert.equal(result.length,2);
+  for(const g of result){
+   const art=g.pathItems.find(p=>p.name==='Escudo'),piece=g.parent.pathItems.find(p=>p.clipping&&p.parent===g.parent);
+   const b=art.geometricBounds,m=piece.geometricBounds;
+   assert.ok(Math.abs(((b[0]+b[2])/2-m[0])/(m[2]-m[0])-.675)<.001);
+   assert.ok(Math.abs((m[1]-b[1])/(m[1]-m[3])-.25)<.001);
+   assert.ok(g.clipped&&g.pathItems.some(p=>p.clipping));
+  }
+ };
+ f.ok('preview','S,M');verify();
+ f.source.activate();f.ok('reviewOrder','',{orderText});f.ok('generateOrder','',{orderText});verify();
+ assert.deepEqual(oversized.geometricBounds,[-20,20,350,-320]);
 });
 
 test('large preview numbers stay editable and continue growing above the native point-size limit',()=>{
