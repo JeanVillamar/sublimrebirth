@@ -21,6 +21,20 @@ var SFPreview=(function(){
  function fixed(p){try{return p.tags.getByName('SUBLIFLOW_ADAPTATION_V1').value==='fixed';}catch(e){return false;}}
  function inside(item,parent){while(item&&item!==parent&&item.typename!=='Document')item=item.parent;return item===parent;}
  function protectedItems(group,result){if(group.typename!=='GroupItem')return;for(var q=0;q<group.pageItems.length;q++){var p=group.pageItems[q];if(p.parent!==group)continue;if(fixed(p))result.push(p);else if(p.typename==='GroupItem')protectedItems(p,result);}}
+ function resizeArtwork(item,scale){
+  var resizeScale=scale,extra=1;
+  if(item.typename==='TextFrame'&&scale>1){
+   // Illustrator silently leaves point text small if resize would exceed its font-size limit.
+   var attrs=item.textRange.characterAttributes,size=attrs.size,pointLimit=1295;
+   if(size*scale>pointLimit){resizeScale=pointLimit/size;extra=scale/resizeScale;}
+  }
+  item.resize(resizeScale*100,resizeScale*100,true,true,true,true,scale*100,Transformation.CENTER);
+  if(extra>1){
+   attrs=item.textRange.characterAttributes;
+   attrs.horizontalScale=(attrs.horizontalScale||100)*extra;
+   attrs.verticalScale=(attrs.verticalScale||100)*extra;
+  }
+ }
  function render(source,registry,boardEngine,sizeCodes,getBindings,options){
   options=options||{};var selected=[],i,j,k,doc=null,report={schemaVersion:1,source:source.name,previewOnly:true,pieces:[],warnings:['El diseño de origen puede contener recortes o raster: revisar cobertura y posición antes de producir.']};
   var roles=[['FRENTE','front'],['ESPALDA','back'],['MANGA','sleeveLeft'],['MANGA','sleeveRight'],['TIRA','strip']];
@@ -112,7 +126,7 @@ var SFPreview=(function(){
       var scaled=artBounds(art);art.translate(w/2-(scaled[0]+scaled[2])/2,-h/2-(scaled[1]+scaled[3])/2);app.redraw();
      }
      for(k=0;k<variable.length;k++){
-      var v=variable[k],s=v.fixed?1:Math.min(w/sw,h/sh);v.item.resize(s*100,s*100,true,true,true,true,s*100,Transformation.CENTER);
+      var v=variable[k],s=v.fixed?1:Math.min(w/sw,h/sh);resizeArtwork(v.item,s);
       var fb=bounds(v.item);v.item.translate(w*v.fx-(fb[0]+fb[2])/2,-h*v.fy-fb[1]);
       var vb=bounds(v.item);if(vb[0]<-0.1||vb[2]>w+0.1||vb[1]>0.1||vb[3]<-h-0.1)throw new Error(selected[i].size+' / '+role+': el texto o logo '+(v.role||v.item.name||'protegido')+' queda fuera de los límites de la pieza. Ajusta su posición o tamaño en la plantilla.');
      }

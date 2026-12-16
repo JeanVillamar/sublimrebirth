@@ -11,7 +11,7 @@ for(var i=0;i<2;i++){
  }
  SFSizeRegistry.sizes.push({size:['08','12'][i],pieces:pieces});
 }`;
-function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png',pantsModel=false}={}){
+function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker='png',pantsModel=false,nativeText=false}={}){
  const docs=[],saved=new Map(),fonts=[{name:'Arial-BoldMT',family:'Arial',style:'Bold'},{name:'ArialMT',family:'Arial',style:'Regular'}, {name:'Brand-Medium',family:'Brand',style:'Medium'}];
  fonts.getByName=name=>{const font=fonts.find(f=>f.name===name);if(!font)throw Error('Missing font');return font;};
  const app={documents:docs,redraw(){},textFonts:fonts,open(f){const d=saved.get(f.fsName);if(!docs.includes(d))docs.push(d);d.activate();return d;}};
@@ -31,20 +31,22 @@ function fixture({reopenLogo=false,privateLabel=false,missingLabel=false,picker=
    if(picker==='embed-error')throw Error('Error leyendo '+p.file.fsName);
    // Illustrator consumes the placed handle and does not return the resulting raster.
   };
-  const collections={layers:'Layer',groupItems:'GroupItem',pathItems:'PathItem',textFrames:'TextFrame',placedItems:'PlacedItem'};
+  if(nativeText&&typename==='TextFrame')Object.defineProperty(p,'characters',{get(){const overrides=p.textRange.characterOverrides??=[];return Array.from(p.contents,(character,index)=>({contents:character,characterAttributes:overrides[index]??={...p.textRange.characterAttributes}}));}});
+ const collections={layers:'Layer',groupItems:'GroupItem',pathItems:'PathItem',textFrames:'TextFrame',placedItems:'PlacedItem'};
   Object.defineProperty(p,'pageItems',{get:()=>descendants(p).filter(x=>x.typename!=='Layer')});
   for(const [plural,type] of Object.entries(collections))Object.defineProperty(p,plural,{get:()=>collect(descendants(p).filter(x=>x.typename===type),()=>{const added=item(type,p,'begin');if(type==='Layer')(typename==='Document'?p:app.activeDocument).activeLayer=added;return added;})});
   Object.defineProperties(p,{geometricBounds:{get(){
    if(p.pathPoints.length){const pts=p.pathPoints.flatMap(n=>[n.anchor,n.leftDirection,n.rightDirection]);return [Math.min(...pts.map(a=>a[0])),Math.max(...pts.map(a=>a[1])),Math.max(...pts.map(a=>a[0])),Math.min(...pts.map(a=>a[1]))];}
    const size=p.textRange.characterAttributes.size||12;
-   return typename==='TextFrame'?[p.position[0],p.position[1],p.position[0]+p.contents.length*size*.6,p.position[1]-size]:p.box.slice();
+   const attrs=p.textRange.characterAttributes,glyphRatio=nativeText?.1:1;
+   return typename==='TextFrame'?[p.position[0],p.position[1],p.position[0]+p.contents.length*size*.6*glyphRatio*(attrs.horizontalScale||100)/100,p.position[1]-size*glyphRatio*(attrs.verticalScale||100)/100]:p.box.slice();
   }},visibleBounds:{get:()=>p.geometricBounds}});
   p.setEntirePath=coords=>{p.pathPoints=coords.map(a=>({anchor:[...a],leftDirection:[...a],rightDirection:[...a]}));};
   function transform(fn){
    const a=fn(p.box[0],p.box[1]),b=fn(p.box[2],p.box[3]);p.box=[Math.min(a[0],b[0]),Math.max(a[1],b[1]),Math.max(a[0],b[0]),Math.min(a[1],b[1])];
    p.position=fn(...p.position);for(const n of p.pathPoints)for(const k of ['anchor','leftDirection','rightDirection'])n[k]=fn(...n[k]);for(const child of p.children)child.transform(fn);
   }
-  p.transform=transform;p.translate=(x,y)=>transform((a,b)=>[a+x,b+y]);p.rotate=()=>transform((x,y)=>[-y,x]);p.resize=(x,y)=>transform((a,b)=>[a*x/100,b*y/100]);
+  p.transform=transform;p.translate=(x,y)=>transform((a,b)=>[a+x,b+y]);p.rotate=()=>transform((x,y)=>[-y,x]);p.resize=(x,y)=>{transform((a,b)=>[a*x/100,b*y/100]);if(nativeText&&typename==='TextFrame'){const attrs=p.textRange.characterAttributes,requested=attrs.size*x/100;if(requested<=1296)attrs.size=requested;}};
   function insert(target,placement){placement==='begin'?target.children.unshift(p):target.children.push(p);}
   p.move=(target,placement)=>{p.parent.children.splice(p.parent.children.indexOf(p),1);p.parent=target;insert(target,placement);};p.zOrder=()=>p.move(p.parent,'begin');
   p.duplicate=(target,placement)=>{
@@ -699,4 +701,40 @@ test('native size fill changes invalidate an approval and distant unparked text 
  assert.match(f.run('generateOrder').message,/lienzo admitido para recuperar/);
  assert.equal(f.app.documents.length,before);
  assert.equal(f.app.activeDocument,f.source);
+});
+
+test('large preview numbers stay editable and continue growing above the native point-size limit',()=>{
+ const f=fixture({nativeText:true});
+ const number=f.source.textFrames.find(p=>p.tags.some(tag=>tag.value==='number'));
+ number.contents='00';number.position=[27,-4];
+ number.textRange.characterAttributes.size=275;
+ f.ok('preview','08,12');
+ const numbers=f.app.activeDocument.textFrames.filter(p=>p.tags.some(tag=>tag.value==='number')).reverse();
+ assert.equal(numbers.length,2);
+ assert.ok(numbers[0].geometricBounds[1]-numbers[0].geometricBounds[3]>129.6);
+ for(const p of numbers){
+  const attrs=p.textRange.characterAttributes;
+  assert.ok(attrs.size<=1296);
+  assert.ok(attrs.horizontalScale>100&&attrs.verticalScale>100);
+ }
+ assert.ok(numbers[1].textRange.characterAttributes.verticalScale>numbers[0].textRange.characterAttributes.verticalScale);
+ assert.equal(number.textRange.characterAttributes.size,275);
+});
+
+test('order replaces only the unsupported space glyph in the Ecuador font without changing CSV contents',()=>{
+ const f=fixture({nativeText:true});
+ const name=f.source.textFrames.find(p=>p.tags.some(tag=>tag.value==='name'));
+ const font={name:'ECUADORWC2026GOMBOFONTS'};
+ name.textRange.characterAttributes.textFont=font;
+ name.textRange.characterAttributes.size=4;
+ const number=f.source.textFrames.find(p=>p.tags.some(tag=>tag.value==='number'));
+ number.textRange.characterAttributes.size=12;
+ const options={orderText:'nombre,numero,talla,cantidad\nANA MARÍA,07,08,1'};
+ f.ok('reviewOrder','',options);f.ok('generateOrder','',options);
+ const result=f.app.activeDocument.textFrames.find(p=>p.contents==='ANA MARÍA'&&p.tags.some(tag=>tag.value==='name'));
+ assert.equal(result.contents,'ANA MARÍA');
+ assert.equal(result.characters[2].characterAttributes.textFont.name,font.name);
+ assert.equal(result.characters[3].characterAttributes.textFont.name,'ArialMT');
+ assert.equal(result.characters[4].characterAttributes.textFont.name,font.name);
+ assert.equal(name.contents,'X');
 });
