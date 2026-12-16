@@ -63,11 +63,14 @@ piece replacement, pants or order recovery. Owner approved the proposal, includi
 TDD: not applicable to the landing (see Constraints). Check: `npm run build` in Docker plus visual review.
 Delivery: same branch and PR #9. The source `.rar` files stay out of Git.
 
-- [ ] T6 (inline, operations only): publish installer "Texto-y-Escala" on srv01, keeping previous entries.
+- [x] T6 (inline, operations only): publish installer "Texto-y-Escala" on srv01, keeping previous entries.
 - [x] T7 (delegated: 2+ files): orders capture as main image, "Lo que hace por ti" section, shorter label section, FAQ on the 30-uniform limit.
 - [x] T8 (inline): visual review on desktop and mobile.
 - T7/T8 evidence: `npm run build` in Docker, 0 errors, 0 warnings, 8 pages. Reviewed in ego lite at 1440, 768 and 390 px:
   no horizontal overflow, no broken images, the three lightboxes open. Fixed in review: overlapping two-line titles, empty
   column in the label section, zoom badge covering the panel.
-- T6 pending: zip ready (sha256 bb56c0dd86e856d415e29e87e67e057b7f96a3a7a7461dc3740211e12d9f469e, exe sha256
-  3a08b81a0eea41fb3df77715541e84dbd4c7ce5f9276079fb814ce20cb9a6cd2); srv01 rejected the SSH key on 2026-12-16, nothing changed there.
+- T6: published on srv01 on 2026-12-16 as SublimRebirth-0.9.4-Illustrator-2026-Piloto-Texto-y-Escala.zip (sha256
+  bb56c0dd86e856d415e29e87e67e057b7f96a3a7a7461dc3740211e12d9f469e). The exe read back from the server has sha256
+  3a08b81a0eea41fb3df77715541e84dbd4c7ce5f9276079fb814ce20cb9a6cd2, equal to the delivered one. All four manifest entries match
+  their files; backup in downloads.json.bak-0.9.4-28be798. Signed-link download not exercised.
+- Next (owner): upload landing/sublimrebirth-landing-2026-12-16.zip to Cloudflare, merge PR #9.
