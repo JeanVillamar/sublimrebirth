@@ -41,6 +41,14 @@ const items = [
     a: 'Sí. También puedes escribir los jugadores a mano en la pestaña Pedidos, con nombre, número, talla y cantidad.',
   },
   {
+    q: '¿Es un plugin o un script de Illustrator?',
+    a: 'Es un plugin con su propio panel: se instala una vez y se abre desde Ventana > Extensiones. No tienes que ejecutar scripts ni programar.',
+  },
+  {
+    q: '¿Hace nesting de los moldes?',
+    a: 'Acomoda las piezas solo y con el modo ahorro de material las junta más, según el ancho y el alto de cada una. No encaja las piezas por su contorno.',
+  },
+  {
     q: '¿Por qué Windows avisa de un «editor desconocido»?',
     a: 'Porque el instalador todavía no tiene firma digital. Pulsa «Más información» y luego «Ejecutar de todas formas». Cierra Illustrator antes de instalar.',
   },
@@ -48,7 +56,7 @@ const items = [
 ---
 <section id="preguntas" class="relative border-t border-line py-24 md:py-36" aria-labelledby="faq-title">
   <div class="shell grid gap-12 md:grid-cols-12">
-    <SectionHead id="faq-title" class="md:col-span-5" lines={['Preguntas', 'frecuentes.']} outlineLast size="text-[clamp(2.75rem,7vw,6rem)]" />
+    <SectionHead id="faq-title" title="Dudas sobre el plugin de sublimación" class="md:col-span-5" lines={['Preguntas', 'frecuentes.']} outlineLast size="text-[clamp(2.75rem,7vw,6rem)]" />
     <div class="border-t border-line md:col-span-7" data-reveal>
       {items.map((it) => (
         <details class="faq group border-b border-line">

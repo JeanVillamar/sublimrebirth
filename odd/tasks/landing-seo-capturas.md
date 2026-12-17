@@ -74,3 +74,17 @@ Delivery: same branch and PR #9. The source `.rar` files stay out of Git.
   3a08b81a0eea41fb3df77715541e84dbd4c7ce5f9276079fb814ce20cb9a6cd2, equal to the delivered one. All four manifest entries match
   their files; backup in downloads.json.bak-0.9.4-28be798. Signed-link download not exercised.
 - Next (owner): upload landing/sublimrebirth-landing-2026-12-16.zip to Cloudflare, merge PR #9.
+
+## Follow-up: search structure and accent fix (2026-12-16)
+
+Why: section headings were slogans that said nothing to search engines, and the reveal animation cut accents on tight headings.
+Keyword research (OpenSEO, MX/CO/EC/US) found small Spanish demand for plugin phrases and larger English demand.
+TDD: not applicable to the landing. Check: `npm run build` in Docker plus visual review.
+
+- [x] T9 (inline: mechanical, already-understood edits): title, description, h1 and one descriptive h2 per section; slogans stay as display text.
+- [x] T10 (inline): only mask reveals animate clip-path; looser title line height; plan cards stack below 1024 px.
+- T9/T10 evidence: 0 errors, 0 warnings, 8 pages. Reviewed in ego lite at 1440, 1280, 1024, 768 and 390 px: no horizontal overflow,
+  no plan card overflow, lightbox, layout tabs and price toggle work, no dead anchors, 3 JSON-LD blocks parse.
+- Copy limit: material saving packs by rectangle (PANEL-DISENOS.md), so the FAQ says it does not nest by outline.
+- Decision (owner): English version and Polar production wait until close to launch. The panel is Spanish only.
+- Next (owner): upload landing/sublimrebirth-landing-2026-12-16-v2.zip to Cloudflare, push, merge PR #9.

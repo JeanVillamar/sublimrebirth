@@ -34,9 +34,9 @@ export const site = {
 
   /** Search/social metadata. The OG image (1200x630) lives in /public. */
   seo: {
-    title: 'SublimRebirth | Plugin de Illustrator para uniformes sublimados',
+    title: 'Plugin de sublimación para Illustrator | SublimRebirth',
     description:
-      'Plugin para Adobe Illustrator que genera uniformes sublimados con nombres, números y tallas desde una lista. Plan gratis, sin tarjeta.',
+      'Genera uniformes sublimados en Illustrator con nombres, números y tallas desde una lista CSV. Acomoda las piezas y empieza gratis, sin tarjeta.',
     ogImage: '/og.jpg',
     ogImageAlt: 'SublimRebirth: plugin de Adobe Illustrator para generar uniformes sublimados',
   },

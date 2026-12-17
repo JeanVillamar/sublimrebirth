@@ -5,11 +5,11 @@ import Requirements from '../components/Requirements.astro';
 import { payments, pricing, site } from '../config/site';
 const free = pricing.free;
 ---
-<Simple title="Descargar gratis" description="Descarga SublimRebirth gratis para Illustrator 2026 en Windows: genera 2 veces al día en 1 computadora, sin tarjeta. La licencia te llega al instante.">
+<Simple title="Descargar plugin de sublimación gratis" description="Descarga SublimRebirth gratis para Illustrator 2026 en Windows: genera 2 veces al día en 1 computadora, sin tarjeta. La licencia te llega al instante.">
   <div data-descargar data-api={payments.licenseApi} class="flex flex-col gap-8">
     <div class="flex flex-col gap-3">
       <span class="tag text-ember">{free.label} · {site.version}</span>
-      <h1 class="display text-[clamp(2.5rem,9vw,5rem)] leading-none">Descarga SublimRebirth gratis</h1>
+      <h1 class="display text-[clamp(2.25rem,7vw,4rem)] leading-[1.12] text-balance">Descarga gratis el plugin de sublimación para Illustrator</h1>
       <p class="max-w-xl text-ash">{free.headline}. {free.note}</p>
     </div>
 

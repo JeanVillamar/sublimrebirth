@@ -46,7 +46,7 @@ const small = [
 ---
 <section id="funciones" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="funciones-title">
   <div class="shell">
-    <SectionHead id="funciones-title" lines={['Lo que hace', 'por ti.']} outlineLast />
+    <SectionHead id="funciones-title" title="Nombres, números y tallas automáticos en cada camiseta" lines={['Lo que hace', 'por ti.']} outlineLast />
 
     <div class="mt-16 space-y-20 md:mt-24 md:space-y-28">
       {big.map((f) => (
@@ -78,13 +78,13 @@ const small = [
       ))}
     </div>
 
-    <dl class="mt-20 grid border-t border-line md:mt-28 md:grid-cols-3 md:gap-x-10">
+    <div class="mt-20 grid border-t border-line md:mt-28 md:grid-cols-3 md:gap-x-10">
       {small.map((s) => (
         <div class="grid content-start gap-2 border-b border-line py-6" data-reveal>
-          <dt class="display text-2xl leading-[1.1]">{s.term}</dt>
-          <dd class="text-sm leading-relaxed text-ash">{s.body}</dd>
+          <h3 class="display text-2xl leading-[1.1]">{s.term}</h3>
+          <p class="text-sm leading-relaxed text-ash">{s.body}</p>
         </div>
       ))}
-    </dl>
+    </div>
   </div>
 </section>
