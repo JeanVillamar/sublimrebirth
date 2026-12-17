@@ -87,7 +87,9 @@ TDD: not applicable to the landing. Check: `npm run build` in Docker plus visual
   no plan card overflow, lightbox, layout tabs and price toggle work, no dead anchors, 3 JSON-LD blocks parse.
 - Copy limit: material saving packs by rectangle (PANEL-DISENOS.md), so the FAQ says it does not nest by outline.
 - Decision (owner): English version and Polar production wait until close to launch. The panel is Spanish only.
-- Next (owner): upload landing/sublimrebirth-landing-2026-12-16-v3.zip to Cloudflare, push, merge PR #9.
+- Next (owner): upload landing/sublimrebirth-landing-2026-12-16-v4.zip to Cloudflare, push, merge PR #9.
 - [x] T11 (inline): the performance section says the time depends on the computer and the design. Build 0 errors; checked in ego lite at 1440 and 390 px.
 - Open (owner): the published installer targets Illustrator 2026 only, so it does not work in Illustrator 2019. dist/illustrator-2017-2026 predates
   the 2026-12-15/16 panel fixes; rebuild on Windows with `tools/build-installer.ps1 -IllustratorUniversal` and test in 2019 before announcing it.
+- [x] T12 (inline): FAQ entry naming "camisas" and "playeras" (regional words for the same garment). "Automatizado de camisas illustrator" has no
+  measurable demand in MX; kept as a video title idea only. Build 0 errors; checked in ego lite at 1440 and 390 px.
