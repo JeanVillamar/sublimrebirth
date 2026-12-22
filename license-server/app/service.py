@@ -210,7 +210,7 @@ def deactivate(conn, now, device_id, activation_id) -> dict:
 
 
 # ---- daily generation quota ---------------------------------------------------------------------------------
-USAGE_ACTIONS = frozenset({"generate"})
+USAGE_ACTIONS = frozenset({"generate", "generate_dtf"})
 REFUND_WINDOW_SECONDS = 600
 # consumed + refunded rows per day are capped at limit * factor so consume/refund churn cannot grow the table.
 ATTEMPT_FACTOR = 10
@@ -264,6 +264,9 @@ def consume_usage(conn, now, device_id, activation_id, request_id, action) -> di
         row = conn.execute("SELECT * FROM generation_usage WHERE license_id=? AND request_id=?",
                            (lic["id"], request_id)).fetchone()
         if row is not None:
+            if (row["action"] in ("cancelled", "generate_dtf") or action == "generate_dtf") and (
+                    row["action"] not in (action, "cancelled") or row["activation_id"] != activation_id):
+                raise ApiError("bad_request", "request ID already used for another generation")
             if row["status"] == "refunded":
                 raise ApiError("request_refunded", "this request was refunded; use a new request_id")
             view = _usage_view(limit, _used_today(conn, lic["id"], day), _attempts_today(conn, lic["id"], day), now)
@@ -279,7 +282,8 @@ def consume_usage(conn, now, device_id, activation_id, request_id, action) -> di
         return {"allowed": True, "unlimited": False, **_usage_view(limit, used + 1, attempts + 1, now), "server_time": now}
 
 
-def refund_usage(conn, now, device_id, activation_id, request_id) -> dict:
+def refund_usage(conn, now, device_id, activation_id, request_id, *, cancel_pending=False) -> dict:
+    day, iso, ts = _local_day(now)
     with db.tx(conn):
         act, lic = _own_activation(conn, device_id, activation_id)
         if act["status"] != "active":
@@ -287,16 +291,26 @@ def refund_usage(conn, now, device_id, activation_id, request_id) -> dict:
         limit = _daily_limit(lic)
         if limit is None:
             return {"refunded": False, "unlimited": True, "server_time": now}
-        row = conn.execute("SELECT * FROM generation_usage WHERE license_id=? AND request_id=? AND activation_id=?",
-                           (lic["id"], request_id, activation_id)).fetchone()
-        if row is None:
+        row = conn.execute("SELECT * FROM generation_usage WHERE license_id=? AND request_id=?",
+                           (lic["id"], request_id)).fetchone()
+        if row is not None and row["activation_id"] != activation_id:
             raise ApiError("usage_not_found", "no such usage for this activation")
-        if row["status"] == "consumed":
+        if row is None:
+            if not cancel_pending:
+                raise ApiError("usage_not_found", "no such usage for this activation")
+            if _attempts_today(conn, lic["id"], day) >= max(limit, 1) * ATTEMPT_FACTOR:
+                raise ApiError("daily_limit_reached", "daily generation limit reached",
+                               extra={"limit": limit, "remaining": 0, "resets_at": iso, "resets_at_ts": ts})
+            # A delayed consume sees this refunded row instead of reserving quota.
+            conn.execute("INSERT INTO generation_usage(license_id, activation_id, request_id, usage_day, action,"
+                         " status, created_at, refunded_at) VALUES(?,?,?,?, 'cancelled', 'refunded', ?, ?)",
+                         (lic["id"], activation_id, request_id, day, now, now))
+        elif row["status"] == "consumed":
             if now - row["created_at"] > REFUND_WINDOW_SECONDS:
                 raise ApiError("refund_window_expired", "refund window has passed")
             conn.execute("UPDATE generation_usage SET status='refunded', refunded_at=? WHERE id=?", (now, row["id"]))
-        view = _usage_view(limit, _used_today(conn, lic["id"], _local_day(now)[0]),
-                           _attempts_today(conn, lic["id"], _local_day(now)[0]), now)
+        view = _usage_view(limit, _used_today(conn, lic["id"], day),
+                           _attempts_today(conn, lic["id"], day), now)
         return {"refunded": True, "unlimited": False, **view, "server_time": now}
 
 

@@ -391,7 +391,7 @@ test('corrupt storage yields a fresh device and not_activated',()=>{
 
 test('vendored libraries match the checksums recorded in panel/vendor/README.md',()=>{
   const readme=fs.readFileSync(__dirname+'/../panel/vendor/README.md','utf8');
-  for(const f of ['nacl-fast.min.js','sha256.min.js']){
+  for(const f of ['nacl-fast.min.js','sha256.min.js','dtf-verifier.dll']){
     const h=crypto.createHash('sha256').update(fs.readFileSync(__dirname+'/../panel/vendor/'+f)).digest('hex');
     assert.ok(readme.includes(h),f);
   }

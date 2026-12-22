@@ -11,3 +11,19 @@ Both are plain ES5 and attach to the global object (`nacl`, `sha256`) when loade
 
 `tweetnacl` needs `crypto.getRandomValues` (browser/CEP) or Node `crypto` for its PRNG; it throws "no PRNG" otherwise.
 To update: repeat the procedure with the new version and refresh the hashes above (tests/license.test.cjs checks them).
+
+## DTF signature verifier for Illustrator
+
+`dtf-verifier.dll` is the Windows x64 ExtendScript binding built from
+`tools/native/dtf-verifier.zig`. It uses Zig 0.15.2's standard Ed25519
+verification and JSON parser. The Zig license is included in
+`dtf-verifier.LICENSE`. The panel does not load this DLL in the browser.
+
+Rebuild from the repository root with Zig 0.15.2:
+
+```powershell
+zig build-lib tools/native/dtf-verifier.zig -dynamic -O ReleaseSafe -target x86_64-windows-gnu -mcpu baseline -fstrip -femit-bin=panel/vendor/dtf-verifier.dll
+zig test tools/native/dtf-verifier.zig
+```
+
+SHA-256: `843b34dd8ea9d973d398a16e9f3bb881358ffdca5ec3bafd28fc90b75216d504`.

@@ -158,3 +158,40 @@ test('free plan shows its name and remaining generations in the license area on 
  p.ids.licPlans.onclick();assert.deepEqual(p.opened,['https://sublimrebirth.com/#precios']);
  const q=panel('paid');q.reply({ok:true});assert.equal(q.ids.licUsage.hidden,true);assert.equal(q.ids.licPlans.hidden,true);
 });
+
+
+test('DTF cobra una generación al distribuir, reembolsa los fallos y no vuelve a cobrar al exportar',()=>{
+ const p=panel('free');
+ p.reply({ok:true});
+ Object.assign(p.ids.dtfWidth,{value:'100'});
+ Object.assign(p.ids.dtfHeight,{value:'80'});
+ Object.assign(p.ids.dtfMargin,{value:'5'});
+ Object.assign(p.ids.dtfGap,{value:'4'});
+ p.ids.dtfCapture.onclick();
+ p.reply({ok:true,dtfDesigns:[{id:'D1',label:'Logo',widthMm:20,heightMm:10}]});
+
+ const allowed=remaining=>json(200,{allowed:true,unlimited:false,limit:2,remaining,resets_at_ts:T0+3600,server_time:T0,permit:"signed-dtf-permit"});
+ p.env.queue.push(allowed(1));
+ p.ids.dtfArrange.onclick();
+ assert.equal(actionOf(p.hostRequests.at(-1)),'dtfPrepare');
+ p.reply({ok:true,challenge:'dtf_host_sheet_01'});
+ assert.equal(actionOf(p.hostRequests.at(-1)),'dtfArrange');
+ assert.match(p.hostRequests.at(-1).code,/signed-dtf-permit/);
+ const request=JSON.parse(p.usageReqs()[0].body);
+ assert.equal(request.action,'generate_dtf');
+ assert.equal(request.request_id,'dtf_host_sheet_01');
+ const requestId=request.request_id;
+ p.env.queue.push(json(200,{refunded:true,unlimited:false,limit:2,remaining:2,resets_at_ts:T0+3600,server_time:T0}));
+ p.reply({ok:false,message:'Las copias no caben.'});
+ assert.equal(p.usageReqs()[1].path,'/v1/usage/refund');
+ assert.equal(JSON.parse(p.usageReqs()[1].body).request_id,requestId);
+
+ p.env.queue.push(allowed(1));
+ p.ids.dtfArrange.onclick();
+ p.reply({ok:true,challenge:'dtf_host_sheet_02'});
+ p.reply({ok:true,dtfArranged:true});
+ p.ids.dtfExport.onclick();
+ assert.equal(actionOf(p.hostRequests.at(-1)),'dtfExport');
+ p.reply({ok:true,message:'PNG guardado.'});
+ assert.deepEqual(p.usageReqs().map(req=>req.path),['/v1/usage/consume','/v1/usage/refund','/v1/usage/consume']);
+});

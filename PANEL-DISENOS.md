@@ -125,3 +125,12 @@ Guarda desde **Archivo → Guardar como** en Illustrator. El pedido incluye dato
 - Instalación actual de desarrollo. Licencias, instalador comercial, OCR y otras plataformas pendientes.
 
 Comprueba el resultado físico con moldes e impresora reales antes de producir un lote. Las pruebas de código no certifican confección, sangrado ni configuración del RIP.
+
+## Mesa DTF
+
+1. En Illustrator, selecciona con la flecha negra los diseños completos. Agrupa cada diseño que tenga varias partes y selecciona el grupo de recorte completo si lo tiene.
+2. En **DTF**, pulsa **Capturar selección**. Indica el ancho en milímetros y la cantidad de cada diseño. El panel calcula el alto proporcional.
+3. Ajusta el ancho y alto de la película, el margen y el espacio entre copias. Pulsa **Distribuir diseños** para generar una mesa editable de Illustrator. Si todo el arte no cabe, aumenta el área disponible o reduce las cantidades.
+4. Revisa la mesa y pulsa **Exportar PNG**. El archivo incluye la mesa completa y su resolución física de 300 ppp. Verifica el ancho y el alto al importarlo al RIP. Configura en el RIP cualquier ajuste de impresión que requiera tu equipo.
+
+Con el plan gratuito, crear una mesa consume una generación. Exportar su PNG se incluye en esa misma generación.

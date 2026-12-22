@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://licencias.sublimrebirth.com"><title>SUBLIMREBIRTH · Diseños</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="order.css"></head>
 <body>
 <header><div class="brand-row"><span class="brand"><span class="brand-mark"><img src="assets/sublimrebirth-icon.png" width="102" height="102" alt=""></span><span>Sublim<span class="brand-accent">Rebirth</span></span></span><span class="badge">v0.9.4</span></div><h1 class="sr-only">SublimRebirth · Uniformes</h1></header>
-<nav class="modules" aria-label="Módulos"><button id="nav-models" type="button" aria-pressed="false">Moldes</button><button id="nav-template" type="button" aria-pressed="true">Plantilla</button><button id="nav-label" type="button" aria-pressed="false">Etiqueta</button><button id="nav-preview" type="button" aria-pressed="false">Vista previa</button><button id="nav-order" type="button" aria-pressed="false">Pedidos</button><button id="nav-license" type="button" aria-pressed="false">Licencia</button></nav>
+<nav class="modules" aria-label="Módulos"><button id="nav-models" type="button" aria-pressed="false">Moldes</button><button id="nav-template" type="button" aria-pressed="true">Plantilla</button><button id="nav-label" type="button" aria-pressed="false">Etiqueta</button><button id="nav-preview" type="button" aria-pressed="false">Vista previa</button><button id="nav-order" type="button" aria-pressed="false">Pedidos</button><button id="nav-dtf" type="button" aria-pressed="false">DTF</button><button id="nav-license" type="button" aria-pressed="false">Licencia</button></nav>
 <main id="panel-content">
  <section class="document"><span class="eyebrow">DOCUMENTO ACTIVO</span><strong id="document">Conectando con Illustrator…</strong><button id="refresh" class="link">Actualizar</button></section>
  <div id="feedback" role="status" aria-live="polite" hidden></div>
@@ -93,6 +93,17 @@
  </div>
  <p class="hint">Hasta 30 uniformes por pedido, según el espacio disponible.</p><div id="orderSummary" role="status"></div><div id="batchControls" class="settings" hidden><label>Lote para generar<select id="orderBatch"></select></label></div><p id="orderGarmentLabel" role="status" class="hint"></p><div id="preflight" role="status" class="hint">Revisa el pedido antes de generar.</div><label class="check"><input id="confirmOrder" type="checkbox">Confirmo los datos y las advertencias.</label><div class="actions"><button id="reviewOrder">Revisar datos y distribución</button><button id="generateOrder" class="primary" disabled>Generar uniformes con diseño</button><button id="returnFromOrder" hidden>Volver a plantilla</button></div></section>
  </div>
+<div id="module-dtf" class="module" hidden><section><h2>Distribución DTF</h2>
+<p>Selecciona los diseños en Illustrator y pulsa Capturar selección.</p>
+<button id="dtfCapture" type="button">Capturar selección</button><div id="dtfRows"></div>
+<div class="settings">
+<label>Ancho de la mesa (mm)<input id="dtfWidth" type="number" min="1" value="580"></label>
+<label>Alto de la mesa (mm)<input id="dtfHeight" type="number" min="1" value="1000"></label>
+<label>Margen (mm)<input id="dtfMargin" type="number" min="0" value="5"></label>
+<label>Separación (mm)<input id="dtfGap" type="number" min="0" value="5"></label></div>
+<p class="hint">Exportación PNG transparente a 300 ppp.</p>
+<div id="dtfMessage" role="status" class="notice"></div>
+<div class="actions"><button id="dtfArrange" class="primary" type="button" disabled>Distribuir diseños</button><button id="dtfExport" type="button" disabled>Exportar PNG</button></div></section></div>
 <div id="module-license" class="module" hidden>
  <section class="lic"><div class="help-anchor help-heading"><h2>Licencia</h2>
   <button id="help-license" class="help-button" type="button" aria-label="Ayuda: activar una licencia" aria-describedby="hint-license" aria-controls="hint-license" aria-expanded="false">?</button>

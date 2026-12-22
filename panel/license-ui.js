@@ -227,7 +227,8 @@
    /* Which controls the current plan locks (used to disable them; the dispatcher enforces the same rules). */
    features:function(){var st=client.status();return st.features||{dailyGenerations:null,materialSaving:true,customModels:true};},
    limited:function(){return typeof client.isLimited==='function'&&client.isLimited();},
-   consume:function(cb){client.consumeGeneration(function(r){render();cb(r);});},
+   dtfLease:function(){return client.dtfLease();},
+   consume:function(cb,action,challenge){client.consumeGeneration(function(r){render();cb(r);},action,challenge);},
    refund:function(id,cb){
     client.refundGeneration(id,function(r){
      if(!r.ok)(opts.log||function(m){if(typeof console!=='undefined')console.log(m);})('SublimRebirth: no se pudo devolver la generación ('+(r.code||'error')+').');

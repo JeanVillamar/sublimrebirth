@@ -1,0 +1,132 @@
+/* DTF host operations. Only generated sheets are eligible for PNG export. */
+var SFDtf=(function(){
+ var PT_PER_MM=72/25.4;
+ var artworkTypes=/^(GroupItem|PathItem|CompoundPathItem|PlacedItem|RasterItem|TextFrame|SymbolItem|MeshItem)$/;
+
+ function dimensions(item){
+  if(item.hidden||item.guides||item.clipping)throw new Error('Selecciona diseños visibles completos, sin guías ni contornos de recorte.');
+  var bounds=SFPreview.artBounds(item,true);
+  var width=bounds[2]-bounds[0],height=bounds[1]-bounds[3];
+  if(!(width>0&&height>0))throw new Error('Un diseño de la selección no tiene dimensiones.');
+  return {bounds:bounds,widthMm:width/PT_PER_MM,heightMm:height/PT_PER_MM};
+ }
+
+ function capture(source,state){
+  state.items=null;
+  state.captureId=(state.captureId||0)+1;
+  var selection=source.selection;
+  if(!selection||!selection.length||selection.typename)throw new Error('Selecciona uno o más diseños completos con la flecha negra de Illustrator.');
+  if(selection.length>100)throw new Error('Selecciona hasta 100 diseños a la vez.');
+  var designs=[],sources={};
+  for(var i=0;i<selection.length;i++){
+   var item=selection[i],id='C'+state.captureId+'-D'+(i+1);
+   if(!artworkTypes.test(item.typename))throw new Error('Selecciona diseños completos de Illustrator, incluidos sus grupos.');
+   for(var parent=item.parent;parent&&parent.typename!=='Document';parent=parent.parent){
+    for(var j=0;j<selection.length;j++)if(parent===selection[j])throw new Error('Selecciona el grupo completo o sus objetos por separado.');
+    if(parent.typename==='GroupItem'&&parent.clipped)throw new Error('Selecciona el grupo de recorte completo para conservar su máscara.');
+   }
+   var size=dimensions(item);
+   sources[id]=item;
+   designs.push({id:id,label:item.name||'Diseño '+(i+1),widthMm:size.widthMm,heightMm:size.heightMm});
+  }
+  state.source=source;
+  state.items=sources;
+  return {ok:true,dtfDesigns:designs,message:designs.length===1?'Se registró un diseño.':'Se registraron '+designs.length+' diseños.'};
+ }
+
+ function arrange(source,state,settings){
+  if(source!==state.source||!state.items)throw new Error('Vuelve al documento de los diseños y selecciona el arte para DTF.');
+  if(!settings||!SFCompat.isArray(settings.designs)||settings.designs.length>100)throw new Error('Revisa la lista de diseños DTF.');
+  var designs=[], originals={}, i;
+  for(i=0;i<settings.designs.length;i++){
+   var requested=settings.designs[i],id=requested&&requested.id;
+   if(!id||!state.items.hasOwnProperty(id))throw new Error('La selección DTF cambió. Carga de nuevo los diseños.');
+   var item=state.items[id],size=dimensions(item);
+   originals[id]={item:item,widthMm:size.widthMm};
+   designs.push({id:id,sourceWidthMm:size.widthMm,sourceHeightMm:size.heightMm,widthMm:requested.widthMm,quantity:requested.quantity});
+  }
+
+  var plan;
+  try{plan=SFDtfCore.plan(designs,settings,SFLayout.pack);}
+  catch(e){
+   if(e.code==='ORDER_AREA_CAPACITY')throw new Error('Las copias no caben en una sola mesa DTF. Amplía la mesa o reduce la cantidad.');
+   throw e;
+  }
+  var output=null;
+  try{
+   var widthPt=plan.pixelWidth*72/plan.dpi,heightPt=plan.pixelHeight*72/plan.dpi;
+   output=app.documents.add(DocumentColorSpace.RGB,widthPt,heightPt);
+   var board=output.artboards[0],rect=[0,heightPt,widthPt,0];
+   board.artboardRect=rect;
+   board.name='Mesa DTF';
+   var layer=output.layers[0];
+   layer.name='Diseños DTF';
+
+   for(i=0;i<plan.placements.length;i++){
+    var place=plan.placements[i],original=originals[place.designId];
+    source.activate();
+    var copy=original.item.duplicate(layer,ElementPlacement.PLACEATEND);
+    output.activate();
+    var scale=place.widthMm/original.widthMm*100;
+    copy.resize(scale,scale,true,true,true,true,scale,Transformation.CENTER);
+    app.redraw();
+    var actual=dimensions(copy),box=actual.bounds;
+    if(Math.abs(actual.widthMm-place.widthMm)>0.12||Math.abs(actual.heightMm-place.heightMm)>0.12)
+     throw new Error('Illustrator no pudo conservar el tamaño del diseño '+place.designId+'. Revisa su tamaño de origen.');
+    copy.translate(rect[0]+place.xMm*PT_PER_MM-box[0],rect[1]-place.yMm*PT_PER_MM-box[1]);
+   }
+
+   output.activate();
+   state.output=output;
+   state.plan=plan;
+   return {ok:true,dtfArranged:true,message:'Mesa DTF preparada con '+plan.placements.length+(plan.placements.length===1?' copia.':' copias.')+' Revisa el acomodo y exporta el PNG.'};
+  }catch(e){
+   if(output)output.close(SaveOptions.DONOTSAVECHANGES);
+   source.activate();
+   throw e;
+  }
+ }
+
+ function exportPng(document,state){
+  if(document!==state.output||!state.plan)throw new Error('Activa una mesa DTF generada por el panel para exportarla.');
+  var plan=state.plan,board=document.artboards[0],rect=board.artboardRect;
+  if(document.artboards.length!==1||Math.abs((rect[2]-rect[0])*plan.dpi/72-plan.pixelWidth)>0.1||
+     Math.abs((rect[1]-rect[3])*plan.dpi/72-plan.pixelHeight)>0.1)
+   throw new Error('Las medidas de la mesa DTF cambiaron. Vuelve a acomodar los diseños con las medidas nuevas.');
+  var dest=File.saveDialog('Guardar PNG transparente para DTF','*.png');
+  if(!dest)return {ok:false,message:'Exportación cancelada.'};
+  if(!/\.png$/i.test(dest.name))dest=new File(dest.fsName+'.png');
+  if(dest.exists)throw new Error('Elige un nombre nuevo para conservar el PNG existente.');
+
+  var basename=dest.parent.fsName+'/.sublimrebirth-dtf-'+new Date().getTime()+'-'+Math.floor(Math.random()*1000000);
+  var rawPath=basename+'.png',stagePath=basename+'.tmp',raw=new File(rawPath),stage=new File(stagePath);
+  if(raw.exists||stage.exists)throw new Error('No se pudo crear un archivo temporal para el PNG. Intenta de nuevo.');
+  try{
+   var options=new ExportOptionsPNG24();
+   options.transparency=true;
+   options.artBoardClipping=true;
+   options.antiAliasing=true;
+   options.horizontalScale=options.verticalScale=plan.dpi/72*100;
+   document.exportFile(new File(basename),ExportType.PNG24,options);
+   raw.encoding=stage.encoding='BINARY';
+   if(!raw.open('r'))throw new Error('Illustrator no entregó el PNG de la mesa.');
+   try{
+    if(!stage.open('w'))throw new Error('No se puede escribir en la carpeta elegida.');
+    try{
+     SFDtfCore.writePng(function(count){return raw.read(count);},function(bytes){
+      if(!stage.write(bytes))throw new Error('No se pudo escribir el PNG completo.');
+     },plan);
+    }finally{
+     if(!stage.close())throw new Error('No se pudo finalizar el archivo PNG.');
+    }
+   }finally{raw.close();}
+   if(new File(dest.fsName).exists||!stage.rename(decodeURI(dest.name)))throw new Error('No se pudo publicar el PNG. Elige un archivo o carpeta diferente.');
+   return {ok:true,message:'PNG transparente exportado a '+plan.dpi+' ppp: '+dest.fsName};
+  }finally{
+   var temp=new File(rawPath);if(temp.exists)temp.remove();
+   temp=new File(stagePath);if(temp.exists)temp.remove();
+  }
+ }
+
+ return {capture:capture,arrange:arrange,exportPng:exportPng};
+}());

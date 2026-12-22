@@ -308,25 +308,42 @@
     });
    },
    isLimited:function(){return limitedNow();},
+   dtfLease:function(){return rec().lease||null;},
    /* Quota for plans with a daily generation limit. Unlimited plans never reach the network. */
-   consumeGeneration:function(cb){
+   consumeGeneration:function(cb,action,challenge){
     var r=rec(),id,limit,pend;
+    action=action||GENERATE_ACTION;
     if(!limitedNow()){cb({ok:true,unlimited:true});return;}
     if(consumeInFlight){cb({ok:false,code:'consume_in_progress',message:MESSAGES.consume_in_progress});return;}
     limit=evaluateState(r,now(),pinned).features.dailyGenerations;
     consumeInFlight=true;
     pend=r.pending_consume;/* a stored id only survives an uncertain outcome (lost answer or reload): replay it */
-    if(pend&&pend.activation_id===r.activation_id&&now()-pend.at>=0&&now()-pend.at<=PENDING_CONSUME_TTL)id=pend.request_id;/* the earlier answer was lost: replay it, never consume twice */
-    else{id=makeRequestId(random);r.pending_consume={activation_id:r.activation_id,request_id:id,at:now()};save(r);}
-    send('POST','/v1/usage/consume',{activation_id:r.activation_id,request_id:id,action:GENERATE_ACTION},function(out){
+    if(pend&&(pend.activation_id!==r.activation_id||now()-pend.at<0||now()-pend.at>PENDING_CONSUME_TTL))pend=null;
+    if(pend&&((challenge&&challenge!==pend.request_id)||(!challenge&&pend.action==='generate_dtf'))){
+     client.refundGeneration(pend.request_id,function(refund){
+      consumeInFlight=false;
+      // The server reports expiry only after finding a committed reservation.
+      if(refund.code!=='refund_window_expired'){
+       if(!refund.ok){cb(refund);return;}
+       if(!refund.refunded&&!refund.unlimited){cb({ok:false,code:'service_unavailable',message:MESSAGES.free_needs_internet});return;}
+      }
+      var current=rec();
+      if(current.pending_consume&&current.pending_consume.request_id===pend.request_id){delete current.pending_consume;save(current);}
+      client.consumeGeneration(cb,action,challenge);
+     },true);
+     return;
+    }
+    if(pend){id=pend.request_id;action=pend.action||GENERATE_ACTION;}
+    else{id=challenge||makeRequestId(random);r.pending_consume={activation_id:r.activation_id,request_id:id,action:action,at:now()};save(r);}
+    send('POST','/v1/usage/consume',{activation_id:r.activation_id,request_id:id,action:action},function(out){
      var d,res,r2;
      consumeInFlight=false;
      if(out.kind!=='unavailable'){r2=rec();if(r2.pending_consume){delete r2.pending_consume;save(r2);}}/* definitive answer: nothing left to reconcile */
      if(out.kind==='ok'){
       d=out.data;
-      if(d.unlimited===true){cb({ok:true,unlimited:true,requestId:id});return;}
+      if(d.unlimited===true){cb(d.permit?{ok:true,unlimited:true,requestId:id,permit:d.permit}:{ok:true,unlimited:true,requestId:id});return;}
       if(d.allowed===false||typeof d.remaining!=='number'){cb({ok:false,code:'service_unavailable',message:MESSAGES.free_needs_internet});return;}
-      storeUsage(d,true);cb(usageResult(d,{requestId:id}));return;
+      storeUsage(d,true);cb(usageResult(d,d.permit?{requestId:id,permit:d.permit}:{requestId:id}));return;
      }
      if(out.kind==='unavailable'){cb({ok:false,code:'service_unavailable',message:MESSAGES.free_needs_internet});return;}
      if(out.code==='daily_limit_reached'){
@@ -336,11 +353,13 @@
      res=failResult(out);cb(res);/* no lease or state change: renew owns license state */
     });
    },
-   refundGeneration:function(requestId,cb){
+   refundGeneration:function(requestId,cb,cancelPending){
     var r=rec(),st=evaluateState(r,now(),pinned);
     /* A refund undoes an earlier reservation, so it does not need a currently valid lease: only skip it when there is nothing to refund. */
     if(!r.activation_id||((st.state==='valid'||st.state==='valid_offline')&&st.features.dailyGenerations===null)){cb({ok:true,unlimited:true});return;}
-    send('POST','/v1/usage/refund',{activation_id:r.activation_id,request_id:requestId},function(out){
+    var body={activation_id:r.activation_id,request_id:requestId};
+    if(cancelPending)body.cancel_pending=true;
+    send('POST','/v1/usage/refund',body,function(out){
      if(out.kind==='ok'){
       if(out.data.unlimited===true){cb({ok:true,unlimited:true});return;}
       storeUsage(out.data,true);cb(usageResult(out.data,{refunded:out.data.refunded===true}));return;

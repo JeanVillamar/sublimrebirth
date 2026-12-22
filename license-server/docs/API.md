@@ -107,7 +107,7 @@ Daily generation quota. Body (device proof as for `renew`):
 ```json
 {"activation_id":"act_...","request_id":"<16-64 chars [A-Za-z0-9_-], client generated>","action":"generate"}
 ```
-`action` is a whitelisted short code (`generate`). The license must be active, not expired/suspended/revoked and the
+`action` is a whitelisted short code (`generate` for uniforms or `generate_dtf` for arranging one DTF sheet). Both use the same daily balance. DTF PNG export and reexport do not call the usage endpoint. Deploy support for `generate_dtf` before distributing the updated panel. On success for that action, `permit` is a signed authorization for the Illustrator challenge supplied as `request_id`. It expires after 90 seconds. Illustrator accepts its current challenge once, and replaying the same reservation at the API does not decrement the balance again. The license must be active, not expired/suspended/revoked and the
 activation must belong to the signing device. Plans whose `features.daily_generations` is `null` (or absent) are
 unlimited and nothing is counted: `200 {"allowed":true,"unlimited":true,"server_time":...}`.
 For limited plans (`free`: 2/day) the server counts non-refunded usages of the **license** for the current day in
@@ -122,6 +122,8 @@ cannot exceed the limit. Consume/refund churn is capped at 10x the limit of atte
 (license, activation, request id, day, action, status, timestamps); no design or order data, and no audit row per call.
 
 ### POST /v1/usage/refund
+
+When the original consume response was lost, send `cancel_pending: true` with the original request ID. A successful response cancels that ID even if the consume has yet to arrive. A delayed consume of a cancelled ID cannot debit the balance.
 Body `{"activation_id":"act_...","request_id":"..."}`, device proof. Marks a consumed usage of this activation as
 refunded if it was consumed within the last 10 minutes (use when applying the generation failed).
 `200 {"refunded":true,"unlimited":false,"limit":2,"remaining":2,"resets_at":...,"resets_at_ts":...,"server_time":...}`.
