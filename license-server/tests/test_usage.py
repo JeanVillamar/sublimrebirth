@@ -414,3 +414,40 @@ def test_non_object_plan_features_mean_no_quota(client, issue, clock, conn):
     st = d.request(client, "GET", "/v1/status", None, clock(), params={"activation_id": act})
     assert st.status_code == 200 and st.json()["usage"]["limit"] is None
     assert consume(client, d, act, clock).json()["unlimited"] is True
+
+
+def test_dtf_and_uniforms_share_free_quota_and_failed_sheet_can_be_refunded(client, issue, clock, conn):
+    _, device, activation, _ = activated(client, issue, clock)
+    assert consume(client, device, activation, clock).json()["remaining"] == 1
+
+    sheet_id = rid()
+    first = consume(client, device, activation, clock, request_id=sheet_id, action="generate_dtf")
+    assert first.status_code == 200, first.text
+    assert first.json()["remaining"] == 0
+    permit = signing.verify_lease(first.json()["permit"], keyset(client))
+    assert permit["purpose"] == "generate_dtf" and permit["request_id"] == sheet_id
+    assert permit["iat"] == clock() and permit["exp"] == clock() + 90
+    assert consume(client, device, activation, clock, request_id=sheet_id).status_code == 422
+    replay = consume(client, device, activation, clock, request_id=sheet_id, action="generate_dtf")
+    assert replay.status_code == 200 and replay.json()["remaining"] == 0
+
+    denied = consume(client, device, activation, clock)
+    assert denied.status_code == 429 and code(denied) == "daily_limit_reached"
+    assert refund(client, device, activation, clock, sheet_id).json()["remaining"] == 1
+    assert refund(client, device, activation, clock, sheet_id).json()["remaining"] == 1
+    assert consume(client, device, activation, clock, action="generate_dtf").json()["remaining"] == 0
+    assert conn.execute("SELECT COUNT(*) FROM generation_usage WHERE status='consumed'").fetchone()[0] == 2
+
+
+def test_cancelling_unconfirmed_reservation_blocks_late_consume(client, issue, clock, conn):
+    _, device, activation, _ = activated(client, issue, clock)
+    delayed = rid()
+    body = {"activation_id": activation, "request_id": delayed, "cancel_pending": True}
+    for _ in range(2):
+        cancelled = device.request(client, "POST", "/v1/usage/refund", body, clock())
+        assert cancelled.status_code == 200, cancelled.text
+        assert cancelled.json()["remaining"] == 2
+    assert consume(client, device, activation, clock, action="generate_dtf").json()["remaining"] == 1
+    late = consume(client, device, activation, clock, request_id=delayed, action="generate_dtf")
+    assert late.status_code == 409 and code(late) == "request_refunded"
+    assert conn.execute("SELECT COUNT(*) FROM generation_usage WHERE status='consumed'").fetchone()[0] == 1

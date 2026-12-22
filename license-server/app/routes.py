@@ -33,6 +33,10 @@ class UsageBody(ActivationRef):
     request_id: str = Field(pattern=r"^[A-Za-z0-9_-]{16,64}$")
 
 
+class RefundBody(UsageBody):
+    cancel_pending: bool = False
+
+
 class ConsumeBody(UsageBody):
     action: str
 
@@ -126,8 +130,20 @@ def register(app: FastAPI) -> None:
 
         def run():
             req = parse(ConsumeBody, raw)
-            return proofed(request, raw, lambda conn, now, ts, dev: service.consume_usage(
-                conn, now, dev, req.activation_id, req.request_id, req.action))
+            def reserve(conn, now, ts, device_id):
+                permit = None
+                if req.action == "generate_dtf":
+                    permit = service.signer_for(conn, st.settings).sign({
+                        "v": 1, "purpose": "generate_dtf", "request_id": req.request_id,
+                        "iat": now, "exp": now + 90,
+                    })
+                result = service.consume_usage(conn, now, device_id, req.activation_id,
+                                               req.request_id, req.action)
+                if permit is not None:
+                    result["permit"] = permit
+                return result
+
+            return proofed(request, raw, reserve)
         return await run_in_threadpool(run)
 
     @app.post("/v1/usage/refund")
@@ -135,9 +151,9 @@ def register(app: FastAPI) -> None:
         raw = await request.body()
 
         def run():
-            req = parse(UsageBody, raw)
+            req = parse(RefundBody, raw)
             return proofed(request, raw, lambda conn, now, ts, dev: service.refund_usage(
-                conn, now, dev, req.activation_id, req.request_id))
+                conn, now, dev, req.activation_id, req.request_id, cancel_pending=req.cancel_pending))
         return await run_in_threadpool(run)
 
     @app.get("/v1/status")

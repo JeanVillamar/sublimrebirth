@@ -494,9 +494,55 @@ var SFPanel=(function(){
   config.splitBatches=true;
   return $.global.SFOrder.plan(csvMemory.text,registry,config);
  }
+ var dtfState={},dtfRoot=panelHome,dtfSequence=0;
+ function dtfAction(action,settings){
+  var docRef=doc(),now=Math.floor(new Date().getTime()/1000);
+  if(action==='dtfPrepare'){
+   if(docRef!==dtfState.source||!dtfState.items)throw new Error('Vuelve a capturar la selección DTF.');
+   if(!dtfState.challenge||dtfState.challengeExpires<=now||(settings&&settings.previous===dtfState.challenge)){
+    dtfState.challenge='dtf_'+new Date().getTime().toString(36)+'_'+(++dtfSequence).toString(36)+'_'+
+     Math.floor(Math.random()*0x100000000).toString(36)+'_'+Math.floor(Math.random()*0x100000000).toString(36);
+    dtfState.challengeExpires=now+600;
+   }
+   return {ok:true,challenge:dtfState.challenge};
+  }
+  if(action==='dtfArrange'){
+   if(!settings)settings={};
+   var challenge=dtfState.source===docRef&&dtfState.challengeExpires>now?dtfState.challenge:'';
+   var token=settings.authorization,allowed=false;
+   if(typeof token==='string'&&token.length<=8192){
+    $.evalFile(new File(dtfRoot+'/license-config.js'));
+    var verifier=new ExternalObject('lib:'+new File(dtfRoot+'/vendor/dtf-verifier.dll').fsName);
+    var keys=SFLicenseConfig.pinnedKeys;
+    try{
+     for(var kid in keys)if(Object.prototype.hasOwnProperty.call(keys,kid)&&
+      verifier.authorize(token,kid,keys[kid],challenge)===true){allowed=true;break;}
+    }finally{verifier.unload();}
+   }
+   if(!allowed)throw new Error('Illustrator requiere una autorización válida para generar la mesa DTF. Vuelve a distribuir desde el panel.');
+   dtfState.challenge=null;
+  }
+  if(action!=='dtfExport')$.evalFile(new File(panelHome+'/preview.jsxinc'));
+  if(action!=='dtfCapture'){
+   loadCore('compat');loadCore('layout');
+   $.evalFile(new File(panelHome+'/dtf-core.js'));
+  }
+  var previousDtf=$.global.SFDtf;
+  try{
+   $.evalFile(new File(panelHome+'/dtf.jsxinc'));
+   if(action==='dtfCapture'){dtfState.challenge=null;return SFDtf.capture(docRef,dtfState);}
+   if(action==='dtfArrange')return SFDtf.arrange(docRef,dtfState,settings);
+   return SFDtf.exportPng(docRef,dtfState);
+  }finally{$.global.SFDtf=previousDtf;}
+ }
  function dispatch(action,role,extensionRoot,settings){
   try{
    resetBindings();
+   if(action==='dtfCapture'||action==='dtfPrepare'||action==='dtfArrange'||action==='dtfExport'){
+    var previousHome=panelHome;
+    try{panelHome=dtfRoot;return encode(dtfAction(action,settings));}
+    finally{panelHome=previousHome;}
+   }
    if(extensionRoot){var resolved=new Folder(extensionRoot);if(!resolved.exists||!new File(resolved.fsName+'/host.jsx').exists||!new File(resolved.fsName+'/CSXS/manifest.xml').exists)throw new Error('La carpeta de la extensión no es válida: '+extensionRoot);panelHome=resolved;}
    var message='',d;
    if(action==='status')return encode({ok:true,state:snapshot()});

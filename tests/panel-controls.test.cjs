@@ -204,7 +204,7 @@ function labelStatus(p,extra={}){
 test('Etiqueta mueve los controles de logo, conserva seis nombres y muestra las dos muestras esquemáticas',()=>{
  const html=fs.readFileSync('panel/index.html','utf8');
  const tabs=html.match(/<nav[^>]+aria-label="Módulos">([^\n]+)<\/nav>/)[1];
- assert.deepEqual([...tabs.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m=>m[1]),['Moldes','Plantilla','Etiqueta','Vista previa','Pedidos','Licencia']);
+ assert.deepEqual([...tabs.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m=>m[1]),['Moldes','Plantilla','Etiqueta','Vista previa','Pedidos','DTF','Licencia']);
  const part=html.split('id="module-label"')[1].split('id="module-preview"')[0];
  for(const id of ['garmentLabel','importLogo']){
   assert.equal(html.split('id="'+id+'"').length,2);
@@ -493,4 +493,43 @@ test('scaling registration displays pending and result messages beside the contr
  assert.match(p.requests.at(-1).code,/"clearAllAdaptation"/);
  p.reply({ok:true,state:{document:'Example.ai',bindings:{},fixedCount:0,scaledCount:0},message:'Se quitaron 3 reglas de tamaño.'});
  assert.match(ids.adaptationState.textContent,/0 con tamaño fijo · 0 registrados para escalar/);
+});
+
+test('DTF captura, conserva medidas y genera con ajustes en milímetros',()=>{
+ const p=panel();p.reply({ok:true});
+ p.ids.dtfCapture.onclick();p.reply({ok:true,dtfDesigns:[{id:'a',label:'Escudo',widthMm:40,heightMm:80},{id:'b',label:'Logo',widthMm:30,heightMm:20}]});
+ assert.equal(p.ids.dtfRows.children.length,2);
+ const row=p.ids.dtfRows.children[0];
+ const inputs=row.children.filter(n=>n.tagName==='label').slice(1).map(n=>n.children[0]);
+ assert.equal(inputs.length,2);
+ inputs[0].value='50';inputs[0].events.input();
+ assert.match(row.children.at(-1).textContent,/100/);
+ inputs[1].value='3';inputs[1].events.input();
+ p.ids.dtfArrange.onclick();
+ assert.match(p.requests.at(-1).code,/"id":"a","widthMm":50,"quantity":3/);
+ assert.match(p.requests.at(-1).code,/"id":"b","widthMm":30,"quantity":1/);
+ p.reply({ok:true,dtfArranged:true,message:'Distribuido'});
+ p.ids.dtfExport.onclick();
+ assert.match(p.requests.at(-1).code,/dtfExport/);
+});
+
+test('DTF keeps stale rows disabled when Illustrator does not confirm the new selection',()=>{
+ const p=panel();p.reply({ok:true});
+ p.ids.dtfCapture.onclick();
+ p.reply({ok:true,dtfDesigns:[{id:'C1-D1',label:'Escudo',widthMm:40,heightMm:80}]});
+ assert.equal(p.ids.dtfArrange.disabled,false);
+
+ p.ids.dtfCapture.onclick();
+ const unconfirmed=p.requests.at(-1);
+ p.expire();
+ assert.equal(p.ids.dtfCapture.disabled,false);
+ assert.equal(p.ids.dtfArrange.disabled,true);
+ assert.equal(p.ids.dtfRows.children.length,0);
+ assert.match(p.ids.dtfMessage.textContent,/Vuelve a capturar/);
+
+ p.ids.dtfCapture.onclick();
+ p.reply({ok:true,dtfDesigns:[{id:'C3-D1',label:'Logo',widthMm:30,heightMm:20}]});
+ unconfirmed.cb(JSON.stringify({ok:true,dtfDesigns:[{id:'C2-D1',label:'Escudo',widthMm:40,heightMm:80}]}));
+ p.ids.dtfArrange.onclick();
+ assert.match(p.requests.at(-1).code,/"id":"C3-D1"/);
 });

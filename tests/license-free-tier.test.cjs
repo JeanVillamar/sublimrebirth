@@ -269,3 +269,41 @@ test('overlapping status refreshes each store their answer (a status write is no
   assert.equal(JSON.parse(e.storage._m['subliflow.license.v1']).usage.remaining,1);
   assert.equal(b.remaining,1);
 });
+
+
+test('switching from an uncertain DTF request waits for confirmed cancellation',()=>{
+  const e=freeEnv();
+  const first='dtf_pending_sheet_one',next='dtf_pending_sheet_two';
+  const reserve=id=>{let result;e.client.consumeGeneration(r=>{result=r;},'generate_dtf',id);return result;};
+  e.queue.push({err:{kind:'network'}});
+  assert.equal(reserve(first).code,'service_unavailable');
+  e.queue.push(e.json(404,{error:{code:'usage_not_found'}}));
+  assert.equal(reserve(next).code,'usage_not_found');
+  assert.equal(e.reqs.length,2);
+  assert.deepEqual(JSON.parse(e.reqs[1].body),{activation_id:'act_1',request_id:first,cancel_pending:true});
+
+  e.queue.push(e.json(200,{refunded:false,remaining:1,limit:2}));
+  assert.equal(reserve(next).code,'service_unavailable');
+  assert.equal(e.reqs.length,3);
+
+  e.queue.push(e.json(200,{refunded:true,remaining:2,limit:2}));
+  e.queue.push(e.json(200,{allowed:true,remaining:1,limit:2,permit:'signed'}));
+  assert.equal(reserve(next).requestId,next);
+  assert.equal(JSON.parse(e.reqs[3].body).request_id,first);
+  assert.equal(JSON.parse(e.reqs[4].body).request_id,next);
+});
+
+test('an expired refund releases a confirmed old reservation before switching actions',()=>{
+  const e=freeEnv(),id='dtf_expired_sheet_one';
+  const reserve=()=>{let result;e.client.consumeGeneration(r=>{result=r;},'generate_dtf',id);return result;};
+  e.queue.push({err:{kind:'timeout'}});
+  assert.equal(reserve().code,'service_unavailable');
+  e.queue.push(e.json(409,{error:{code:'refund_window_expired'}}));
+  e.queue.push(e.json(200,{allowed:true,remaining:0,limit:2}));
+  const next=e.call(e.client.consumeGeneration);
+  assert.equal(next.ok,true);
+  assert.notEqual(next.requestId,id);
+  assert.deepEqual(e.reqs.map(r=>r.path),['/v1/usage/consume','/v1/usage/refund','/v1/usage/consume']);
+  assert.equal(JSON.parse(e.reqs[1].body).request_id,id);
+  assert.equal(JSON.parse(e.reqs[2].body).action,'generate');
+});
