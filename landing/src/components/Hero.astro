@@ -20,7 +20,7 @@ import Requirements from './Requirements.astro';
 
     <!-- Layer 1: solid word behind -->
     <p class="hero-back display absolute inset-x-0 top-[17%] text-center leading-none text-bone md:top-[14%]" data-hero-back>
-      <span class="line-mask block"><span class="block" data-hero-line>Master the</span></span>
+      <span class="line-mask block"><span class="block" data-hero-line>De la <span class="inline-block w-[0.42em]"></span>lista</span></span>
     </p>
 
     <!-- Layer 2: valkyrie -->
@@ -42,19 +42,19 @@ import Requirements from './Requirements.astro';
 
     <!-- Layer 3: outline word in front -->
     <p class="hero-front display outline-text pointer-events-none absolute inset-x-0 bottom-[13%] text-center leading-none" data-hero-front>
-      <span class="line-mask block"><span class="block" data-hero-line>Pattern</span></span>
+      <span class="line-mask block"><span class="block" data-hero-line>al plotter</span></span>
     </p>
   </div>
 
   <!-- Offer: always inside the first viewport -->
   <div class="hero-offer shell relative z-10 grid gap-6 pb-10 lg:grid-cols-12 lg:items-end lg:gap-x-10 lg:pb-12">
     <div class="pointer-events-none absolute inset-x-0 -top-14 h-14 bg-[linear-gradient(to_bottom,transparent,#141517)]" aria-hidden="true"></div>
-    <h1 id="hero-title" class="display text-[clamp(2.125rem,4.4vw,3.75rem)] leading-[1.02] text-balance lg:col-span-7">
-      Uniformes sublimados, generados dentro de Illustrator
+    <h1 id="hero-title" class="display text-[clamp(2.125rem,4.4vw,3.75rem)] leading-[1.1] text-balance lg:col-span-7">
+      Plugin de sublimación para Illustrator: uniformes con nombres, números y tallas
     </h1>
     <div class="flex flex-col gap-5 lg:col-span-5">
       <p class="max-w-xl text-base leading-relaxed text-bone/85 md:text-lg">
-        Carga la lista con nombres, números y tallas, y {site.name} arma las piezas de cada uniforme en mesas de trabajo listas para producción.
+        Cargas la lista de jugadores y {site.name} automatiza el resto: arma cada camiseta y acomoda las piezas en la mesa de trabajo, listas para imprimir.
       </p>
       <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <a href="/descargar/" class="btn btn-primary justify-between"><span>Descargar gratis</span><span class="arrow" aria-hidden="true">→</span></a>
@@ -66,8 +66,8 @@ import Requirements from './Requirements.astro';
 
   <!-- Intro copy (kept short: the offer above already says what the product does) -->
   <div class="shell relative grid gap-8 border-t border-line py-12 md:grid-cols-12 md:py-16">
-    <p class="display text-[clamp(1.75rem,3.6vw,3rem)] md:col-span-6" data-reveal>
-      Automatiza lo repetitivo.<br /><span class="outline-text">Domina lo creativo.</span>
+    <p class="display text-[clamp(1.75rem,3.6vw,3rem)] leading-[1.12] md:col-span-6" data-reveal>
+      Tú diseñas una.<br /><span class="outline-text">Salen todas.</span>
     </p>
     <div class="flex flex-col gap-5 md:col-span-5 md:col-start-8" data-reveal>
       <Compat />
@@ -86,8 +86,13 @@ import Requirements from './Requirements.astro';
   @media (min-width: 768px) { .hero-art { --offer: 22rem; } }
   @media (min-width: 1024px) { .hero-art { --offer: 16rem; } }
   .hero-offer { margin-top: -2rem; }
+  /* Short viewports (phones in landscape): drop the artwork so the offer and its actions come first. */
+  @media (max-height: 560px) {
+    .hero-art { display: none; }
+    .hero-offer { margin-top: 0; padding-top: 5rem; }
+  }
   .hero-back { font-size: min(17.5vw, 260px, 36cqh); }
-  .hero-front { font-size: min(24vw, 360px, 46cqh); }
+  .hero-front { font-size: min(17.5vw, 260px, 38cqh); }
   /* Extra room below the line so the outlined word keeps its bottom stroke. */
   .hero-art :global(.line-mask) { padding-bottom: 0.2em; margin-bottom: -0.2em; }
   .hero-figure :global(img) {

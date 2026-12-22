@@ -46,3 +46,50 @@ Out of scope: prices, legal text, Polar mode, pushing, PR, and uploading `landin
 - In Cloudflare: redirect http to https and www to the apex (still 200 without redirect on 2026-12-15).
 - Point the Polar success URL at `/gracias/` with the trailing slash.
 - Decide whether to build a 2017-2026 installer from the current main; the published one is 2026 only.
+
+## Follow-up: copy rewrite and plan differentiation (2026-12-15)
+
+- [x] T4 (inline): Spanish, plainer copy across the landing; English display phrases removed.
+- [x] T5 (inline): plans differentiated with a pitch, a "Próximamente" block and a comparison table.
+- Planned, not built yet: Vectorizador (Individual and up), Extractor and Mockup 3D (Taller and up), larger AI quota (Fábrica). They live in `plans[].soon` and in `comparison` rows with `soon: true` in `landing/src/config/site.ts`; move them to `features` only once shipped.
+- Check: `npm run build` in Docker, 0 errors and 0 warnings, 8 pages; visual review at 1440x900 and 390x844, no horizontal overflow.
+- Redirects http to https and www to apex verified (301). The www rule still dropped the query string when checked.
+- Pending (owner): confirm the plan split and AI quotas, upload the new zip to Cloudflare.
+
+## Follow-up: essential features and new captures (2026-12-16)
+
+Why: the panel gained features (merged to main in PR #10) and the landing did not mention size preview, scaling rules,
+piece replacement, pants or order recovery. Owner approved the proposal, including publishing the installer on srv01.
+TDD: not applicable to the landing (see Constraints). Check: `npm run build` in Docker plus visual review.
+Delivery: same branch and PR #9. The source `.rar` files stay out of Git.
+
+- [x] T6 (inline, operations only): publish installer "Texto-y-Escala" on srv01, keeping previous entries.
+- [x] T7 (delegated: 2+ files): orders capture as main image, "Lo que hace por ti" section, shorter label section, FAQ on the 30-uniform limit.
+- [x] T8 (inline): visual review on desktop and mobile.
+- T7/T8 evidence: `npm run build` in Docker, 0 errors, 0 warnings, 8 pages. Reviewed in ego lite at 1440, 768 and 390 px:
+  no horizontal overflow, no broken images, the three lightboxes open. Fixed in review: overlapping two-line titles, empty
+  column in the label section, zoom badge covering the panel.
+- T6: published on srv01 on 2026-12-16 as SublimRebirth-0.9.4-Illustrator-2026-Piloto-Texto-y-Escala.zip (sha256
+  bb56c0dd86e856d415e29e87e67e057b7f96a3a7a7461dc3740211e12d9f469e). The exe read back from the server has sha256
+  3a08b81a0eea41fb3df77715541e84dbd4c7ce5f9276079fb814ce20cb9a6cd2, equal to the delivered one. All four manifest entries match
+  their files; backup in downloads.json.bak-0.9.4-28be798. Signed-link download not exercised.
+- Next (owner): upload landing/sublimrebirth-landing-2026-12-16.zip to Cloudflare, merge PR #9.
+
+## Follow-up: search structure and accent fix (2026-12-16)
+
+Why: section headings were slogans that said nothing to search engines, and the reveal animation cut accents on tight headings.
+Keyword research (OpenSEO, MX/CO/EC/US) found small Spanish demand for plugin phrases and larger English demand.
+TDD: not applicable to the landing. Check: `npm run build` in Docker plus visual review.
+
+- [x] T9 (inline: mechanical, already-understood edits): title, description, h1 and one descriptive h2 per section; slogans stay as display text.
+- [x] T10 (inline): only mask reveals animate clip-path; looser title line height; plan cards stack below 1024 px.
+- T9/T10 evidence: 0 errors, 0 warnings, 8 pages. Reviewed in ego lite at 1440, 1280, 1024, 768 and 390 px: no horizontal overflow,
+  no plan card overflow, lightbox, layout tabs and price toggle work, no dead anchors, 3 JSON-LD blocks parse.
+- Copy limit: material saving packs by rectangle (PANEL-DISENOS.md), so the FAQ says it does not nest by outline.
+- Decision (owner): English version and Polar production wait until close to launch. The panel is Spanish only.
+- Next (owner): upload landing/sublimrebirth-landing-2026-12-16-v4.zip to Cloudflare, push, merge PR #9.
+- [x] T11 (inline): the performance section says the time depends on the computer and the design. Build 0 errors; checked in ego lite at 1440 and 390 px.
+- Open (owner): the published installer targets Illustrator 2026 only, so it does not work in Illustrator 2019. dist/illustrator-2017-2026 predates
+  the 2026-12-15/16 panel fixes; rebuild on Windows with `tools/build-installer.ps1 -IllustratorUniversal` and test in 2019 before announcing it.
+- [x] T12 (inline): FAQ entry naming "camisas" and "playeras" (regional words for the same garment). "Automatizado de camisas illustrator" has no
+  measurable demand in MX; kept as a video title idea only. Build 0 errors; checked in ego lite at 1440 and 390 px.

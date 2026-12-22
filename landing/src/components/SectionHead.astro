@@ -1,20 +1,24 @@
 ---
 interface Props {
+  /** Descriptive section heading (the h2). Says what the section is about, for search engines and screen readers. */
+  title: string;
+  /** Large display slogan below the heading. Plain text, not a heading. */
   lines: string[];
   outlineLast?: boolean;
   id?: string;
   class?: string;
-  /** Tailwind text-size class for the heading. */
+  /** Tailwind text-size class for the slogan. */
   size?: string;
 }
-const { lines, outlineLast = false, id, class: cls = '', size = 'text-[clamp(2.75rem,8vw,7.5rem)]' } = Astro.props;
+const { title, lines, outlineLast = false, id, class: cls = '', size = 'text-[clamp(2.75rem,8vw,7.5rem)]' } = Astro.props;
 ---
 <header class={cls}>
-  <h2 id={id} class:list={['display', size]} data-split>
+  <h2 id={id} class="mb-6 max-w-2xl text-lg font-medium leading-snug text-bone text-balance md:mb-8 md:text-xl">{title}</h2>
+  <p class:list={['display', size]} data-split>
     {lines.map((l, i) => (
       <span class="line-mask block">
         <span class:list={['block', outlineLast && i === lines.length - 1 && 'outline-text']} data-line>{l}</span>
       </span>
     ))}
-  </h2>
+  </p>
 </header>

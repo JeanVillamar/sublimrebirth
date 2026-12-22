@@ -1,8 +1,12 @@
 ---
 import { getImage } from 'astro:assets';
-import captura from '../assets/captura-illustrator.png';
+import pedidos from '../assets/captura-pedidos.png';
+import vistaPrevia from '../assets/captura-vista-previa.png';
+import escala from '../assets/captura-escala.png';
 const items = [
-  { id: 'lb-captura', img: await getImage({ src: captura, format: 'webp', quality: 90 }), alt: 'Captura ampliada: Adobe Illustrator con el panel SublimRebirth en la pestaña Etiqueta, una camiseta verde, un short y la etiqueta de talla' },
+  { id: 'lb-captura', img: await getImage({ src: pedidos, format: 'webp', quality: 90 }), alt: 'Captura ampliada: pestaña Pedidos del panel SublimRebirth con la lista de jugadores PÉREZ 07 M y MUÑOZ 10 L, junto a las camisetas generadas' },
+  { id: 'lb-vista-previa', img: await getImage({ src: vistaPrevia, format: 'webp', quality: 90 }), alt: 'Captura ampliada: pestaña Vista previa del panel SublimRebirth con «Comparar todas las tallas» y las piezas de la camiseta y el short en dos tallas' },
+  { id: 'lb-escala', img: await getImage({ src: escala, format: 'webp', quality: 90 }), alt: 'Captura ampliada: sección «Escala de escudos, logos y textos» del panel SublimRebirth, con los botones «Conservar tamaño» y «Escalar con la talla»' },
 ];
 ---
 {items.map((it) => (
