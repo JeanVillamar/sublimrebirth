@@ -42,13 +42,13 @@ function panel(plan,statusUsage){
  }
  ids.mode.value='material';ids.size.value='S,M,L';
  const document={getElementById:id=>ids[id],createElement:t=>new Element(t),querySelectorAll:s=>nodes.filter(n=>s.split(',').includes(n.tagName))};
- const logs=[];
+ const logs=[],windowEvents={};
  const bridge={getSystemPath:()=> 'file:///C:/extension',registerKeyEventsInterest(){},openURLInDefaultBrowser:u=>opened.push(u),evalScript:(code,cb)=>{hostRequests.push({code,cb});}};
- const context=vm.createContext({document,console:{log:m=>logs.push(String(m)),error(){},warn(){}},window:{__adobe_cep__:bridge,localStorage:null,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements'),SFLicense:L,SFLicenseConfig:{},addEventListener(){},
+ const context=vm.createContext({document,console:{log:m=>logs.push(String(m)),error(){},warn(){}},window:{__adobe_cep__:bridge,localStorage:null,SFOrderDraft:require('../panel/order-draft'),SFPreferences:require('../panel/preferences'),SFPaths:require('../panel/paths'),SFMeasurements:require('../panel/measurements'),SFLicense:L,SFLicenseConfig:{},addEventListener(name,fn){windowEvents[name]=fn;},
   SFLicenseUI:{create:opts=>LicenseUI.create({...opts,client:env.client,now:()=>T0,log:m=>logs.push(String(m))})}},setTimeout:()=>1,clearTimeout(){}});
  vm.runInContext(fs.readFileSync('panel/app.js','utf8'),context);
  const usageReqs=()=>env.reqs.filter(r=>/usage\/(consume|refund)/.test(r.path));
- return {env,ids,hostRequests,opened,logs,usageReqs,reply(d){hostRequests.at(-1).cb(JSON.stringify(d));},
+ return {env,ids,hostRequests,opened,logs,usageReqs,windowEvents,reply(d){hostRequests.at(-1).cb(JSON.stringify(d));},
   /* drive the order flow up to a confirmed, reviewed order so generateOrder is reachable */
   readyToGenerate(){
    ids.mode.value=plan==='free'?'fast':'material';
@@ -181,10 +181,14 @@ test('DTF cobra una generación al distribuir, reembolsa los fallos y no vuelve 
  assert.equal(request.action,'generate_dtf');
  assert.equal(request.request_id,'dtf_host_sheet_01');
  const requestId=request.request_id;
+ p.env.queue.push({err:{kind:'network'}});
+ p.reply(process.env.SF_DTF_ILLUSTRATOR_FAILURE?JSON.parse(process.env.SF_DTF_ILLUSTRATOR_FAILURE):{ok:false,message:'Las copias no caben.'});
  p.env.queue.push(json(200,{refunded:true,unlimited:false,limit:2,remaining:2,resets_at_ts:T0+3600,server_time:T0}));
- p.reply({ok:false,message:'Las copias no caben.'});
+ p.windowEvents.online();
+ p.windowEvents.online();
  assert.equal(p.usageReqs()[1].path,'/v1/usage/refund');
  assert.equal(JSON.parse(p.usageReqs()[1].body).request_id,requestId);
+ assert.equal(JSON.parse(p.usageReqs()[2].body).request_id,requestId);
 
  p.env.queue.push(allowed(1));
  p.ids.dtfArrange.onclick();
@@ -193,5 +197,5 @@ test('DTF cobra una generación al distribuir, reembolsa los fallos y no vuelve 
  p.ids.dtfExport.onclick();
  assert.equal(actionOf(p.hostRequests.at(-1)),'dtfExport');
  p.reply({ok:true,message:'PNG guardado.'});
- assert.deepEqual(p.usageReqs().map(req=>req.path),['/v1/usage/consume','/v1/usage/refund','/v1/usage/consume']);
+ assert.deepEqual(p.usageReqs().map(req=>req.path),['/v1/usage/consume','/v1/usage/refund','/v1/usage/refund','/v1/usage/consume']);
 });

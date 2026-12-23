@@ -213,6 +213,12 @@
    if(typeof client.isLimited!=='function'||!client.isLimited())return;
    client.refreshUsage(function(){render();});
   }
+  if(opts.window&&typeof client.retryRefunds==='function'){
+   var retryRefunds=function(){client.retryRefunds(function(r){if(r.refunded)render();});};
+   if(opts.window.addEventListener)opts.window.addEventListener('online',retryRefunds);
+   if(opts.window.setInterval)opts.window.setInterval(retryRefunds,15000);
+   retryRefunds();
+  }
   if(first.state!=='not_activated')client.renewIfDue(true,function(){render();refreshUsage();});
   var api={
    allow:function(action){
@@ -229,8 +235,9 @@
    limited:function(){return typeof client.isLimited==='function'&&client.isLimited();},
    dtfLease:function(){return client.dtfLease();},
    consume:function(cb,action,challenge){client.consumeGeneration(function(r){render();cb(r);},action,challenge);},
-   refund:function(id,cb){
-    client.refundGeneration(id,function(r){
+   refund:function(id,cb,retryOnReconnect){
+    var refund=retryOnReconnect?client.queueRefund:client.refundGeneration;
+    refund(id,function(r){
      if(!r.ok)(opts.log||function(m){if(typeof console!=='undefined')console.log(m);})('SublimRebirth: no se pudo devolver la generación ('+(r.code||'error')+').');
      render();if(cb)cb(r);
     });

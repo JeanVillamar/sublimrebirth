@@ -307,3 +307,38 @@ test('an expired refund releases a confirmed old reservation before switching ac
   assert.equal(JSON.parse(e.reqs[1].body).request_id,id);
   assert.equal(JSON.parse(e.reqs[2].body).action,'generate');
 });
+
+test('failed DTF refund is replayed once at a time after reconnect and panel reload',()=>{
+  const e=freeEnv(),id='dtf-refund-00000001';
+  e.queue.push({err:{kind:'network'}});
+  assert.equal(e.call(e.client.queueRefund,id).code,'service_unavailable');
+
+  const restarted=L.createClient({storage:e.storage,transport:e.transport,clock:()=>e.now,pinnedKeys:pinned});
+  let finish;
+  e.queue.push({hold:cb=>{finish=cb;}});
+  restarted.retryRefunds(()=>{});
+  restarted.retryRefunds(()=>{});
+  assert.equal(e.reqs.length,2);
+  assert.deepEqual(e.reqs.map(r=>JSON.parse(r.body).request_id),[id,id]);
+  finish(null,e.json(200,{refunded:true,unlimited:false,limit:2,remaining:2}));
+  restarted.retryRefunds(()=>{});
+  assert.equal(e.reqs.length,2);
+});
+
+test('a terminal DTF refund expiry stops retries',()=>{
+  const e=freeEnv(),id='dtf-refund-00000002';
+  e.queue.push(e.json(409,{error:{code:'refund_window_expired',message:'expired'}}));
+  assert.equal(e.call(e.client.queueRefund,id).code,'refund_window_expired');
+  e.client.retryRefunds(()=>{});
+  assert.equal(e.reqs.length,1);
+});
+
+test('a deactivated DTF license stops queued refund retries',()=>{
+  const e=freeEnv(),id='dtf-refund-00000003';
+  e.queue.push({err:{kind:'network'}});
+  e.call(e.client.queueRefund,id);
+  e.queue.push(e.json(404,{error:{code:'activation_not_found',message:'deactivated'}}));
+  e.client.retryRefunds(()=>{});
+  e.client.retryRefunds(()=>{});
+  assert.equal(e.reqs.length,2);
+});
