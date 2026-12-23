@@ -27,23 +27,23 @@ export const supportMailtoUrl = `mailto:${contact.supportEmail}`;
 export const site = {
   name: 'SublimRebirth',
   version: 'v0.9.4',
-  tagline: 'Automatiza lo repetitivo. Domina lo creativo.',
+  tagline: 'Tú diseñas una. Salen todas.',
   description:
-    'Plugin para Adobe Illustrator que automatiza la generación y distribución de piezas textiles de sublimación: uniformes personalizados y mesas de trabajo listas para producción.',
+    'Plugin para Adobe Illustrator que automatiza la generación y distribución de piezas textiles de sublimación: uniformes personalizados y mesas DTF a tamaño real.',
   url: 'https://sublimrebirth.com',
 
   /** Search/social metadata. The OG image (1200x630) lives in /public. */
   seo: {
-    title: 'SublimRebirth | Plugin de Illustrator para uniformes sublimados',
+    title: 'Plugin de sublimación para Illustrator | SublimRebirth',
     description:
-      'Plugin para Adobe Illustrator que genera uniformes sublimados con nombres, números y tallas desde una lista. Plan gratis, sin tarjeta.',
+      'Genera uniformes sublimados en Illustrator con nombres, números y tallas desde una lista CSV. Acomoda las piezas y prepara mesas DTF a tamaño real. Empieza gratis, sin tarjeta.',
     ogImage: '/og.jpg',
     ogImageAlt: 'SublimRebirth: plugin de Adobe Illustrator para generar uniformes sublimados',
   },
 
   /** Technical requirements, shown on the home page, /descargar and next to the paid plans. */
   requirements: {
-    illustrator: 'Adobe Illustrator 2026 (30.x)',
+    illustrator: 'Adobe Illustrator 2017–2026',
     windows: 'Windows 10 u 11',
     dotnet: '.NET Framework 4.8',
     unsupported: 'Aún no está disponible para macOS ni para CorelDRAW.',
@@ -58,7 +58,7 @@ export const site = {
     contact: mailtoUrl as string | null,
   },
 
-  ctaLabel: 'Obtener el plugin',
+  ctaLabel: 'Descargar gratis',
   ctaPendingNote: 'Enlace de adquisición disponible próximamente.',
 
   platforms: {
@@ -128,6 +128,10 @@ export interface Plan {
   /** Intro line for the feature list. */
   featuresIntro?: string;
   features: string[];
+  /** Announced but not built yet: always rendered with a "Próximamente" mark. Move to `features` once shipped. */
+  soon?: string[];
+  /** One line saying who the plan is for. */
+  pitch: string;
 }
 
 /**
@@ -148,32 +152,37 @@ export const pricing = {
       price: { monthly: 9.99, yearly: 99.9 },
       checkoutUrl: { monthly: checkoutLink('polar_cl_eEmqpiIY6FH5mP8asbxWxT0a2YlL2G3p0lPFN1MYGFI'), yearly: checkoutLink('polar_cl_BkD4u97d6GJrgQDucytvsxuHv0eNAXQKWOfyu1YoYTE') },
       ctaLabel: 'Elegir Individual',
+      pitch: 'Para quien diseña y produce solo.',
+      featuresIntro: 'Lo del plan gratis, y además:',
       features: [
-        'Generación automática de uniformes desde la lista del pedido (nombres y números)',
-        'Distribución de piezas en mesas de trabajo',
+        'Generas las veces que quieras, sin límite diario',
         'Modo ahorro de material',
-        'Modelos y plantillas propias reutilizables',
-        'Sin límites diarios de generación',
-        'Actualizaciones incluidas',
-        'Funciona sin internet hasta 7 días',
-        'Soporte por WhatsApp y correo',
+        'Tus propios moldes y tallas',
+        'Trabajas hasta 7 días sin internet',
+        'Ayuda por WhatsApp y correo',
       ],
+      soon: ['Vectorizador: pasa un logo borroso a trazos limpios'],
     },
     {
       id: 'taller',
       name: 'Taller',
       seats: '3 computadoras',
       featured: true,
-      badge: 'Más elegido',
+      badge: 'Recomendado',
       price: { monthly: 17.99, yearly: 179.9 },
       checkoutUrl: { monthly: checkoutLink('polar_cl_a2YrSc52OVy0bBhitMcoHe5Slemb4MriOaD8w4MiuPI'), yearly: checkoutLink('polar_cl_X0bdPR7vtvtussg0XTD3erNgX2P3pAIlrRpmU2hjj16') },
       ctaLabel: 'Elegir Taller',
-      featuresIntro: 'Todo lo de Individual, y además:',
+      pitch: 'Para talleres que reciben pedidos todos los días.',
+      featuresIntro: 'Lo de Individual, y además:',
       features: [
         '3 computadoras con una sola licencia',
         'Cambio de computadora desde soporte, sin costo',
-        'Soporte prioritario (respuesta en menos de 24 h hábiles)',
-        'Sesión de configuración inicial por videollamada (1 h)',
+        'Te respondemos primero, en menos de 24 h hábiles',
+        'Lo dejamos configurado contigo en una videollamada de 1 h',
+      ],
+      soon: [
+        'Extractor: de la foto de una camiseta a sus logos y estampados por separado',
+        'Mockup 3D con enlace para que tu cliente apruebe antes de imprimir',
       ],
     },
     {
@@ -183,25 +192,39 @@ export const pricing = {
       price: null,
       checkoutUrl: { monthly: null, yearly: null },
       ctaLabel: 'Cotizar',
-      featuresIntro: 'Todo lo de Taller, y además:',
+      pitch: 'Para producción grande, con varios diseñadores.',
+      featuresIntro: 'Lo de Taller, y además:',
       features: [
-        'Computadoras según tu producción',
-        'Configuración de tus modelos y tallas por nuestro equipo',
-        'Capacitación para tu equipo',
-        'Factura y condiciones comerciales a medida',
-        'Acceso anticipado a nuevas funciones (CorelDRAW en desarrollo)',
+        'Las computadoras que necesites',
+        'Cargamos tus moldes y tallas por ti',
+        'Capacitamos a tu equipo',
+        'Factura y condiciones a tu medida',
       ],
+      soon: ['Más cupo en las funciones con IA', 'Acceso anticipado a la versión para CorelDRAW'],
     },
   ] satisfies Plan[],
-  comparisonNote: 'Los planes de pago no tienen límites diarios de generación: pagas por computadora, no por créditos, programas ni diseños.',
+  comparisonNote: 'En los planes de pago no hay límite diario de generaciones, con hasta 30 uniformes por pedido: pagas por computadora, no por pedido. Las funciones con IA que vienen en camino tendrán un cupo al mes.',
+  /** Side-by-side table. Columns: free, then `plans` in order. `true` = included, `null` = not included. */
+  comparison: [
+    { label: 'Computadoras', values: ['1', '1', '3', '4 o más'] },
+    { label: 'Veces que puedes generar', values: ['2 al día', 'Sin límite', 'Sin límite', 'Sin límite'] },
+    { label: 'Nombres, números y tallas desde tu lista', values: [true, true, true, true] },
+    { label: 'Modo ahorro de material', values: [null, true, true, true] },
+    { label: 'Tus propios moldes', values: [null, true, true, true] },
+    { label: 'Trabajar sin internet', values: [null, '7 días', '7 días', '7 días'] },
+    { label: 'Puesta en marcha', values: [null, null, 'Videollamada', 'La hacemos nosotros'] },
+    { label: 'Vectorizador', soon: true, values: [null, true, true, true] },
+    { label: 'Extractor de logos y estampados', soon: true, values: [null, null, true, true] },
+    { label: 'Mockup 3D para tu cliente', soon: true, values: [null, null, true, true] },
+  ] as { label: string; soon?: boolean; values: (string | true | null)[] }[],
   /** Free plan: downloadable at /descargar, license issued automatically by the license server. */
   free: {
     label: 'Gratis',
-    headline: '2 generaciones al día, funciones básicas, 1 computadora',
+    headline: 'Genera 2 veces al día en 1 computadora, con cupo compartido entre uniformes y DTF',
     cta: 'Descargar gratis',
     href: '/descargar/',
-    included: ['Generación automática (2 por día)', 'Distribución en mesas de trabajo', 'Modelos incluidos'],
-    notIncluded: ['Modo ahorro de material', 'Modelos propios'],
+    included: ['Nombres, números y tallas desde tu lista', 'Piezas acomodadas en mesas de trabajo', 'Mesas DTF y exportación PNG transparente', 'Moldes incluidos'],
+    notIncluded: ['Modo ahorro de material', 'Moldes propios'],
     note: 'Sin tarjeta. Necesitas internet para generar.',
   },
   transferText: '¿Pagas desde Ecuador por transferencia?',
