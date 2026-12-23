@@ -213,8 +213,12 @@
    if(typeof client.isLimited!=='function'||!client.isLimited())return;
    client.refreshUsage(function(){render();});
   }
+  function renderRefund(r){
+   if(r.refundPendingInMemory)render('No se pudo guardar la devolución pendiente. Mantén abierto el panel y reconéctate para reintentar.','warning');
+   else render();
+  }
   if(opts.window&&typeof client.retryRefunds==='function'){
-   var retryRefunds=function(){client.retryRefunds(function(r){if(r.refunded)render();});};
+   var retryRefunds=function(){client.retryRefunds(function(r){if(r.refunded||r.usageUpdated||r.refundPendingInMemory)renderRefund(r);});};
    if(opts.window.addEventListener)opts.window.addEventListener('online',retryRefunds);
    if(opts.window.setInterval)opts.window.setInterval(retryRefunds,15000);
    retryRefunds();
@@ -239,7 +243,7 @@
     var refund=retryOnReconnect?client.queueRefund:client.refundGeneration;
     refund(id,function(r){
      if(!r.ok)(opts.log||function(m){if(typeof console!=='undefined')console.log(m);})('SublimRebirth: no se pudo devolver la generación ('+(r.code||'error')+').');
-     render();if(cb)cb(r);
+     renderRefund(r);if(cb)cb(r);
     });
    },
    openPlans:function(){
