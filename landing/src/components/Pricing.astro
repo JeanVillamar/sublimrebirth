@@ -11,7 +11,7 @@ const free = pricing.free;
 <section id="precios" class="relative overflow-hidden border-t border-line py-24 md:py-36" aria-labelledby="precios-title" data-pricing data-billing="monthly">
   <div class="shell flex flex-col gap-12 md:gap-16">
     <div class="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-      <SectionHead id="precios-title" lines={['Un plan', 'para tu taller.']} outlineLast />
+      <SectionHead id="precios-title" title="Precios para talleres de sublimación" lines={['Empieza gratis.', 'Paga si te sirve.']} outlineLast />
       <div class="flex flex-col gap-3" data-reveal>
         <div class="billing-toggle hidden" role="group" aria-label="Periodo de facturación" data-toggle>
           <button type="button" class="tag" data-period="monthly" aria-pressed="true">{pricing.toggle.monthly}</button>
@@ -40,15 +40,16 @@ const free = pricing.free;
       <a href={free.href} class="btn btn-primary shrink-0 justify-between"><span>{free.cta}</span><span class="arrow" aria-hidden="true">→</span></a>
     </div>
 
-    <ul class="grid gap-6 md:grid-cols-3 md:items-stretch">
+    <ul class="grid gap-6 lg:grid-cols-3 lg:items-stretch">
       {pricing.plans.map((plan) => (
         <li class:list={['plan flex flex-col gap-6 bg-ink-2 p-6 md:p-8', plan.featured ? 'frame border-ember' : 'border border-line']} data-reveal>
           <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="display text-4xl">{plan.name}</h3>
               {'badge' in plan && plan.badge && <span class="tag border border-ember px-2 py-1 text-ember">{plan.badge}</span>}
             </div>
             <span class="tag">{plan.seats}</span>
+            <p class="text-sm text-bone">{plan.pitch}</p>
           </div>
 
           <div class="min-h-[5.5rem]">
@@ -75,6 +76,18 @@ const free = pricing.free;
                 </li>
               ))}
             </ul>
+            {plan.soon.length > 0 && (
+              <div class="mt-auto flex flex-col gap-3 border-t border-dashed border-line pt-4">
+                <p class="tag text-ember">Próximamente</p>
+                <ul class="flex flex-col gap-3">
+                  {plan.soon.map((f) => (
+                    <li class="grid grid-cols-[1rem_1fr] gap-2 text-sm leading-relaxed text-ash">
+                      <span class="status-dot is-off mt-[0.45rem]" aria-hidden="true"></span><span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           <a
@@ -93,6 +106,32 @@ const free = pricing.free;
     </ul>
 
     <Requirements class="max-w-3xl" />
+
+    <p class="-mb-2 text-xs text-ash md:hidden">Desliza la tabla para ver todos los planes →</p>
+    <div class="overflow-x-auto border border-line" tabindex="0" role="region" aria-label="Comparación de planes" data-reveal>
+      <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
+        <thead>
+          <tr class="border-b border-line">
+            <th scope="col" class="sticky left-0 w-36 bg-ink p-4 font-normal text-ash md:w-auto">Qué incluye</th>
+            {[free.label, ...pricing.plans.map((p) => p.name)].map((n) => <th scope="col" class="display p-4 text-xl font-normal">{n}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {pricing.comparison.map((row) => (
+            <tr class="border-b border-line last:border-b-0">
+              <th scope="row" class="sticky left-0 w-36 bg-ink p-4 font-normal text-bone md:w-auto">
+                {row.label}{row.soon && <span class="block whitespace-nowrap md:ml-2 md:inline text-xs text-ember">Próximamente</span>}
+              </th>
+              {row.values.map((v) => (
+                <td class:list={['p-4', v === null ? 'text-ash' : 'text-bone']}>
+                  {v === null ? <><span aria-hidden="true">—</span><span class="sr-only">No incluido</span></> : v === true ? 'Sí' : v}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
 
     <div class="flex flex-col gap-2 text-sm text-ash" data-reveal>
       {payments.mode === 'sandbox' && <p class="tag normal-case tracking-normal text-ember" data-sandbox-note>{payments.sandboxNote}</p>}

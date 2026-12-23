@@ -46,7 +46,8 @@ if (!reduced) {
       {
         autoAlpha: 1,
         y: 0,
-        clipPath: 'inset(0 0 0% 0)',
+        // Only mask reveals clip: on plain fades it would cut accents that rise above a tight line box.
+        ...(mask ? { clipPath: 'inset(0 0 0% 0)' } : {}),
         duration: mask ? 1.6 : 1,
         ease: mask ? 'expo.inOut' : ease,
         scrollTrigger: { trigger: el, start: 'top 88%', once: true },

@@ -1,7 +1,6 @@
 ---
 import { Image } from 'astro:assets';
 import logoSvg from '../assets/logo.svg?raw';
-import vinculos from '../assets/panel-etiqueta-vinculos.png';
 import colores from '../assets/panel-etiqueta-colores.png';
 import { site } from '../config/site';
 import SectionHead from './SectionHead.astro';
@@ -12,19 +11,19 @@ const markInner = logoSvg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*
 const specs = [
   {
     term: 'Solo en el frente',
-    body: 'Se imprime en la pieza frontal, abajo a la derecha. Si el borde es curvo o inclinado la busca hacia dentro; si no cabe, te avisa y tu maestro queda intacto.',
+    body: 'Va abajo a la derecha. Si el borde es curvo, la mueve hacia dentro. Si no cabe, te avisa antes de imprimir nada.',
   },
   {
     term: 'Tu logo',
-    body: 'Cárgalo desde un PNG, mejor si es transparente, o vincula arte que ya esté en tu documento de Illustrator.',
+    body: 'Sube un PNG, mejor con fondo transparente, o usa el que ya tienes en tu archivo.',
   },
   {
-    term: 'La talla real',
-    body: 'Imprime la talla de cada prenda, con sus ceros iniciales. Puedes vincular el texto de la talla desde la mesa de trabajo.',
+    term: 'La talla correcta',
+    body: 'Cada camiseta sale con la talla que pusiste en la lista. Si escribes 08, imprime 08.',
   },
   {
     term: 'Tu estilo',
-    body: 'Elige «Logo + TALLA S» o «Logo + S», el color del fondo y del texto, y una fuente entre las instaladas en Illustrator.',
+    body: 'Cambia los colores, la fuente y si dice «TALLA S» o solo «S».',
   },
 ];
 
@@ -32,12 +31,12 @@ const specs = [
 const shirt =
   'M110 40 L165 40 C175 100 245 100 255 40 L310 40 Q296 110 330 175 L330 470 L90 470 L90 175 Q124 110 110 40 Z';
 ---
-<section id="etiqueta" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="etiqueta-title">
+<section id="etiqueta" class="relative border-t border-line py-24 md:py-36" aria-labelledby="etiqueta-title">
   <div class="shell">
     <div class="grid gap-10 md:grid-cols-12">
-      <SectionHead id="etiqueta-title" class="md:col-span-7" lines={['La talla va', 'en la prenda.']} outlineLast />
+      <SectionHead id="etiqueta-title" title="Etiqueta con logo y talla impresa en la camiseta" class="md:col-span-7" lines={['La talla va', 'en la prenda.']} outlineLast />
       <p class="self-end text-lg leading-relaxed text-ash md:col-span-5" data-reveal>
-        La etiqueta integrada imprime tu logo y la talla real de cada prenda dentro de la pieza frontal, sin pegar nada después. Es opcional y se configura en la pestaña Etiqueta del panel.
+        Tu logo y la talla salen impresos en el frente de cada camiseta, sin coser ni pegar una etiqueta aparte. Y si un pedido no la lleva, no la activas.
       </p>
     </div>
 
@@ -98,24 +97,10 @@ const shirt =
       </figcaption>
     </figure>
 
-    <div class="mt-20 grid gap-12 xl:grid-cols-12 xl:gap-10">
-      <!-- Real panel captures at natural size -->
-      <div class="flex flex-wrap items-start gap-6 xl:col-span-8">
+    <div class="mt-20 grid gap-12 lg:grid-cols-12 lg:gap-10">
+      <!-- Real panel capture at natural size -->
+      <div class="lg:col-span-5">
         <figure class="max-w-full" data-reveal>
-          <Image
-            src={vinculos}
-            width={420}
-            height={742}
-            format="webp"
-            alt="Panel SublimRebirth en la pestaña Etiqueta: sección «Etiqueta integrada en el frente» con el logo vinculado, el texto de talla asignado de 8,7 × 10,4 mm y el aviso «Vinculado correctamente»."
-            loading="lazy"
-            class="block border border-line"
-          />
-          <figcaption class="mt-3 max-w-[26rem] text-sm text-ash">
-            <span class="tag mr-2 text-bone">Vínculos</span>El logo y el texto de la talla se toman de tu documento.
-          </figcaption>
-        </figure>
-        <figure class="max-w-full xl:mt-20" data-reveal>
           <Image
             src={colores}
             width={422}
@@ -126,12 +111,12 @@ const shirt =
             class="block border border-line"
           />
           <figcaption class="mt-3 max-w-[26rem] text-sm text-ash">
-            <span class="tag mr-2 text-bone">Diseño y color</span>Disposición, fuente, fondo y texto a tu gusto.
+            <span class="tag mr-2 text-bone">Diseño y color</span>Eliges el fondo, el texto y la fuente.
           </figcaption>
         </figure>
       </div>
 
-      <div class="flex flex-col xl:col-span-4" data-reveal>
+      <div class="flex flex-col lg:col-span-7" data-reveal>
         <dl class="border-t border-line">
           {specs.map((s) => (
             <div class="grid gap-2 border-b border-line py-6">
@@ -141,7 +126,7 @@ const shirt =
           ))}
         </dl>
         <p class="mt-6 text-sm leading-relaxed text-ash">
-          No es la etiqueta de identificación para el corte: son dos funciones distintas. Capturas del panel {site.name} {site.version}.
+          Para ordenar las piezas al cortar hay otra etiqueta, que va fuera del molde. Captura del panel {site.name} {site.version}.
         </p>
       </div>
     </div>

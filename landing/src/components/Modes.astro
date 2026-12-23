@@ -69,17 +69,17 @@ const byType: Piece[] = (() => {
 })();
 
 const modes = [
-  { id: 'rapida', n: '01', name: 'Distribución rápida', desc: 'Prioriza la velocidad de organización de las piezas.', pieces: fast, boardLabels: ['Mesa 01', 'Mesa 02', '—'] },
-  { id: 'ahorro', n: '02', name: 'Ahorro de material', desc: 'Prioriza el aprovechamiento del espacio disponible mediante una distribución optimizada.', pieces: saving, boardLabels: ['Mesa 01', '—', '—'] },
-  { id: 'jugador', n: '03', name: 'Por jugador', desc: 'Organiza las piezas correspondientes a cada jugador de forma agrupada.', pieces: byPlayer, boardLabels: ['Jugador 01', 'Jugador 02', 'Jugador 03'] },
-  { id: 'tipo', n: '04', name: 'Por tipo de pieza', desc: 'Agrupa los elementos según su tipo, facilitando la organización del proceso productivo.', pieces: byType, boardLabels: ['Frentes', 'Espaldas', 'Mangas'] },
+  { id: 'rapida', n: '01', name: 'Distribución rápida', desc: 'Para cuando el pedido apura y quieres verlo armado ya.', pieces: fast, boardLabels: ['Mesa 01', 'Mesa 02', '—'] },
+  { id: 'ahorro', n: '02', name: 'Ahorro de material', desc: 'Junta más las piezas para que desperdicies menos papel y tela.', pieces: saving, boardLabels: ['Mesa 01', '—', '—'] },
+  { id: 'jugador', n: '03', name: 'Por jugador', desc: 'Todo lo de un jugador queda junto. Más fácil de contar y entregar.', pieces: byPlayer, boardLabels: ['Jugador 01', 'Jugador 02', 'Jugador 03'] },
+  { id: 'tipo', n: '04', name: 'Por tipo de pieza', desc: 'Frentes con frentes, mangas con mangas. Cómodo si cortas por lotes.', pieces: byType, boardLabels: ['Frentes', 'Espaldas', 'Mangas'] },
 ];
 const fills = { 1: 'url(#fill-solid)', 2: 'url(#fill-hatch)', 3: 'url(#fill-dots)' } as const;
 const used = (ps: Piece[], b: number) => ps.some((p) => p.board === b);
 ---
 <section id="modos" class="relative border-t border-line bg-ink-2 py-24 md:py-36" aria-labelledby="modos-title">
   <div class="shell">
-    <SectionHead id="modos-title" lines={['Cuatro formas de', 'dominar el espacio.']} outlineLast />
+    <SectionHead id="modos-title" title="Acomodo automático de moldes para ahorrar material" lines={['Acomoda las piezas', 'como te sirva.']} outlineLast />
 
     <div class="mt-16 grid gap-10 lg:grid-cols-12" data-modes>
       <div role="tablist" aria-label="Modos de distribución" aria-orientation="vertical" class="flex flex-col border-t border-line lg:col-span-5">
@@ -145,7 +145,7 @@ const used = (ps: Piece[], b: number) => ps.some((p) => p.board === b);
           </div>
         </div>
         <p class="tag mt-4 normal-case tracking-normal">
-          Ilustración conceptual con fines explicativos. No representa el resultado exacto del algoritmo de distribución.
+          Dibujo de ejemplo. En tu pedido las piezas pueden quedar distintas.
         </p>
       </div>
     </div>

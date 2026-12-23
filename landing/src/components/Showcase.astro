@@ -1,27 +1,27 @@
 ---
 import { Image } from 'astro:assets';
-import shot from '../assets/captura-illustrator.png';
+import shot from '../assets/captura-pedidos.png';
 import SectionHead from './SectionHead.astro';
 import { site } from '../config/site';
 ---
 <section id="funcionalidades" class="relative border-t border-line py-24 md:py-36" aria-labelledby="showcase-title">
   <div class="shell">
     <div class="grid gap-10 md:grid-cols-12">
-      <SectionHead id="showcase-title" class="md:col-span-8" lines={['Del diseño', 'a la producción.']} outlineLast />
+      <SectionHead id="showcase-title" title="Un panel para automatizar la sublimación dentro de Illustrator" class="md:col-span-8" lines={['Todo pasa', 'en Illustrator.']} outlineLast />
       <p class="self-end text-lg leading-relaxed text-ash md:col-span-4" data-reveal>
-        Automatiza la generación y distribución de piezas textiles directamente en tu entorno de trabajo, sin depender de procesos repetitivos de organización manual.
+        SublimRebirth es un panel más, al lado de tus capas. Abres la plantilla, cargas el pedido y las piezas aparecen en el mismo programa que ya usas.
       </p>
     </div>
 
     <figure class="mt-16">
       <div class="frame bg-ink-2 p-2 md:p-3" data-reveal="mask">
-        <button type="button" class="group relative block w-full cursor-zoom-in" data-lightbox="lb-captura" aria-label="Ampliar captura: Adobe Illustrator con el panel SublimRebirth en la pestaña Etiqueta">
+        <button type="button" class="group relative block w-full cursor-zoom-in" data-lightbox="lb-captura" aria-label="Ampliar captura: Adobe Illustrator con el panel SublimRebirth en la pestaña Pedidos">
           <Image
             src={shot}
-            widths={[800, 1200, 1600]}
+            widths={[800, 1200, 1722]}
             sizes="(min-width: 1440px) 1340px, 94vw"
             format="webp"
-            alt={`Captura real de Adobe Illustrator en español con el panel SublimRebirth ${site.version} abierto en la pestaña Etiqueta. En la mesa de trabajo hay el frente y la espalda de una camiseta verde con patrón ondulado (la espalda con NOMBRE y 00), dos mangas y un short gris; debajo, la etiqueta de talla negra con el logo y el número 32.`}
+            alt={`Captura real de Adobe Illustrator en español con el panel SublimRebirth ${site.version} en la pestaña Pedidos. La lista de jugadores muestra PÉREZ, número 07, talla M, y MUÑOZ, número 10, talla L. A la izquierda se ven las camisetas verdes con patrón ondulado ya generadas con esos nombres y números, y un short negro con el escudo.`}
             loading="lazy"
             class="block w-full"
           />
@@ -29,8 +29,8 @@ import { site } from '../config/site';
         </button>
       </div>
       <figcaption class="mt-4 flex flex-wrap justify-between gap-x-6 gap-y-1">
-        <span class="tag">Captura real · Pestaña «Etiqueta»</span>
-        <span class="tag normal-case tracking-normal">Illustrator con el panel SublimRebirth {site.version}: camiseta, short y etiqueta de talla.</span>
+        <span class="tag">Captura real · Pestaña «Pedidos»</span>
+        <span class="tag normal-case tracking-normal">La lista de jugadores y los uniformes que salen de ella.</span>
       </figcaption>
     </figure>
   </div>

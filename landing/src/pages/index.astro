@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar.astro';
 import Hero from '../components/Hero.astro';
 import Performance from '../components/Performance.astro';
 import Showcase from '../components/Showcase.astro';
+import Funciones from '../components/Funciones.astro';
 import Modes from '../components/Modes.astro';
 import Pricing from '../components/Pricing.astro';
 import Workflow from '../components/Workflow.astro';
@@ -32,7 +33,7 @@ const graph = [
     description: site.seo.description,
     applicationCategory: 'DesignApplication',
     operatingSystem: 'Windows 10, Windows 11',
-    softwareRequirements: 'Adobe Illustrator 2026',
+    softwareRequirements: site.requirements.illustrator,
     softwareVersion: site.version.replace(/^v/, ''),
     inLanguage: 'es',
     offers: [
@@ -75,8 +76,18 @@ const jsonLd = graph.map((g) => JSON.stringify(g).replace(/</g, '\\u003c'));
     <Hero />
     <Performance />
     <Showcase />
+    <Funciones />
     <Etiqueta />
     <Modes />
+    <section id="dtf" class="border-t border-line py-16 md:py-24" aria-labelledby="dtf-title">
+      <div class="shell grid gap-6 md:grid-cols-2 md:gap-12">
+        <h2 id="dtf-title" class="display text-[clamp(2.5rem,6vw,5rem)] leading-[1.1] text-balance">Mesas DTF a tamaño real</h2>
+        <div class="flex flex-col gap-4 text-lg leading-relaxed text-ash">
+          <p>Selecciona varios diseños en Illustrator, define sus medidas y cantidades y acomódalos en una mesa DTF. Exporta el resultado como PNG transparente a tamaño real.</p>
+          <p>El plan gratis comparte 2 generaciones al día entre uniformes y DTF. Cada mesa DTF consume una generación. Si la generación falla, se devuelve el cupo. Reexportar una mesa ya generada no consume cupo.</p>
+        </div>
+      </div>
+    </section>
     <Pricing />
     <Workflow />
     <Compatibility />
