@@ -213,7 +213,7 @@
   function rec(){return readRecord(storage)||{v:1};}
   function save(r){r.device={pub:device.pub,secret:b64uEncode(device.secretKey)};writeRecord(storage,r);}
   function now(){return Math.floor(clock());}
-  function clearLease(r,denied){delete r.usage;delete r.lease;delete r.activation_id;delete r.license;delete r.key_last4;delete r.last_renew_ok_at;r.denied=denied||null;}
+  function clearLease(r,denied){delete r.usage;delete r.pending_refunds;delete r.lease;delete r.activation_id;delete r.license;delete r.key_last4;delete r.last_renew_ok_at;r.denied=denied||null;}
   function send(method,path,payload,cb,reportTransport,query){
    var body=payload===null?'':JSON.stringify(payload),ts=now(),headers=signRequest(device,method,path,body,ts,hex(random(16))),req;
    headers['Content-Type']='application/json';
@@ -250,6 +250,7 @@
    save(r);
   }
   var usageVersion=0;/* bumped only by a completed consume/refund (not by status writes) so a status snapshot that started earlier can be dropped */
+  var refundInFlight=false;
   var consumeInFlight=false;/* in memory only: two overlapping consumes must never share a request id */
   var PENDING_CONSUME_TTL=600;/* matches the server's refund window: an unanswered consume is reconciled for this long */
   function limitedNow(){
@@ -353,6 +354,34 @@
      res=failResult(out);cb(res);/* no lease or state change: renew owns license state */
     });
    },
+   queueRefund:function(requestId,cb){
+    var r=rec(),pending=r.pending_refunds;
+    if(!r.activation_id){cb({ok:false,code:'not_activated'});return;}
+    if(!pending||pending.activation_id!==r.activation_id){
+     pending={activation_id:r.activation_id,ids:[]};r.pending_refunds=pending;
+    }
+    if(pending.ids.indexOf(requestId)<0){pending.ids.push(requestId);save(r);}
+    client.retryRefunds(cb);
+   },
+   retryRefunds:function(cb){
+    var r=rec(),pending=r.pending_refunds;
+    if(refundInFlight||!pending||pending.activation_id!==r.activation_id){cb({ok:true});return;}
+    var id=pending.ids[0];
+    if(!id){cb({ok:true});return;}
+    refundInFlight=true;
+    client.refundGeneration(id,function(result){
+     refundInFlight=false;
+     var current=rec(),queue=current.pending_refunds;
+     if(!queue||current.activation_id!==pending.activation_id||queue.activation_id!==pending.activation_id){cb(result);return;}
+     if(result.refunded||result.unlimited||result.code==='refund_window_expired'||result.code==='usage_not_found'||result.code==='activation_not_found'){
+      var index=queue.ids.indexOf(id);
+      if(index>=0)queue.ids.splice(index,1);
+      if(!queue.ids.length)delete current.pending_refunds;
+      save(current);
+     }
+     cb(result);
+    });
+   },
    refundGeneration:function(requestId,cb,cancelPending){
     var r=rec(),st=evaluateState(r,now(),pinned);
     /* A refund undoes an earlier reservation, so it does not need a currently valid lease: only skip it when there is nothing to refund. */
@@ -360,6 +389,7 @@
     var body={activation_id:r.activation_id,request_id:requestId};
     if(cancelPending)body.cancel_pending=true;
     send('POST','/v1/usage/refund',body,function(out){
+     if(rec().activation_id!==body.activation_id){cb({ok:false,code:'not_activated'});return;}
      if(out.kind==='ok'){
       if(out.data.unlimited===true){cb({ok:true,unlimited:true});return;}
       storeUsage(out.data,true);cb(usageResult(out.data,{refunded:out.data.refunded===true}));return;
