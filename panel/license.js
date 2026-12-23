@@ -54,7 +54,7 @@
   try{var raw=storage.getItem(STORE_KEY);if(raw){var r=JSON.parse(raw);if(r&&typeof r==='object'&&r.v===1)return r;}}catch(e){}
   return null;
  }
- function writeRecord(storage,rec){try{storage.setItem(STORE_KEY,JSON.stringify(rec));return true;}catch(e){return false;}}
+ function writeRecord(storage,rec){try{return storage.setItem(STORE_KEY,JSON.stringify(rec))!==false;}catch(e){return false;}}
  function makeDevice(pubB64,secretB64){
   var pub=b64uDecode(pubB64),secret=b64uDecode(secretB64);
   return {pub:pubB64,publicKey:pub,secretKey:secret,deviceId:deviceIdFor(pub)};
@@ -211,9 +211,9 @@
   var storage=opts.storage,transport=opts.transport,clock=opts.clock,pinned=opts.pinnedKeys,appVersion=opts.appVersion||'',
    random=opts.random||function(n){return nacl.randomBytes(n);},device=getOrCreateDevice(storage);
   function rec(){return readRecord(storage)||{v:1};}
-  function save(r){r.device={pub:device.pub,secret:b64uEncode(device.secretKey)};writeRecord(storage,r);}
+  function save(r){r.device={pub:device.pub,secret:b64uEncode(device.secretKey)};return writeRecord(storage,r);}
   function now(){return Math.floor(clock());}
-  function clearLease(r,denied){delete r.usage;delete r.pending_refunds;delete r.lease;delete r.activation_id;delete r.license;delete r.key_last4;delete r.last_renew_ok_at;r.denied=denied||null;}
+  function clearLease(r,denied){delete r.usage;delete r.lease;delete r.activation_id;delete r.license;delete r.key_last4;delete r.last_renew_ok_at;r.denied=denied||null;}
   function send(method,path,payload,cb,reportTransport,query){
    var body=payload===null?'':JSON.stringify(payload),ts=now(),headers=signRequest(device,method,path,body,ts,hex(random(16))),req;
    headers['Content-Type']='application/json';
@@ -250,7 +250,48 @@
    save(r);
   }
   var usageVersion=0;/* bumped only by a completed consume/refund (not by status writes) so a status snapshot that started earlier can be dropped */
-  var refundInFlight=false;
+  var refundInFlight=false,afterRefund=null;
+  var storedRefunds=rec().pending_refunds;
+  var refundQueue=Array.isArray(storedRefunds)?storedRefunds:storedRefunds&&storedRefunds.ids?
+   storedRefunds.ids.map(function(id){return {activation_id:storedRefunds.activation_id,request_id:id};}):[];
+  var refundQueueSaved=storage.persistent!==false;
+  function saveRefundQueue(){
+   var r=rec();
+   if(refundQueue.length)r.pending_refunds=refundQueue;
+   else delete r.pending_refunds;
+   refundQueueSaved=save(r);
+  }
+  function finishRefundDrain(cb,result){
+   refundInFlight=false;
+   var next=afterRefund;afterRefund=null;
+   cb(result);
+   if(next)next();
+  }
+  function drainRefunds(cb,usageUpdated){
+   var entry=refundQueue[0];
+   sendRefund(entry.activation_id,entry.request_id,false,function(result){
+    if(result.refunded)usageUpdated=true;
+    if(result.refunded||result.unlimited||result.code==='refund_window_expired'||result.code==='usage_not_found'||result.code==='activation_not_found'){
+     refundQueue.shift();saveRefundQueue();
+     if(refundQueue.length){drainRefunds(cb,usageUpdated);return;}
+    }
+    if(refundQueue.length&&!refundQueueSaved)result.refundPendingInMemory=true;
+    if(usageUpdated)result.usageUpdated=true;
+    finishRefundDrain(cb,result);
+   });
+  }
+  function sendRefund(activation,requestId,cancelPending,cb){
+   var body={activation_id:activation,request_id:requestId};
+   if(cancelPending)body.cancel_pending=true;
+   send('POST','/v1/usage/refund',body,function(out){
+    if(out.kind==='ok'){
+     if(out.data.unlimited===true){cb({ok:true,unlimited:true});return;}
+     if(rec().activation_id===activation)storeUsage(out.data,true);
+     cb(usageResult(out.data,{refunded:out.data.refunded===true}));return;
+    }
+    cb(failResult(out));
+   });
+  }
   var consumeInFlight=false;/* in memory only: two overlapping consumes must never share a request id */
   var PENDING_CONSUME_TTL=600;/* matches the server's refund window: an unanswered consume is reconciled for this long */
   function limitedNow(){
@@ -315,7 +356,16 @@
     var r=rec(),id,limit,pend;
     action=action||GENERATE_ACTION;
     if(!limitedNow()){cb({ok:true,unlimited:true});return;}
-    if(consumeInFlight){cb({ok:false,code:'consume_in_progress',message:MESSAGES.consume_in_progress});return;}
+    if(consumeInFlight||afterRefund){cb({ok:false,code:'consume_in_progress',message:MESSAGES.consume_in_progress});return;}
+    if(refundInFlight){
+     afterRefund=function(){
+      if(rec().activation_id!==r.activation_id||!limitedNow()){
+       cb({ok:false,code:'not_activated',message:MESSAGES.not_activated});return;
+      }
+      client.consumeGeneration(cb,action,challenge);
+     };
+     return;
+    }
     limit=evaluateState(r,now(),pinned).features.dailyGenerations;
     consumeInFlight=true;
     pend=r.pending_consume;/* a stored id only survives an uncertain outcome (lost answer or reload): replay it */
@@ -355,46 +405,27 @@
     });
    },
    queueRefund:function(requestId,cb){
-    var r=rec(),pending=r.pending_refunds;
-    if(!r.activation_id){cb({ok:false,code:'not_activated'});return;}
-    if(!pending||pending.activation_id!==r.activation_id){
-     pending={activation_id:r.activation_id,ids:[]};r.pending_refunds=pending;
+    var activation=rec().activation_id;
+    if(!activation){cb({ok:false,code:'not_activated'});return;}
+    var exists=refundQueue.some(function(entry){return entry.activation_id===activation&&entry.request_id===requestId;});
+    if(!exists){
+     refundQueue.push({activation_id:activation,request_id:requestId});
+     saveRefundQueue();
     }
-    if(pending.ids.indexOf(requestId)<0){pending.ids.push(requestId);save(r);}
     client.retryRefunds(cb);
    },
    retryRefunds:function(cb){
-    var r=rec(),pending=r.pending_refunds;
-    if(refundInFlight||!pending||pending.activation_id!==r.activation_id){cb({ok:true});return;}
-    var id=pending.ids[0];
-    if(!id){cb({ok:true});return;}
+    if(refundInFlight||consumeInFlight||!refundQueue.length){
+     cb({ok:true,refundPendingInMemory:refundQueue.length>0&&!refundQueueSaved});return;
+    }
     refundInFlight=true;
-    client.refundGeneration(id,function(result){
-     refundInFlight=false;
-     var current=rec(),queue=current.pending_refunds;
-     if(!queue||current.activation_id!==pending.activation_id||queue.activation_id!==pending.activation_id){cb(result);return;}
-     if(result.refunded||result.unlimited||result.code==='refund_window_expired'||result.code==='usage_not_found'||result.code==='activation_not_found'){
-      var index=queue.ids.indexOf(id);
-      if(index>=0)queue.ids.splice(index,1);
-      if(!queue.ids.length)delete current.pending_refunds;
-      save(current);
-     }
-     cb(result);
-    });
+    drainRefunds(cb,false);
    },
    refundGeneration:function(requestId,cb,cancelPending){
     var r=rec(),st=evaluateState(r,now(),pinned);
-    /* A refund undoes an earlier reservation, so it does not need a currently valid lease: only skip it when there is nothing to refund. */
     if(!r.activation_id||((st.state==='valid'||st.state==='valid_offline')&&st.features.dailyGenerations===null)){cb({ok:true,unlimited:true});return;}
-    var body={activation_id:r.activation_id,request_id:requestId};
-    if(cancelPending)body.cancel_pending=true;
-    send('POST','/v1/usage/refund',body,function(out){
-     if(rec().activation_id!==body.activation_id){cb({ok:false,code:'not_activated'});return;}
-     if(out.kind==='ok'){
-      if(out.data.unlimited===true){cb({ok:true,unlimited:true});return;}
-      storeUsage(out.data,true);cb(usageResult(out.data,{refunded:out.data.refunded===true}));return;
-     }
-     cb(failResult(out));
+    sendRefund(r.activation_id,requestId,cancelPending,function(result){
+     cb(rec().activation_id===r.activation_id?result:{ok:false,code:'not_activated'});
     });
    },
    refreshUsage:function(cb){
@@ -451,7 +482,7 @@
   return {
    persistent:persistent,
    getItem:function(k){try{if(ls)return ls.getItem(k);}catch(e){}return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null;},
-   setItem:function(k,v){mem[k]=String(v);try{if(ls)ls.setItem(k,String(v));}catch(e){}},
+   setItem:function(k,v){var value=String(v);mem[k]=value;try{if(ls){ls.setItem(k,value);return ls.getItem(k)===value;}}catch(e){}return false;},
    removeItem:function(k){delete mem[k];try{if(ls)ls.removeItem(k);}catch(e){}}
   };
  }

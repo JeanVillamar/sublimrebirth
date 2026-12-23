@@ -342,3 +342,64 @@ test('a deactivated DTF license stops queued refund retries',()=>{
   e.client.retryRefunds(()=>{});
   assert.equal(e.reqs.length,2);
 });
+
+test('a DTF refund is sent and retried in memory even if saving the queue fails',()=>{
+  const e=freeEnv(),id='dtf-refund-00000004';
+  e.storage.setItem=()=>{throw new Error('quota exceeded');};
+  e.queue.push({err:{kind:'network'}});
+  const attempt=e.call(e.client.queueRefund,id);
+  assert.equal(attempt.code,'service_unavailable');
+  assert.equal(attempt.refundPendingInMemory,true);
+  e.queue.push(e.json(200,{refunded:true,limit:2,remaining:2}));
+  e.client.retryRefunds(()=>{});
+  assert.deepEqual(e.reqs.map(r=>JSON.parse(r.body).request_id),[id,id]);
+});
+
+test('reconnect drains several DTF refunds without waiting between settled IDs',()=>{
+  const e=freeEnv(),ids=['dtf-refund-00000005','dtf-refund-00000006'];
+  for(const id of ids){
+    e.queue.push({err:{kind:'network'}});
+    e.call(e.client.queueRefund,id);
+  }
+  e.reqs.length=0;
+  e.queue.push(e.json(409,{error:{code:'refund_window_expired'}}),
+    e.json(200,{refunded:true,limit:2,remaining:2}));
+  e.client.retryRefunds(()=>{});
+  assert.deepEqual(e.reqs.map(r=>JSON.parse(r.body).request_id),ids);
+});
+
+test('a DTF refund survives license suspension and panel restart',()=>{
+  const e=freeEnv(),id='dtf-refund-00000007';
+  e.queue.push({err:{kind:'network'}});
+  e.call(e.client.queueRefund,id);
+  e.queue.push(e.json(403,{error:{code:'license_suspended'}}));
+  e.call(e.client.renew);
+  const reopened=L.createClient({storage:e.storage,transport:e.transport,clock:()=>e.now,pinnedKeys:pinned});
+  e.queue.push(e.json(200,{refunded:true,limit:2,remaining:2}));
+  reopened.retryRefunds(()=>{});
+  assert.deepEqual(JSON.parse(e.reqs.at(-1).body),{activation_id:'act_1',request_id:id});
+  assert.equal(reopened.status().state,'invalid');
+});
+
+test('a consume waits for an active DTF refund and stores the newer balance',()=>{
+  const e=freeEnv();let finish,result;
+  e.queue.push({hold:cb=>{finish=cb;}}, e.json(200,{allowed:true,limit:2,remaining:1}));
+  e.client.queueRefund('dtf-refund-00000008',()=>{});
+  e.client.consumeGeneration(r=>{result=r;});
+  assert.equal(e.reqs.length,1);
+  finish(null,e.json(200,{refunded:true,limit:2,remaining:2}));
+  assert.equal(result.remaining,1);
+  assert.equal(JSON.parse(e.storage.getItem('subliflow.license.v1')).usage.remaining,1);
+});
+
+test('a deferred consume cannot proceed after its activation is suspended',()=>{
+  const e=freeEnv();let finish,result;
+  e.queue.push({hold:cb=>{finish=cb;}},e.json(403,{error:{code:'license_suspended'}}));
+  e.client.queueRefund('dtf-refund-00000009',()=>{});
+  e.client.consumeGeneration(r=>{result=r;});
+  e.call(e.client.renew);
+  finish(null,e.json(200,{refunded:true,limit:2,remaining:2}));
+  assert.equal(result.ok,false);
+  assert.equal(result.code,'not_activated');
+  assert.deepEqual(e.reqs.map(r=>r.path),['/v1/usage/refund','/v1/renew']);
+});
