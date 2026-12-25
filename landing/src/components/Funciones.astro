@@ -1,35 +1,14 @@
 ---
-import { Image } from 'astro:assets';
-import vistaPrevia from '../assets/captura-vista-previa.png';
-import escala from '../assets/captura-escala.png';
 import SectionHead from './SectionHead.astro';
-import { site } from '../config/site';
-
-// The two image-led features. `flip` swaps the columns on desktop only.
-const big = [
+const features = [
   {
     term: 'Vista previa por talla',
     body: 'Antes de imprimir, compara todas las tallas del modelo en una sola vista. Si algo no te convence, lo ves ahora y no en la tela.',
-    shot: vistaPrevia,
-    lightbox: 'lb-vista-previa',
-    label: 'Pestaña «Vista previa»',
-    zoom: 'Ampliar captura: Vista previa por talla',
-    alt: `Captura real de Adobe Illustrator con el panel SublimRebirth ${site.version} en la pestaña Vista previa, con la opción «Comparar todas las tallas» elegida. A la izquierda, las piezas de una camiseta verde y un short negro; a la derecha, la misma plantilla en otra talla.`,
-    flip: false,
   },
   {
     term: 'Escudos y textos a escala',
     body: 'Para cada escudo, logo o texto eliges si crece con la talla o si mantiene sus medidas. Así un escudo pequeño no se vuelve enorme en la talla grande.',
-    shot: escala,
-    lightbox: 'lb-escala',
-    label: 'Pestaña «Plantilla»',
-    zoom: 'Ampliar captura: Escala de escudos, logos y textos',
-    alt: `Captura real del panel SublimRebirth ${site.version} en la pestaña Plantilla, sección «Escala de escudos, logos y textos», con los botones «Conservar tamaño» y «Escalar con la talla» y el mensaje «Correcto». A la izquierda, las piezas de la camiseta y el short.`,
-    flip: true,
   },
-];
-
-const small = [
   {
     term: 'Reposición',
     body: 'Si se daña una prenda, vuelves a sacar el uniforme completo o solo lo que falló: una pieza, las dos mangas o los dos pantalones. No rehaces el pedido.',
@@ -48,38 +27,8 @@ const small = [
   <div class="shell">
     <SectionHead id="funciones-title" title="Nombres, números y tallas automáticos en cada camiseta" lines={['Lo que hace', 'por ti.']} outlineLast />
 
-    <div class="mt-16 space-y-20 md:mt-24 md:space-y-28">
-      {big.map((f) => (
-        <div class="grid items-center gap-8 md:grid-cols-12 md:gap-12">
-          <div class:list={['md:col-span-7', f.flip && 'md:order-2']} data-reveal>
-            <figure>
-              <div class="frame bg-ink p-2">
-                <button type="button" class="group relative block w-full cursor-zoom-in" data-lightbox={f.lightbox} aria-label={f.zoom}>
-                  <Image
-                    src={f.shot}
-                    widths={[480, 800, 1200]}
-                    sizes="(min-width: 1440px) 780px, (min-width: 768px) 56vw, 92vw"
-                    format="webp"
-                    alt={f.alt}
-                    loading="lazy"
-                    class="block h-auto w-full"
-                  />
-                  <span class="tag absolute bottom-2 left-2 border border-line bg-ink-2/90 px-3 py-1.5 text-bone opacity-90 transition-opacity group-hover:opacity-100" aria-hidden="true">Ampliar ⤢</span>
-                </button>
-              </div>
-              <figcaption class="mt-3"><span class="tag">Captura real · {f.label}</span></figcaption>
-            </figure>
-          </div>
-          <div class:list={['md:col-span-5', f.flip && 'md:order-1']} data-reveal>
-            <h3 class="display text-[clamp(2rem,4vw,3.25rem)] leading-[1.05] text-balance">{f.term}</h3>
-            <p class="mt-5 max-w-prose text-lg leading-relaxed text-ash">{f.body}</p>
-          </div>
-        </div>
-      ))}
-    </div>
-
-    <div class="mt-20 grid border-t border-line md:mt-28 md:grid-cols-3 md:gap-x-10">
-      {small.map((s) => (
+    <div class="mt-12 grid border-t border-line sm:grid-cols-2 sm:gap-x-8 md:mt-16 lg:grid-cols-3 lg:gap-x-10">
+      {features.map((s) => (
         <div class="grid content-start gap-2 border-b border-line py-6" data-reveal>
           <h3 class="display text-2xl leading-[1.1]">{s.term}</h3>
           <p class="text-sm leading-relaxed text-ash">{s.body}</p>

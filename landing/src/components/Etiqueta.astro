@@ -1,8 +1,5 @@
 ---
-import { Image } from 'astro:assets';
 import logoSvg from '../assets/logo.svg?raw';
-import colores from '../assets/panel-etiqueta-colores.png';
-import { site } from '../config/site';
 import SectionHead from './SectionHead.astro';
 
 // The brand mark is reused inside the artwork: keep only its drawing, drop the outer <svg> wrapper.
@@ -97,26 +94,7 @@ const shirt =
       </figcaption>
     </figure>
 
-    <div class="mt-20 grid gap-12 lg:grid-cols-12 lg:gap-10">
-      <!-- Real panel capture at natural size -->
-      <div class="lg:col-span-5">
-        <figure class="max-w-full" data-reveal>
-          <Image
-            src={colores}
-            width={422}
-            height={640}
-            format="webp"
-            alt="Panel SublimRebirth, diseño de la etiqueta: disposición «Logo + TALLA S», fondo sólido, familia Arial y estilo Bold, dos muestras verdes y el selector de color del fondo."
-            loading="lazy"
-            class="block border border-line"
-          />
-          <figcaption class="mt-3 max-w-[26rem] text-sm text-ash">
-            <span class="tag mr-2 text-bone">Diseño y color</span>Eliges el fondo, el texto y la fuente.
-          </figcaption>
-        </figure>
-      </div>
-
-      <div class="flex flex-col lg:col-span-7" data-reveal>
+    <div class="mt-12" data-reveal>
         <dl class="border-t border-line">
           {specs.map((s) => (
             <div class="grid gap-2 border-b border-line py-6">
@@ -126,9 +104,8 @@ const shirt =
           ))}
         </dl>
         <p class="mt-6 text-sm leading-relaxed text-ash">
-          Para ordenar las piezas al cortar hay otra etiqueta, que va fuera del molde. Captura del panel {site.name} {site.version}.
+          Para ordenar las piezas al cortar hay otra etiqueta, que va fuera del molde.
         </p>
-      </div>
     </div>
   </div>
 </section>

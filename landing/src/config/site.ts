@@ -18,9 +18,9 @@ const contact = {
 } as const;
 
 export const socialLinks = [
-  { name: 'Instagram', url: 'https://www.instagram.com/sublimrebirth/' },
-  { name: 'Facebook', url: 'https://www.facebook.com/profile.php?id=61597779789406' },
-  { name: 'TikTok', url: 'https://www.tiktok.com/@sublimrebirth' },
+  { name: 'Instagram', icon: '/img/social/instagram.svg', url: 'https://www.instagram.com/sublimrebirth/' },
+  { name: 'Facebook', icon: '/img/social/facebook.svg', url: 'https://www.facebook.com/profile.php?id=61597779789406' },
+  { name: 'TikTok', icon: '/img/social/tiktok.svg', url: 'https://www.tiktok.com/@sublimrebirth' },
 ] as const;
 
 export const whatsappUrl = `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(contact.whatsappMessage)}`;
