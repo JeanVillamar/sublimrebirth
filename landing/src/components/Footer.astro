@@ -36,9 +36,12 @@ const year = new Date().getFullYear();
       <a href={mailtoUrl} class="text-sm text-ash hover:text-bone">{site.contact.email}</a>
       <a href={supportMailtoUrl} class="text-sm text-ash hover:text-bone">Soporte: {site.contact.supportEmail}</a>
       <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" class="text-sm text-ash hover:text-bone">WhatsApp {site.contact.whatsappDisplay}</a>
-      <nav aria-label="Redes sociales" class="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-        {socialLinks.map(({ name, url }) => (
-          <a href={url} class="text-sm text-ash underline-offset-4 hover:text-bone hover:underline">{name}</a>
+      <nav id="redes-sociales" aria-label="Redes sociales" class="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+        {socialLinks.map(({ name, icon, url }) => (
+          <a href={url} class="inline-flex items-center gap-2 text-sm text-ash underline-offset-4 hover:text-bone hover:underline">
+            <img src={icon} alt="" width="16" height="16" />
+            {name}
+          </a>
         ))}
       </nav>
     </address>
